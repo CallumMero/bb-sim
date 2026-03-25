@@ -1,4 +1,4 @@
-**BIG BROTHER SIMULATION**
+﻿**BIG BROTHER SIMULATION**
 
 Development Roadmap & System Architecture
 
@@ -1086,3 +1086,4 @@ When creating a new season, the user flow is now:
 *End of Roadmap Document*
 
 Big Brother Simulation • Version 2.0 • March 2026
+

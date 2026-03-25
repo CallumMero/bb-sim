@@ -123,7 +123,7 @@ We will use pip with a virtual environment. Alternatively, you can use Poetry or
 -   **OpenAI API Key:** Required for Phase 6 (LLM integration). Not needed until then, but obtain one now from platform.openai.com so you are not blocked later.
 
 +-----------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                          |
+| **✅ VALIDATION CHECKPOINT**                                          |
 |                                                                       |
 | *Do not proceed to the next section until ALL of the following pass:* |
 |                                                                       |
@@ -146,11 +146,11 @@ We will use pip with a virtual environment. Alternatively, you can use Poetry or
 
 *The rules that make this codebase easy to expand for years to come*
 
-> This section does not produce any code files. It establishes the architectural patterns and conventions that EVERY subsequent section must follow. Read this before writing a single line. When in doubt about how to structure something, return to this section. These conventions exist so that adding a new competition type, a new archetype, a new twist, a new relationship mechanic, or an entirely new game system never requires rewriting existing code â€” only adding new code alongside it.
+> This section does not produce any code files. It establishes the architectural patterns and conventions that EVERY subsequent section must follow. Read this before writing a single line. When in doubt about how to structure something, return to this section. These conventions exist so that adding a new competition type, a new archetype, a new twist, a new relationship mechanic, or an entirely new game system never requires rewriting existing code — only adding new code alongside it.
 
 1.1 The Core Principle: Open for Extension, Closed for Modification
 
-Every system in this project should be built so that new features are added by writing new code, not by editing existing code. When you want to add a 7th competition category, you should be adding a new entry to a configuration dict â€” not rewriting the competition resolver. When you want a new twist, you write a new class that implements an interface â€” not modifying the weekly loop.
+Every system in this project should be built so that new features are added by writing new code, not by editing existing code. When you want to add a 7th competition category, you should be adding a new entry to a configuration dict — not rewriting the competition resolver. When you want a new twist, you write a new class that implements an interface — not modifying the weekly loop.
 
 This principle applies everywhere: competition types, archetypes, twists, event types, narrative templates, relationship modifiers, mortality tiers, and UI panels.
 
@@ -158,13 +158,13 @@ This principle applies everywhere: competition types, archetypes, twists, event 
 
 The most important pattern in this codebase. Instead of hardcoding options inside functions, define them in configuration structures (dicts, enums, JSON files) that the functions read from.
 
-**Example â€” Competition categories:** Don't write `if category == "endurance": weights = {...} elif category == "physical": weights = {...}`. Instead, define a `COMPETITION_CONFIGS` dict that maps each category to its attribute weights, and write the resolver to read from that dict generically. Adding a new competition type means adding one entry to the dict.
+**Example — Competition categories:** Don't write `if category == "endurance": weights = {...} elif category == "physical": weights = {...}`. Instead, define a `COMPETITION_CONFIGS` dict that maps each category to its attribute weights, and write the resolver to read from that dict generically. Adding a new competition type means adding one entry to the dict.
 
-**Example â€” Archetypes:** Don't hardcode archetype attribute ranges inside the generator function. Define each archetype as a data structure (dict or dataclass) in `archetypes.py`. The generator reads from the archetype definition generically. Adding a new archetype means adding one definition.
+**Example — Archetypes:** Don't hardcode archetype attribute ranges inside the generator function. Define each archetype as a data structure (dict or dataclass) in `archetypes.py`. The generator reads from the archetype definition generically. Adding a new archetype means adding one definition.
 
-**Example â€” Twists:** Don't write twist logic inside the weekly loop with if/else branches. Define a Twist base class with an interface (`activate`, `resolve`, `get_description`). Each twist is its own class implementing that interface. The weekly loop checks for active twists and delegates to them. Adding a new twist means creating one new file.
+**Example — Twists:** Don't write twist logic inside the weekly loop with if/else branches. Define a Twist base class with an interface (`activate`, `resolve`, `get_description`). Each twist is its own class implementing that interface. The weekly loop checks for active twists and delegates to them. Adding a new twist means creating one new file.
 
-**Example â€” Event types:** Don't write separate handlers for each event type inline. Define an `EVENT_TYPE` enum and a `MODIFIER_TRIGGERS` dict that maps event types to their modifier effects. The modifier system reads from this dict. Adding a new event type that triggers modifiers means adding one entry.
+**Example — Event types:** Don't write separate handlers for each event type inline. Define an `EVENT_TYPE` enum and a `MODIFIER_TRIGGERS` dict that maps event types to their modifier effects. The modifier system reads from this dict. Adding a new event type that triggers modifiers means adding one entry.
 
 **Apply this pattern to every system.** If you find yourself writing an if/elif chain with more than 2-3 branches for different "types" of something, that's a signal to refactor into a registry/config pattern.
 
@@ -172,13 +172,13 @@ The most important pattern in this codebase. Instead of hardcoding options insid
 
 The codebase has four distinct layers. Code in each layer should only depend on layers below it, never above.
 
-**Layer 1 â€” Data Models (backend/app/models/):** Pure data structures. No business logic, no database calls, no API awareness. These define WHAT things are.
+**Layer 1 — Data Models (backend/app/models/):** Pure data structures. No business logic, no database calls, no API awareness. These define WHAT things are.
 
-**Layer 2 â€” Engine (backend/app/engine/):** Business logic and simulation rules. Depends on Models. No database calls directly â€” receives data and returns results. No awareness of FastAPI, HTTP, or WebSockets. These define HOW things work.
+**Layer 2 — Engine (backend/app/engine/):** Business logic and simulation rules. Depends on Models. No database calls directly — receives data and returns results. No awareness of FastAPI, HTTP, or WebSockets. These define HOW things work.
 
-**Layer 3 â€” Database (backend/db/):** Persistence. Reads from and writes to SQLite. Translates between database rows and Model objects. No business logic â€” just store and retrieve.
+**Layer 3 — Database (backend/db/):** Persistence. Reads from and writes to SQLite. Translates between database rows and Model objects. No business logic — just store and retrieve.
 
-**Layer 4 â€” API (backend/app/api/):** HTTP endpoints and WebSocket handlers. Orchestrates calls between Engine and Database layers. No business logic of its own â€” it's a thin translation layer between the frontend and the engine.
+**Layer 4 — API (backend/app/api/):** HTTP endpoints and WebSocket handlers. Orchestrates calls between Engine and Database layers. No business logic of its own — it's a thin translation layer between the frontend and the engine.
 
 **Why this matters for extensibility:** When you add a new feature (say, a "Luxury Competition" type), you only touch Layer 2 (add the config entry in the engine) and maybe Layer 1 (if it needs a new model field). The database and API layers don't change at all. If you need a new API endpoint, you add it in Layer 4 without touching the engine.
 
@@ -186,11 +186,11 @@ The codebase has four distinct layers. Code in each layer should only depend on 
 
 Every major engine function should follow a predictable pattern so that Codex and future-you can work with them without re-reading their internals every time.
 
-**Probability-driven functions** always return a result object containing: the outcome, the full probability distribution, and the roll value. Never just return the winner â€” always return the math that led to the decision.
+**Probability-driven functions** always return a result object containing: the outcome, the full probability distribution, and the roll value. Never just return the winner — always return the math that led to the decision.
 
 **Relationship-modifying functions** always accept the current relationship state and return the delta (change), not the new absolute value. The caller applies the delta. This makes it easy to log changes, apply caps, and stack multiple effects.
 
-**Event-generating functions** always return a list of Event objects. The caller persists them. Never persist events inside engine functions â€” that couples the engine to the database layer.
+**Event-generating functions** always return a list of Event objects. The caller persists them. Never persist events inside engine functions — that couples the engine to the database layer.
 
 **Configuration-accepting functions** always accept their options as a dict or config object, not as individual parameters. When the config grows (and it will), the function signature doesn't change.
 
@@ -203,7 +203,7 @@ Every probability roll, every relationship change, every modifier application, e
 -   Every relationship change stores the delta and the source event that caused it
 -   Every modifier stores the event that created it
 
-This is not just for debugging â€” it's what powers the Season Archive, the key moments detector, and the "why did this happen?" explanations in the UI. It also makes it easy to add new analytics features later, because the data is already captured.
+This is not just for debugging — it's what powers the Season Archive, the key moments detector, and the "why did this happen?" explanations in the UI. It also makes it easy to add new analytics features later, because the data is already captured.
 
 1.6 Pattern: Enums and Constants Over Magic Strings
 
@@ -213,7 +213,7 @@ Define all enums in the Models layer. Define all numeric constants (modifier mag
 
 1.7 Pattern: JSON Data Files for Content, Python for Logic
 
-Anything that is "content" â€” names, hometowns, occupations, narrative templates, archetype definitions, competition flavor text â€” lives in JSON files in the `data/` directory. Anything that is "logic" â€” probability calculations, relationship drift formulas, modifier decay â€” lives in Python.
+Anything that is "content" — names, hometowns, occupations, narrative templates, archetype definitions, competition flavor text — lives in JSON files in the `data/` directory. Anything that is "logic" — probability calculations, relationship drift formulas, modifier decay — lives in Python.
 
 This separation means you can expand the content (add 50 more narrative templates, add 20 new occupations, add 3 new archetypes) by editing JSON files without touching any Python. And you can tune the logic (adjust probability floors, change decay rates) by editing Python constants without touching any content.
 
@@ -221,11 +221,11 @@ This separation means you can expand the content (add 50 more narrative template
 
 Because everything is probability-driven, edge cases are inevitable. Build defensively:
 
--   Always clamp attribute values to 1â€“100 after applying modifiers
+-   Always clamp attribute values to 1–100 after applying modifiers
 -   Always verify probability distributions sum to 1.0 before rolling
--   Always enforce the minimum probability floor â€” no participant should ever have 0% chance
+-   Always enforce the minimum probability floor — no participant should ever have 0% chance
 -   Always handle the case where a probability roll produces a tie or lands exactly on a boundary
--   Always seed random number generators explicitly â€” never use the global random state
+-   Always seed random number generators explicitly — never use the global random state
 
 1.9 File Naming and Organization Convention
 
@@ -235,7 +235,7 @@ Follow these consistently across the entire project:
 -   **Engine files mirror the game systems.** If the roadmap has a section for it, the engine has a file for it.
 -   **Test files mirror source files.** `test_probability.py` tests `probability.py`. `test_competitions.py` tests `competitions.py`.
 -   **Data files are named by content type.** `names.json`, `hometowns.json`, `templates/competition.json`.
--   **No file should exceed ~400 lines.** If it does, it's doing too much â€” split it.
+-   **No file should exceed ~400 lines.** If it does, it's doing too much — split it.
 
 1.10 Documentation Convention
 
@@ -246,27 +246,27 @@ Every engine function gets a docstring with:
 -   What it returns
 -   Any side effects (if it creates events, modifies relationships, etc.)
 
-This is not bureaucratic overhead â€” it's what allows Codex to understand the function's purpose when working on a different part of the codebase months later.
+This is not bureaucratic overhead — it's what allows Codex to understand the function's purpose when working on a different part of the codebase months later.
 
 ---
 
-**THE FOLLOWING SUBSECTIONS (1.11â€“1.25) ARE DIRECT INSTRUCTIONS FOR THE CODING AI. Follow these when writing every file in this project.**
+**THE FOLLOWING SUBSECTIONS (1.11–1.25) ARE DIRECT INSTRUCTIONS FOR THE CODING AI. Follow these when writing every file in this project.**
 
 ---
 
 1.11 Type Hints on Everything
 
-Every function signature must include full Python type hints â€” parameter types, return types, and generic types where applicable. This is non-negotiable. Type hints serve as living documentation, catch bugs before runtime, and allow mypy to verify correctness across the entire codebase.
+Every function signature must include full Python type hints — parameter types, return types, and generic types where applicable. This is non-negotiable. Type hints serve as living documentation, catch bugs before runtime, and allow mypy to verify correctness across the entire codebase.
 
 Rules:
 -   Every function parameter has a type annotation
 -   Every function has a return type annotation (use `-> None` explicitly when nothing is returned)
 -   Use `Optional[X]` when a value can be None, never leave it implicit
--   Use `list[X]`, `dict[X, Y]`, `tuple[X, Y]` with specific inner types â€” never bare `list` or `dict`
+-   Use `list[X]`, `dict[X, Y]`, `tuple[X, Y]` with specific inner types — never bare `list` or `dict`
 -   For complex types used in multiple places, define type aliases at the top of the file (e.g., `ProbabilityDistribution = list[tuple[int, float]]`)
 -   Pydantic models handle their own validation, but engine functions that accept raw data should validate inputs at the boundary
 
-On the frontend (TypeScript): Define interfaces for every API response shape in `frontend/src/types/`. Never use `any` â€” always type the data. Component props must have explicit interfaces.
+On the frontend (TypeScript): Define interfaces for every API response shape in `frontend/src/types/`. Never use `any` — always type the data. Component props must have explicit interfaces.
 
 1.12 Error Handling Strategy
 
@@ -277,17 +277,17 @@ Rules:
 -   **Database layer:** Catch `sqlite3` exceptions and re-raise as custom DB exceptions with the query context attached. Never let raw SQL errors leak to the API layer.
 -   **API layer:** Catch custom exceptions and translate them to appropriate HTTP status codes with clear error messages. Use FastAPI exception handlers. 400 for bad input, 404 for not found, 409 for state conflicts (e.g., advancing a completed season), 500 for unexpected failures.
 -   **Frontend:** Every API call should have error handling. Display user-friendly error messages. Never show raw stack traces.
--   **Probability engine specifically:** If a probability distribution does not sum to 1.0 (within tolerance), raise `ProbabilityDistributionError` immediately â€” do not silently proceed with bad math. If any participant has a negative raw score, raise immediately. These are critical invariant violations.
+-   **Probability engine specifically:** If a probability distribution does not sum to 1.0 (within tolerance), raise `ProbabilityDistributionError` immediately — do not silently proceed with bad math. If any participant has a negative raw score, raise immediately. These are critical invariant violations.
 
 1.13 Immutability and Side-Effect Discipline
 
 Functions should be predictable. Given the same inputs, they should produce the same outputs without secretly changing things.
 
 Rules:
--   **Engine functions must not modify their input arguments.** If a function receives a Houseguest object and needs to compute something, it should read from it and return a new result â€” not mutate the object in place. If modification is the explicit purpose of the function (like `apply_modifier`), that must be stated in the function name and docstring.
+-   **Engine functions must not modify their input arguments.** If a function receives a Houseguest object and needs to compute something, it should read from it and return a new result — not mutate the object in place. If modification is the explicit purpose of the function (like `apply_modifier`), that must be stated in the function name and docstring.
 -   **Never modify a list or dict that was passed as a parameter** unless the function's explicit purpose is mutation. Create copies when needed.
 -   **Separate query functions from command functions.** A function named `get_X` or `calculate_X` should never write to the database or change state. A function named `apply_X`, `update_X`, or `create_X` is expected to change state. Never mix reading and writing in a single function unless clearly named (e.g., `process_eviction` which both calculates and persists).
--   **The probability engine must be completely pure** â€” it takes numbers in and returns numbers out. No database access, no state mutation, no side effects whatsoever. This makes it trivially testable and fully deterministic when seeded.
+-   **The probability engine must be completely pure** — it takes numbers in and returns numbers out. No database access, no state mutation, no side effects whatsoever. This makes it trivially testable and fully deterministic when seeded.
 
 1.14 Dependency Injection Over Global State
 
@@ -295,8 +295,8 @@ Functions should receive their dependencies as parameters, not reach out to glob
 
 Rules:
 -   **The database connection is never imported directly by engine functions.** Instead, the API layer (or CLI runner) fetches data from the database, passes it to the engine function as parameters, receives the result, and writes it back to the database. The engine never knows the database exists.
--   **The RNG (random number generator) is always passed in** â€” never use Python's global `random` module in the engine. Always accept a `random.Random` instance as a parameter (or use the season's seeded RNG). This is what makes reproducibility work.
--   **Configuration values are passed in, not imported from a global config.** If a function needs to know the minimum probability floor, it receives it as a parameter with a default value â€” it does not import it from a config file.
+-   **The RNG (random number generator) is always passed in** — never use Python's global `random` module in the engine. Always accept a `random.Random` instance as a parameter (or use the season's seeded RNG). This is what makes reproducibility work.
+-   **Configuration values are passed in, not imported from a global config.** If a function needs to know the minimum probability floor, it receives it as a parameter with a default value — it does not import it from a config file.
 -   **On the frontend:** API service functions are injected into components via hooks or stores, never imported directly inside component logic.
 
 1.15 The Single Responsibility Rule for Functions
@@ -305,38 +305,38 @@ Every function does exactly one thing. If a function name needs the word "and" t
 
 Rules:
 -   `calculate_vote_probability` calculates the probability. It does not cast the vote, log the event, or update the relationship.
--   `cast_vote` uses the probability to make the roll. It does not calculate the probability â€” it receives it.
+-   `cast_vote` uses the probability to make the roll. It does not calculate the probability — it receives it.
 -   `log_vote_event` persists the vote to the database. It does not calculate or cast anything.
 -   The orchestrator (weekly loop) calls them in sequence. Each function is independently testable.
 -   **Maximum function length: ~40 lines.** If a function exceeds this, it's likely doing too much. Extract sub-steps into helper functions with clear names.
 
 1.16 Naming Conventions
 
-Naming is not cosmetic â€” it is the primary documentation layer. Code should read like a sentence.
+Naming is not cosmetic — it is the primary documentation layer. Code should read like a sentence.
 
 Rules:
 -   **Functions:** verb_noun pattern. `calculate_vote_probability`, `resolve_competition`, `apply_modifier`, `check_alliance_secrecy`. Never vague names like `process`, `handle`, `do_stuff`, `run`.
 -   **Variables:** descriptive nouns. `nominee_a_threat_score`, not `x` or `score1`. `active_houseguests`, not `hgs`. Avoid abbreviations except universally understood ones (id, url, db).
--   **Booleans:** always phrased as a yes/no question. `is_active`, `has_veto`, `was_blindsided`, `can_compete`. Never `active` (ambiguous â€” is it a flag or a count?).
+-   **Booleans:** always phrased as a yes/no question. `is_active`, `has_veto`, `was_blindsided`, `can_compete`. Never `active` (ambiguous — is it a flag or a count?).
 -   **Constants:** UPPER_SNAKE_CASE. `MIN_PROBABILITY_FLOOR`, `MAX_ATTRIBUTE_VALUE`, `DEFAULT_HOUSEGUEST_COUNT`.
 -   **Enums:** PascalCase class, UPPER_SNAKE_CASE members. `CompetitionCategory.ENDURANCE`.
 -   **Files:** snake_case. `probability.py`, `weekly_loop.py`, `routes_season.py`.
 -   **React components:** PascalCase files and component names. `SpinningWheel.tsx`, `HouseguestCard.tsx`.
--   **CSS classes:** Tailwind utilities only â€” no custom class names unless absolutely necessary.
+-   **CSS classes:** Tailwind utilities only — no custom class names unless absolutely necessary.
 
 1.17 Testing Strategy and Conventions
 
-Every engine module gets a corresponding test file. Tests are not an afterthought â€” they are written alongside the implementation code, not after.
+Every engine module gets a corresponding test file. Tests are not an afterthought — they are written alongside the implementation code, not after.
 
 Rules:
 -   **Test file naming:** `test_<module_name>.py` in `backend/tests/`.
 -   **Test function naming:** `test_<what_it_tests>_<expected_behavior>`. Example: `test_resolve_competition_winner_has_highest_probability`, `test_vote_probability_sums_to_one`, `test_modifier_decays_to_zero_after_duration`.
--   **Every probability function gets a statistical test:** Run the function 10,000 times with fixed inputs and verify the outcome distribution matches the expected probabilities within a 2-3% tolerance. This is critical â€” it validates that the math works at scale, not just for one roll.
+-   **Every probability function gets a statistical test:** Run the function 10,000 times with fixed inputs and verify the outcome distribution matches the expected probabilities within a 2-3% tolerance. This is critical — it validates that the math works at scale, not just for one roll.
 -   **Every relationship function gets a boundary test:** Test at the extremes (-100, 0, +100), verify clamping works, verify asymmetry is maintained.
 -   **Every engine function gets at least:** One happy-path test, one edge-case test, one test with extreme/boundary inputs.
 -   **Test isolation:** Each test creates its own data. Tests must not depend on each other or on database state from a previous test. Use fresh in-memory data for unit tests.
 -   **Integration tests** (like test_season.py) can use a temporary SQLite database that is created and destroyed per test run.
--   **Frontend:** Component tests with React Testing Library for critical UI components (SpinningWheel, HouseguestCard, SimulationControls). No need to test every component â€” focus on interactive and stateful ones.
+-   **Frontend:** Component tests with React Testing Library for critical UI components (SpinningWheel, HouseguestCard, SimulationControls). No need to test every component — focus on interactive and stateful ones.
 
 1.18 Constants and Magic Numbers
 
@@ -345,25 +345,25 @@ No raw numbers inside function bodies. Every numeric value that controls game be
 Rules:
 -   Create `backend/app/engine/constants.py` as the single source of truth for all game balance values.
 -   Categories of constants to define: attribute bounds (MIN_ATTRIBUTE = 1, MAX_ATTRIBUTE = 100), probability floors (MIN_COMPETITION_FLOOR = 0.03), modifier magnitudes (BLINDSIDE_COMPOSURE_PENALTY_MIN = -10, BLINDSIDE_COMPOSURE_PENALTY_MAX = -20), decay rates (BASE_RELATIONSHIP_DECAY_PER_YEAR = 0.20), age thresholds (AGE_DECLINE_START = 30, AGE_DECLINE_MODERATE = 40), mortality rates, reputation modifiers, etc.
--   When a value appears in a calculation, it must reference a constant, not a literal number. This means that tuning the game balance is a matter of editing one file â€” not hunting through dozens of functions for hardcoded numbers.
+-   When a value appears in a calculation, it must reference a constant, not a literal number. This means that tuning the game balance is a matter of editing one file — not hunting through dozens of functions for hardcoded numbers.
 -   On the frontend: UI timing constants (wheel spin duration, animation delays, auto-advance interval) go in a `frontend/src/utils/constants.ts` file.
 
 1.19 Data Validation at Boundaries
 
-Validate data when it crosses a boundary (API â†’ Engine, Database â†’ Engine, User Input â†’ API). Never validate in the middle of a calculation â€” that means the boundary let bad data through.
+Validate data when it crosses a boundary (API → Engine, Database → Engine, User Input → API). Never validate in the middle of a calculation — that means the boundary let bad data through.
 
 Rules:
 -   **API layer:** Use Pydantic models for all request/response schemas. Pydantic validates automatically on deserialization. If a request has `houseguest_count: -5`, Pydantic rejects it before the engine ever sees it.
--   **Database â†’ Engine:** When loading data from SQLite, validate it conforms to expected types and ranges before passing to engine functions. Use a lightweight validation step in the queries layer.
--   **Engine functions:** By the time data reaches an engine function, it should already be validated. Engine functions can assert invariants (e.g., `assert 0 <= probability <= 1`) as a safety net, but these should never trigger in normal operation â€” they are bug detectors, not validators.
--   **Frontend â†’ API:** Validate form inputs before sending to the API. Show inline validation errors. But never trust frontend validation alone â€” the API validates independently.
+-   **Database → Engine:** When loading data from SQLite, validate it conforms to expected types and ranges before passing to engine functions. Use a lightweight validation step in the queries layer.
+-   **Engine functions:** By the time data reaches an engine function, it should already be validated. Engine functions can assert invariants (e.g., `assert 0 <= probability <= 1`) as a safety net, but these should never trigger in normal operation — they are bug detectors, not validators.
+-   **Frontend → API:** Validate form inputs before sending to the API. Show inline validation errors. But never trust frontend validation alone — the API validates independently.
 
 1.20 Async Awareness
 
 The FastAPI backend is async. The simulation engine is synchronous. These must coexist cleanly.
 
 Rules:
--   **Engine functions are all synchronous.** No `async def` in the engine layer. The engine is pure computation â€” it doesn't wait for I/O.
+-   **Engine functions are all synchronous.** No `async def` in the engine layer. The engine is pure computation — it doesn't wait for I/O.
 -   **Database functions use aiosqlite** for async database access in the API layer. When the API needs to call the engine, it: (1) async-fetches data from the database, (2) synchronously calls the engine function, (3) async-writes the result back to the database.
 -   **For long-running operations** (like simulating a full season), use `asyncio.to_thread()` to run the synchronous engine code in a thread pool without blocking the event loop. This keeps the WebSocket responsive while a simulation runs.
 -   **WebSocket handlers are async.** Event callbacks from the engine are queued and dispatched asynchronously to connected clients.
@@ -375,8 +375,8 @@ Every section in this game plan ends with "git commit this section." Follow a co
 
 Rules:
 -   **Commit messages:** Use conventional format: `feat: add probability engine`, `fix: clamp attribute values at boundaries`, `test: add statistical validation for competition resolver`, `refactor: extract archetype config to JSON`.
--   **Commit granularity:** One commit per logical unit of work. Not one giant commit per section â€” break sections into 2-5 commits. Example for Section 6 (Probability Engine): commit 1 = `feat: add probability distribution calculator`, commit 2 = `feat: add weighted random selector`, commit 3 = `test: add statistical distribution tests`, commit 4 = `feat: add context weight configurations`.
--   **Never commit broken code.** Every commit should pass all existing tests. If you're mid-feature and tests fail, stash or continue â€” don't commit a broken state.
+-   **Commit granularity:** One commit per logical unit of work. Not one giant commit per section — break sections into 2-5 commits. Example for Section 6 (Probability Engine): commit 1 = `feat: add probability distribution calculator`, commit 2 = `feat: add weighted random selector`, commit 3 = `test: add statistical distribution tests`, commit 4 = `feat: add context weight configurations`.
+-   **Never commit broken code.** Every commit should pass all existing tests. If you're mid-feature and tests fail, stash or continue — don't commit a broken state.
 -   **Branch strategy:** Work on `main` for now (single developer). If experimenting with something risky (e.g., alternative probability formula), create a branch, test it, merge or discard.
 
 1.22 Performance Awareness
@@ -418,17 +418,17 @@ Before considering any file complete, verify it passes this checklist:
 
 -   All functions have type hints on parameters and return types
 -   All functions have a docstring
--   No magic numbers â€” all numeric values reference named constants
--   No bare try/except â€” all error handling is specific
--   No global state mutation â€” dependencies are passed in as parameters
--   No raw strings for types/categories â€” enums are used
+-   No magic numbers — all numeric values reference named constants
+-   No bare try/except — all error handling is specific
+-   No global state mutation — dependencies are passed in as parameters
+-   No raw strings for types/categories — enums are used
 -   The file does one thing (single responsibility)
 -   The file is under 400 lines
 -   Corresponding test file exists with at least happy-path and edge-case tests
 -   All tests pass after the changes
 
 +------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *This section has no code to test. Instead, verify understanding:*                                         |
 |                                                                                                            |
@@ -479,167 +479,167 @@ Create every directory now, even ones that will be empty initially. This gives y
 
 > bb-sim/
 >
-> â”œâ”€â”€ backend/
+> ├── backend/
 >
-> â”‚ â”œâ”€â”€ app/
+> │ ├── app/
 >
-> â”‚ â”‚ â”œâ”€â”€ \_\_init\_\_.py
+> │ │ ├── \_\_init\_\_.py
 >
-> â”‚ â”‚ â”œâ”€â”€ main.py \# FastAPI entry point
+> │ │ ├── main.py \# FastAPI entry point
 >
-> â”‚ â”‚ â”œâ”€â”€ config.py \# App configuration
+> │ │ ├── config.py \# App configuration
 >
-> â”‚ â”‚ â”œâ”€â”€ database.py \# SQLite connection manager
+> │ │ ├── database.py \# SQLite connection manager
 >
-> â”‚ â”‚ â”œâ”€â”€ models/ \# Pydantic models & data classes
+> │ │ ├── models/ \# Pydantic models & data classes
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ \_\_init\_\_.py
+> │ │ │ ├── \_\_init\_\_.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ houseguest.py
+> │ │ │ ├── houseguest.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ attributes.py
+> │ │ │ ├── attributes.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ relationship.py
+> │ │ │ ├── relationship.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ alliance.py
+> │ │ │ ├── alliance.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ competition.py
+> │ │ │ ├── competition.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ week.py
+> │ │ │ ├── week.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ modifier.py
+> │ │ │ ├── modifier.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ season.py
+> │ │ │ ├── season.py
 >
-> â”‚ â”‚ â”‚ â””â”€â”€ event.py
+> │ │ │ └── event.py
 >
-> â”‚ â”‚ â”œâ”€â”€ engine/ \# Core simulation logic
+> │ │ ├── engine/ \# Core simulation logic
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ \_\_init\_\_.py
+> │ │ │ ├── \_\_init\_\_.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ probability.py \# THE probability engine
+> │ │ │ ├── probability.py \# THE probability engine
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ attributes.py \# Attribute calculations
+> │ │ │ ├── attributes.py \# Attribute calculations
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ relationships.py \# 3-scale relationship logic
+> │ │ │ ├── relationships.py \# 3-scale relationship logic
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ similarity.py \# Hidden similarity bonuses
+> │ │ │ ├── similarity.py \# Hidden similarity bonuses
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ alliances.py \# Alliance formation/management
+> │ │ │ ├── alliances.py \# Alliance formation/management
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ competitions.py \# Competition resolution
+> │ │ │ ├── competitions.py \# Competition resolution
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ nominations.py \# Nomination & veto logic
+> │ │ │ ├── nominations.py \# Nomination & veto logic
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ voting.py \# Vote calculation
+> │ │ │ ├── voting.py \# Vote calculation
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ modifiers.py \# Temporary modifier system
+> │ │ │ ├── modifiers.py \# Temporary modifier system
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ social.py \# Daily social simulation
+> │ │ │ ├── social.py \# Daily social simulation
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ weekly_loop.py \# Week orchestrator
+> │ │ │ ├── weekly_loop.py \# Week orchestrator
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ season_manager.py \# Season lifecycle
+> │ │ │ ├── season_manager.py \# Season lifecycle
 >
-> â”‚ â”‚ â”‚ â””â”€â”€ narrative.py \# Template narrative engine
+> │ │ │ └── narrative.py \# Template narrative engine
 >
-> â”‚ â”‚ â”œâ”€â”€ generation/ \# Houseguest generation
+> │ │ ├── generation/ \# Houseguest generation
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ \_\_init\_\_.py
+> │ │ │ ├── \_\_init\_\_.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ archetypes.py \# Archetype definitions
+> │ │ │ ├── archetypes.py \# Archetype definitions
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ demographics.py \# Name, hometown, age, job gen
+> │ │ │ ├── demographics.py \# Name, hometown, age, job gen
 >
-> â”‚ â”‚ â”‚ â””â”€â”€ generator.py \# Main HG generator
+> │ │ │ └── generator.py \# Main HG generator
 >
-> â”‚ â”‚ â”œâ”€â”€ api/ \# FastAPI routes
+> │ │ ├── api/ \# FastAPI routes
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ \_\_init\_\_.py
+> │ │ │ ├── \_\_init\_\_.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ routes_season.py
+> │ │ │ ├── routes_season.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ routes_houseguest.py
+> │ │ │ ├── routes_houseguest.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ routes_competition.py
+> │ │ │ ├── routes_competition.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ routes_relationship.py
+> │ │ │ ├── routes_relationship.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ routes_producer.py
+> │ │ │ ├── routes_producer.py
 >
-> â”‚ â”‚ â”‚ â””â”€â”€ websocket.py \# WebSocket event stream
+> │ │ │ └── websocket.py \# WebSocket event stream
 >
-> â”‚ â”‚ â”œâ”€â”€ llm/ \# LLM integration (Phase 6)
+> │ │ ├── llm/ \# LLM integration (Phase 6)
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ \_\_init\_\_.py
+> │ │ │ ├── \_\_init\_\_.py
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ client.py \# OpenAI API client
+> │ │ │ ├── client.py \# OpenAI API client
 >
-> â”‚ â”‚ â”‚ â”œâ”€â”€ prompts.py \# Prompt templates
+> │ │ │ ├── prompts.py \# Prompt templates
 >
-> â”‚ â”‚ â”‚ â””â”€â”€ narrative_llm.py \# LLM narrative generator
+> │ │ │ └── narrative_llm.py \# LLM narrative generator
 >
-> â”‚ â”‚ â””â”€â”€ db/ \# Database layer
+> │ │ └── db/ \# Database layer
 >
-> â”‚ â”‚ â”œâ”€â”€ \_\_init\_\_.py
+> │ │ ├── \_\_init\_\_.py
 >
-> â”‚ â”‚ â”œâ”€â”€ schema.sql \# Full DDL
+> │ │ ├── schema.sql \# Full DDL
 >
-> â”‚ â”‚ â”œâ”€â”€ migrations.py \# Schema setup & migrations
+> │ │ ├── migrations.py \# Schema setup & migrations
 >
-> â”‚ â”‚ â””â”€â”€ queries.py \# DB read/write functions
+> │ │ └── queries.py \# DB read/write functions
 >
-> â”‚ â”œâ”€â”€ tests/
+> │ ├── tests/
 >
-> â”‚ â”‚ â”œâ”€â”€ \_\_init\_\_.py
+> │ │ ├── \_\_init\_\_.py
 >
-> â”‚ â”‚ â”œâ”€â”€ test_probability.py
+> │ │ ├── test_probability.py
 >
-> â”‚ â”‚ â”œâ”€â”€ test_attributes.py
+> │ │ ├── test_attributes.py
 >
-> â”‚ â”‚ â”œâ”€â”€ test_relationships.py
+> │ │ ├── test_relationships.py
 >
-> â”‚ â”‚ â”œâ”€â”€ test_competitions.py
+> │ │ ├── test_competitions.py
 >
-> â”‚ â”‚ â”œâ”€â”€ test_voting.py
+> │ │ ├── test_voting.py
 >
-> â”‚ â”‚ â”œâ”€â”€ test_weekly_loop.py
+> │ │ ├── test_weekly_loop.py
 >
-> â”‚ â”‚ â””â”€â”€ test_season.py
+> │ │ └── test_season.py
 >
-> â”‚ â”œâ”€â”€ requirements.txt
+> │ ├── requirements.txt
 >
-> â”‚ â””â”€â”€ run.py \# CLI entry point
+> │ └── run.py \# CLI entry point
 >
-> â”œâ”€â”€ frontend/
+> ├── frontend/
 >
-> â”‚ â”œâ”€â”€ (React project --- created in Section 23)
+> │ ├── (React project --- created in Section 23)
 >
-> â”œâ”€â”€ data/
+> ├── data/
 >
-> â”‚ â”œâ”€â”€ names.json \# Name pools
+> │ ├── names.json \# Name pools
 >
-> â”‚ â”œâ”€â”€ hometowns.json \# City/state data
+> │ ├── hometowns.json \# City/state data
 >
-> â”‚ â”œâ”€â”€ occupations.json \# Job categories
+> │ ├── occupations.json \# Job categories
 >
-> â”‚ â””â”€â”€ templates/ \# Narrative templates
+> │ └── templates/ \# Narrative templates
 >
-> â”‚ â”œâ”€â”€ competition.json
+> │ ├── competition.json
 >
-> â”‚ â”œâ”€â”€ nomination.json
+> │ ├── nomination.json
 >
-> â”‚ â”œâ”€â”€ eviction.json
+> │ ├── eviction.json
 >
-> â”‚ â”œâ”€â”€ diary_room.json
+> │ ├── diary_room.json
 >
-> â”‚ â””â”€â”€ social.json
+> │ └── social.json
 >
-> â”œâ”€â”€ .env \# Environment variables
+> ├── .env \# Environment variables
 >
-> â”œâ”€â”€ .gitignore
+> ├── .gitignore
 >
-> â””â”€â”€ README.md
+> └── README.md
 
 2.3 Create requirements.txt
 
@@ -692,7 +692,7 @@ Create an empty \_\_init\_\_.py in every Python package directory listed above. 
 > git commit -m \"Initial project scaffolding\"
 
 +----------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                           |
+| **✅ VALIDATION CHECKPOINT**                                                           |
 |                                                                                        |
 | *Do not proceed to the next section until ALL of the following pass:*                  |
 |                                                                                        |
@@ -725,9 +725,9 @@ Tables to Create (in order)
 
 - [ ] 1. **seasons:** id (INTEGER PRIMARY KEY), name (TEXT), status (TEXT: setup/active/complete), houseguest_count (INTEGER), current_week (INTEGER DEFAULT 0), config_json (TEXT for storing season parameters as JSON), created_at (TIMESTAMP), updated_at (TIMESTAMP).
 
-- [ ] 2. **houseguests:** id (INTEGER PK), season_id (FK â†’ seasons), name (TEXT), age (INTEGER), hometown (TEXT), occupation (TEXT), archetype (TEXT), status (TEXT: active/evicted/jury), eviction_week (INTEGER NULL), finish_position (INTEGER NULL), created_at (TIMESTAMP).
+- [ ] 2. **houseguests:** id (INTEGER PK), season_id (FK → seasons), name (TEXT), age (INTEGER), hometown (TEXT), occupation (TEXT), archetype (TEXT), status (TEXT: active/evicted/jury), eviction_week (INTEGER NULL), finish_position (INTEGER NULL), created_at (TIMESTAMP).
 
-- [ ] 3. **attributes:** id (INTEGER PK), houseguest_id (FK â†’ houseguests), stat_name (TEXT), base_value (INTEGER), current_value (REAL). Add a UNIQUE constraint on (houseguest_id, stat_name). All 18 stats from the roadmap: strength, endurance, agility, stamina, intelligence, memory, creativity, focus, charisma, persuasion, deceptiveness, perceptiveness, empathy, game_awareness, adaptability, risk_tolerance, loyalty, composure.
+- [ ] 3. **attributes:** id (INTEGER PK), houseguest_id (FK → houseguests), stat_name (TEXT), base_value (INTEGER), current_value (REAL). Add a UNIQUE constraint on (houseguest_id, stat_name). All 18 stats from the roadmap: strength, endurance, agility, stamina, intelligence, memory, creativity, focus, charisma, persuasion, deceptiveness, perceptiveness, empathy, game_awareness, adaptability, risk_tolerance, loyalty, composure.
 
 - [ ] 4. **relationships:** id (INTEGER PK), season_id (FK), houseguest_a_id (FK), houseguest_b_id (FK), personal_affinity (REAL DEFAULT 0), strategic_assessment (REAL DEFAULT 0), trust (REAL DEFAULT 0), updated_at (TIMESTAMP). UNIQUE on (houseguest_a_id, houseguest_b_id). These are ASYMMETRIC---A's view of B is a different row from B's view of A.
 
@@ -735,23 +735,23 @@ Tables to Create (in order)
 
 - [ ] 6. **alliances:** id (INTEGER PK), season_id (FK), name (TEXT), formation_week (INTEGER), strength (REAL), secrecy (REAL), status (TEXT: active/dissolved), dissolved_week (INTEGER NULL).
 
-- [ ] 7. **alliance_members:** id (INTEGER PK), alliance_id (FK â†’ alliances), houseguest_id (FK), joined_week (INTEGER), left_week (INTEGER NULL), role (TEXT: member/leader).
+- [ ] 7. **alliance_members:** id (INTEGER PK), alliance_id (FK → alliances), houseguest_id (FK), joined_week (INTEGER), left_week (INTEGER NULL), role (TEXT: member/leader).
 
-- [ ] 8. **weeks:** id (INTEGER PK), season_id (FK), week_number (INTEGER), hoh_id (FK â†’ houseguests NULL), nominee_1_id (FK NULL), nominee_2_id (FK NULL), veto_winner_id (FK NULL), veto_used (BOOLEAN DEFAULT FALSE), replacement_nominee_id (FK NULL), evicted_id (FK NULL), is_double_eviction (BOOLEAN DEFAULT FALSE), status (TEXT: pending/active/complete).
+- [ ] 8. **weeks:** id (INTEGER PK), season_id (FK), week_number (INTEGER), hoh_id (FK → houseguests NULL), nominee_1_id (FK NULL), nominee_2_id (FK NULL), veto_winner_id (FK NULL), veto_used (BOOLEAN DEFAULT FALSE), replacement_nominee_id (FK NULL), evicted_id (FK NULL), is_double_eviction (BOOLEAN DEFAULT FALSE), status (TEXT: pending/active/complete).
 
-- [ ] 9. **competitions:** id (INTEGER PK), week_id (FK â†’ weeks), comp_type (TEXT: hoh/veto/special), category (TEXT: endurance/physical/mental/skill/social/crapshoot), winner_id (FK â†’ houseguests), probability_distribution_json (TEXT), roll_value (REAL), created_at (TIMESTAMP).
+- [ ] 9. **competitions:** id (INTEGER PK), week_id (FK → weeks), comp_type (TEXT: hoh/veto/special), category (TEXT: endurance/physical/mental/skill/social/crapshoot), winner_id (FK → houseguests), probability_distribution_json (TEXT), roll_value (REAL), created_at (TIMESTAMP).
 
 - [ ] 10. **competition_entries:** id (INTEGER PK), competition_id (FK), houseguest_id (FK), raw_score (REAL), probability (REAL), final_rank (INTEGER).
 
-- [ ] 11. **votes:** id (INTEGER PK), week_id (FK), voter_id (FK â†’ houseguests), voted_to_evict_id (FK â†’ houseguests), probability_evict_a (REAL), probability_evict_b (REAL), roll_value (REAL).
+- [ ] 11. **votes:** id (INTEGER PK), week_id (FK), voter_id (FK → houseguests), voted_to_evict_id (FK → houseguests), probability_evict_a (REAL), probability_evict_b (REAL), roll_value (REAL).
 
 - [ ] 12. **events:** id (INTEGER PK), season_id (FK), week_id (FK NULL), day_number (INTEGER), event_type (TEXT), description (TEXT), involved_houseguests_json (TEXT), data_json (TEXT for arbitrary event metadata), created_at (TIMESTAMP).
 
-- [ ] 13. **modifiers:** id (INTEGER PK), houseguest_id (FK), source_event_id (FK â†’ events NULL), stat_name (TEXT), magnitude (REAL), duration_days (INTEGER), days_remaining (INTEGER), decay_per_day (REAL), created_at (TIMESTAMP).
+- [ ] 13. **modifiers:** id (INTEGER PK), houseguest_id (FK), source_event_id (FK → events NULL), stat_name (TEXT), magnitude (REAL), duration_days (INTEGER), days_remaining (INTEGER), decay_per_day (REAL), created_at (TIMESTAMP).
 
-- [ ] 14. **narrative_log:** id (INTEGER PK), event_id (FK â†’ events NULL), week_id (FK NULL), houseguest_id (FK NULL), narrative_type (TEXT: confessional/speech/dialogue/commentary), content (TEXT), source (TEXT: template/llm), created_at (TIMESTAMP).
+- [ ] 14. **narrative_log:** id (INTEGER PK), event_id (FK → events NULL), week_id (FK NULL), houseguest_id (FK NULL), narrative_type (TEXT: confessional/speech/dialogue/commentary), content (TEXT), source (TEXT: template/llm), created_at (TIMESTAMP).
 
-- [ ] 15. **jury_votes:** id (INTEGER PK), season_id (FK), juror_id (FK â†’ houseguests), voted_for_id (FK â†’ houseguests), probability_distribution_json (TEXT), roll_value (REAL).
+- [ ] 15. **jury_votes:** id (INTEGER PK), season_id (FK), juror_id (FK → houseguests), voted_for_id (FK → houseguests), probability_distribution_json (TEXT), roll_value (REAL).
 
 - [ ] 16. **snapshots:** id (INTEGER PK), season_id (FK), week_number (INTEGER), snapshot_blob (BLOB for serialized state), created_at (TIMESTAMP).
 
@@ -796,27 +796,27 @@ Create a small script (or add to run.py) that initializes the database when run:
 > python -c \"from backend.db.migrations import init_database; init_database(\'data/bb_sim.db\')\"
 
 +-----------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                          |
+| **✅ VALIDATION CHECKPOINT**                                                                                          |
 |                                                                                                                       |
 | *Do not proceed to the next section until ALL of the following pass:*                                                 |
 |                                                                                                                       |
-| > â˜ Running the init script creates data/bb_sim.db without errors                                                     |
+| > ☐ Running the init script creates data/bb_sim.db without errors                                                     |
 | >                                                                                                                     |
-| > â˜ sqlite3 data/bb_sim.db \".tables\" shows all 16 tables listed above                                               |
+| > ☐ sqlite3 data/bb_sim.db \".tables\" shows all 16 tables listed above                                               |
 | >                                                                                                                     |
-| > â˜ sqlite3 data/bb_sim.db \".schema houseguests\" shows correct column definitions                                   |
+| > ☐ sqlite3 data/bb_sim.db \".schema houseguests\" shows correct column definitions                                   |
 | >                                                                                                                     |
-| > â˜ sqlite3 data/bb_sim.db \".schema relationships\" shows personal_affinity, strategic_assessment, and trust columns |
+| > ☐ sqlite3 data/bb_sim.db \".schema relationships\" shows personal_affinity, strategic_assessment, and trust columns |
 | >                                                                                                                     |
-| > â˜ sqlite3 data/bb_sim.db \".schema similarity_bonuses\" shows all four bonus columns                                |
+| > ☐ sqlite3 data/bb_sim.db \".schema similarity_bonuses\" shows all four bonus columns                                |
 | >                                                                                                                     |
-| > â˜ Foreign key constraints are active: PRAGMA foreign_keys returns 1                                                 |
+| > ☐ Foreign key constraints are active: PRAGMA foreign_keys returns 1                                                 |
 | >                                                                                                                     |
-| > â˜ Running reset_database() followed by init_database() completes without errors                                     |
+| > ☐ Running reset_database() followed by init_database() completes without errors                                     |
 | >                                                                                                                     |
-| > â˜ insert_season() and get_season() round-trip correctly (insert, retrieve, verify fields match)                     |
+| > ☐ insert_season() and get_season() round-trip correctly (insert, retrieve, verify fields match)                     |
 | >                                                                                                                     |
-| > â˜ git commit this section                                                                                           |
+| > ☐ git commit this section                                                                                           |
 +-----------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 4 --- Core Data Models (Python Classes)**
@@ -878,23 +878,23 @@ These are Pydantic models (or dataclasses) that represent game entities in Pytho
 -   **season.py:** Season model with config, houseguest list, current_week, status.
 
 +----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                                                                                                 |
+| **✅ VALIDATION CHECKPOINT**                                                                                                                                                                 |
 |                                                                                                                                                                                              |
 | *Do not proceed to the next section until ALL of the following pass:*                                                                                                                        |
 |                                                                                                                                                                                              |
-| > â˜ All model files exist and import without errors: python -c \"from backend.app.models import houseguest, attributes, relationship, alliance, competition, week, modifier, event, season\" |
+| > ☐ All model files exist and import without errors: python -c \"from backend.app.models import houseguest, attributes, relationship, alliance, competition, week, modifier, event, season\" |
 | >                                                                                                                                                                                            |
-| > â˜ AttributeName enum has exactly 18 members                                                                                                                                                |
+| > ☐ AttributeName enum has exactly 18 members                                                                                                                                                |
 | >                                                                                                                                                                                            |
-| > â˜ Creating a Houseguest with an AttributeSet works and .physical_average returns the correct value                                                                                         |
+| > ☐ Creating a Houseguest with an AttributeSet works and .physical_average returns the correct value                                                                                         |
 | >                                                                                                                                                                                            |
-| > â˜ Creating a Relationship with personal_affinity=50, strategic_assessment=-30, trust=70 works and .overall_sentiment returns a sensible weighted average                                   |
+| > ☐ Creating a Relationship with personal_affinity=50, strategic_assessment=-30, trust=70 works and .overall_sentiment returns a sensible weighted average                                   |
 | >                                                                                                                                                                                            |
-| > â˜ CompetitionCategory enum has 6 members                                                                                                                                                   |
+| > ☐ CompetitionCategory enum has 6 members                                                                                                                                                   |
 | >                                                                                                                                                                                            |
-| > â˜ All enums serialize to strings correctly                                                                                                                                                 |
+| > ☐ All enums serialize to strings correctly                                                                                                                                                 |
 | >                                                                                                                                                                                            |
-| > â˜ git commit this section                                                                                                                                                                  |
+| > ☐ git commit this section                                                                                                                                                                  |
 +----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 5 --- Houseguest Generation System**
@@ -942,25 +942,25 @@ Define each archetype as a Python dataclass or dict with attribute ranges:
 -   **generate_cast(season_id, count):** Generate count houseguests with diverse archetypes. Ensure no more than 2 of the same archetype in a cast. Return list of Houseguest models. Write all to database.
 
 +--------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                     |
+| **✅ VALIDATION CHECKPOINT**                                                                     |
 |                                                                                                  |
 | *Do not proceed to the next section until ALL of the following pass:*                            |
 |                                                                                                  |
-| > â˜ generate_cast(season_id=1, count=14) produces 14 unique houseguests with no duplicate names  |
+| > ☐ generate_cast(season_id=1, count=14) produces 14 unique houseguests with no duplicate names  |
 | >                                                                                                |
-| > â˜ Each houseguest has exactly 18 attributes, all between 1 and 100                             |
+| > ☐ Each houseguest has exactly 18 attributes, all between 1 and 100                             |
 | >                                                                                                |
-| > â˜ Archetype constraints are respected: a COMP_BEAST's Strength is between 75--95               |
+| > ☐ Archetype constraints are respected: a COMP_BEAST's Strength is between 75--95               |
 | >                                                                                                |
-| > â˜ No more than 2 houseguests share the same archetype in a cast of 14                          |
+| > ☐ No more than 2 houseguests share the same archetype in a cast of 14                          |
 | >                                                                                                |
-| > â˜ All 14 houseguests are persisted in the SQLite database                                      |
+| > ☐ All 14 houseguests are persisted in the SQLite database                                      |
 | >                                                                                                |
-| > â˜ Querying get_houseguests_by_season() returns all 14 with correct attributes                  |
+| > ☐ Querying get_houseguests_by_season() returns all 14 with correct attributes                  |
 | >                                                                                                |
-| > â˜ Run generation 3 times and verify attribute values vary (not identical due to randomization) |
+| > ☐ Run generation 3 times and verify attribute values vary (not identical due to randomization) |
 | >                                                                                                |
-| > â˜ git commit this section                                                                      |
+| > ☐ git commit this section                                                                      |
 +--------------------------------------------------------------------------------------------------+
 
 **SECTION 6 --- The Probability Engine**
@@ -1028,23 +1028,23 @@ Write comprehensive tests:
 -   **Test edge cases:** Single participant (100% probability), two participants with equal scores (50/50), all participants with score 0 (equal distribution).
 
 +---------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                  |
+| **✅ VALIDATION CHECKPOINT**                                                                                  |
 |                                                                                                               |
 | *Do not proceed to the next section until ALL of the following pass:*                                         |
 |                                                                                                               |
-| > â˜ All tests in test_probability.py pass: pytest backend/tests/test_probability.py -v                        |
+| > ☐ All tests in test_probability.py pass: pytest backend/tests/test_probability.py -v                        |
 | >                                                                                                             |
-| > â˜ 10,000-iteration statistical test confirms winner percentages are within 2% of expected                   |
+| > ☐ 10,000-iteration statistical test confirms winner percentages are within 2% of expected                   |
 | >                                                                                                             |
-| > â˜ Floor guarantee test passes: lowest-score participant always gets \>= minimum_floor probability           |
+| > ☐ Floor guarantee test passes: lowest-score participant always gets \>= minimum_floor probability           |
 | >                                                                                                             |
-| > â˜ Sum of probabilities always equals 1.0 (within 1e-10 tolerance)                                           |
+| > ☐ Sum of probabilities always equals 1.0 (within 1e-10 tolerance)                                           |
 | >                                                                                                             |
-| > â˜ Reproducibility test passes: same seed = same result across 100 runs                                      |
+| > ☐ Reproducibility test passes: same seed = same result across 100 runs                                      |
 | >                                                                                                             |
-| > â˜ calculate_raw_score() with the endurance_comp context weights produces correct math when verified by hand |
+| > ☐ calculate_raw_score() with the endurance_comp context weights produces correct math when verified by hand |
 | >                                                                                                             |
-| > â˜ git commit this section                                                                                   |
+| > ☐ git commit this section                                                                                   |
 +---------------------------------------------------------------------------------------------------------------+
 
 **SECTION 7 --- Attribute System Implementation**
@@ -1070,23 +1070,23 @@ Write comprehensive tests:
 -   **get_visible_attributes(houseguest, viewer_mode):** Returns filtered attributes based on the viewer mode (tv_viewer sees only VISIBLE, feedster sees VISIBLE + REVEALABLE, production sees all).
 
 +----------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                                                               |
 |                                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                                      |
 |                                                                                                                            |
-| > â˜ get_effective_attributes with a +10 Strength modifier returns base_strength + 10                                       |
+| > ☐ get_effective_attributes with a +10 Strength modifier returns base_strength + 10                                       |
 | >                                                                                                                          |
-| > â˜ get_effective_attributes clamps values: a 95 base + 10 modifier returns 100, not 105                                   |
+| > ☐ get_effective_attributes clamps values: a 95 base + 10 modifier returns 100, not 105                                   |
 | >                                                                                                                          |
-| > â˜ get_competition_scores for ENDURANCE category weights Endurance at 40% (verify by hand calculation)                    |
+| > ☐ get_competition_scores for ENDURANCE category weights Endurance at 40% (verify by hand calculation)                    |
 | >                                                                                                                          |
-| > â˜ get_vote_scores returns two scores that, when fed to the probability engine, produce reasonable eviction probabilities |
+| > ☐ get_vote_scores returns two scores that, when fed to the probability engine, produce reasonable eviction probabilities |
 | >                                                                                                                          |
-| > â˜ get_visible_attributes in \'tv_viewer\' mode returns exactly 6 attributes                                              |
+| > ☐ get_visible_attributes in \'tv_viewer\' mode returns exactly 6 attributes                                              |
 | >                                                                                                                          |
-| > â˜ get_visible_attributes in \'production\' mode returns all 18                                                           |
+| > ☐ get_visible_attributes in \'production\' mode returns all 18                                                           |
 | >                                                                                                                          |
-| > â˜ git commit this section                                                                                                |
+| > ☐ git commit this section                                                                                                |
 +----------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 8 --- 3-Scale Relationship Engine**
@@ -1095,7 +1095,7 @@ Write comprehensive tests:
 
 8.1 Create backend/engine/relationships.py
 
-- [ ] 1. **initialize_relationships(houseguests):** For every pair (A, B), create TWO Relationship rows (Aâ†’B and Bâ†’A). Initial values based on archetype compatibility: compatible archetypes start with slight positive Personal Affinity (5--15), incompatible start slightly negative (-5 to -15). Strategic Assessment and Trust start near 0 (Â±5 random).
+- [ ] 1. **initialize_relationships(houseguests):** For every pair (A, B), create TWO Relationship rows (A→B and B→A). Initial values based on archetype compatibility: compatible archetypes start with slight positive Personal Affinity (5--15), incompatible start slightly negative (-5 to -15). Strategic Assessment and Trust start near 0 (±5 random).
 
 - [ ] 2. **update_relationship(a_id, b_id, scale, delta):** Applies a change to a specific scale. Clamps result to -100/+100. Logs the change to the events table.
 
@@ -1118,23 +1118,23 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 -   **Won competition:** Other houseguests' Strategic Assessment of winner shifts toward "threat": -5 to -15 depending on existing threat level.
 
 +-------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                          |
+| **✅ VALIDATION CHECKPOINT**                                                                          |
 |                                                                                                       |
 | *Do not proceed to the next section until ALL of the following pass:*                                 |
 |                                                                                                       |
-| > â˜ initialize_relationships for 14 houseguests creates 14 \* 13 = 182 relationship rows (asymmetric) |
+| > ☐ initialize_relationships for 14 houseguests creates 14 \* 13 = 182 relationship rows (asymmetric) |
 | >                                                                                                     |
-| > â˜ Relationship values are asymmetric: A's trust in B can differ from B's trust in A                 |
+| > ☐ Relationship values are asymmetric: A's trust in B can differ from B's trust in A                 |
 | >                                                                                                     |
-| > â˜ update_relationship clamps at -100 and +100                                                       |
+| > ☐ update_relationship clamps at -100 and +100                                                       |
 | >                                                                                                     |
-| > â˜ apply_event_to_relationships with a NOMINATION event correctly reduces nominee's Trust in HoH     |
+| > ☐ apply_event_to_relationships with a NOMINATION event correctly reduces nominee's Trust in HoH     |
 | >                                                                                                     |
-| > â˜ Archetype compatibility matrix returns different values for different pairings                    |
+| > ☐ Archetype compatibility matrix returns different values for different pairings                    |
 | >                                                                                                     |
-| > â˜ All relationship changes are logged to the events table                                           |
+| > ☐ All relationship changes are logged to the events table                                           |
 | >                                                                                                     |
-| > â˜ git commit this section                                                                           |
+| > ☐ git commit this section                                                                           |
 +-------------------------------------------------------------------------------------------------------+
 
 **SECTION 9 --- Hidden Similarity Bonus System**
@@ -1158,23 +1158,23 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 - [ ] 7. **get_similarity_bonus(a_id, b_id):** Retrieve the total bonus for a pair (handling ID ordering internally).
 
 +----------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                           |
+| **✅ VALIDATION CHECKPOINT**                                                           |
 |                                                                                        |
 | *Do not proceed to the next section until ALL of the following pass:*                  |
 |                                                                                        |
-| > â˜ Two houseguests from the same city get a 0.15 hometown bonus                       |
+| > ☐ Two houseguests from the same city get a 0.15 hometown bonus                       |
 | >                                                                                      |
-| > â˜ Two houseguests aged 25 and 27 get a 0.12 age bonus                                |
+| > ☐ Two houseguests aged 25 and 27 get a 0.12 age bonus                                |
 | >                                                                                      |
-| > â˜ Bonus for pair (3, 7) is the same as pair (7, 3) --- symmetric                     |
+| > ☐ Bonus for pair (3, 7) is the same as pair (7, 3) --- symmetric                     |
 | >                                                                                      |
-| > â˜ Total similarity bonus is between 0 and 0.45 (sum of max possible)                 |
+| > ☐ Total similarity bonus is between 0 and 0.45 (sum of max possible)                 |
 | >                                                                                      |
-| > â˜ initialize_similarity_bonuses for 14 houseguests creates 91 rows (14 choose 2)     |
+| > ☐ initialize_similarity_bonuses for 14 houseguests creates 91 rows (14 choose 2)     |
 | >                                                                                      |
-| > â˜ Similarity bonuses are NOT exposed through any public-facing API or model property |
+| > ☐ Similarity bonuses are NOT exposed through any public-facing API or model property |
 | >                                                                                      |
-| > â˜ git commit this section                                                            |
+| > ☐ git commit this section                                                            |
 +----------------------------------------------------------------------------------------+
 
 **SECTION 10 --- Alliance Formation & Management**
@@ -1196,21 +1196,21 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 - [ ] 6. **dissolve_alliance(alliance_id, week_number):** Set status to dissolved, record dissolved_week, create ALLIANCE_DISSOLVED event.
 
 +---------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                              |
+| **✅ VALIDATION CHECKPOINT**                                                                                              |
 |                                                                                                                           |
 | *Do not proceed to the next section until ALL of the following pass:*                                                     |
 |                                                                                                                           |
-| > â˜ Alliance formation between 3 houseguests with Trust \> 30 and one with Game Awareness \> 55 has a nonzero probability |
+| > ☐ Alliance formation between 3 houseguests with Trust \> 30 and one with Game Awareness \> 55 has a nonzero probability |
 | >                                                                                                                         |
-| > â˜ Formed alliance appears in database with correct member count and initial strength                                    |
+| > ☐ Formed alliance appears in database with correct member count and initial strength                                    |
 | >                                                                                                                         |
-| > â˜ Alliance secrecy uses the minimum Deceptiveness of any member                                                         |
+| > ☐ Alliance secrecy uses the minimum Deceptiveness of any member                                                         |
 | >                                                                                                                         |
-| > â˜ check_secrecy returns a probability that increases when alliance members have low Deceptiveness                       |
+| > ☐ check_secrecy returns a probability that increases when alliance members have low Deceptiveness                       |
 | >                                                                                                                         |
-| > â˜ Dissolving an alliance creates an event and updates the database                                                      |
+| > ☐ Dissolving an alliance creates an event and updates the database                                                      |
 | >                                                                                                                         |
-| > â˜ git commit this section                                                                                               |
+| > ☐ git commit this section                                                                                               |
 +---------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 11 --- Competition System & Resolution**
@@ -1240,23 +1240,23 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 - [ ] 4. **generate_competition_event(competition):** Create a COMPETITION event with the full results as event data.
 
 +-------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                            |
+| **✅ VALIDATION CHECKPOINT**                                                                                            |
 |                                                                                                                         |
 | *Do not proceed to the next section until ALL of the following pass:*                                                   |
 |                                                                                                                         |
-| > â˜ resolve_competition with 6 competitors produces a probability distribution summing to 1.0                           |
+| > ☐ resolve_competition with 6 competitors produces a probability distribution summing to 1.0                           |
 | >                                                                                                                       |
-| > â˜ Every competitor has a probability \>= 0.03 (the floor)                                                             |
+| > ☐ Every competitor has a probability \>= 0.03 (the floor)                                                             |
 | >                                                                                                                       |
-| > â˜ The winner is one of the eligible competitors                                                                       |
+| > ☐ The winner is one of the eligible competitors                                                                       |
 | >                                                                                                                       |
-| > â˜ Competition and CompetitionEntry records are persisted correctly                                                    |
+| > ☐ Competition and CompetitionEntry records are persisted correctly                                                    |
 | >                                                                                                                       |
-| > â˜ select_competition_category never repeats the same category in consecutive weeks                                    |
+| > ☐ select_competition_category never repeats the same category in consecutive weeks                                    |
 | >                                                                                                                       |
-| > â˜ Run 1000 competitions with fixed attributes and verify winner distribution matches expected probabilities within 3% |
+| > ☐ Run 1000 competitions with fixed attributes and verify winner distribution matches expected probabilities within 3% |
 | >                                                                                                                       |
-| > â˜ git commit this section                                                                                             |
+| > ☐ git commit this section                                                                                             |
 +-------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 12 --- Nomination & Veto Logic**
@@ -1274,21 +1274,21 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 - [ ] 4. **select_replacement_nominee(hoh, original_nominees, saved_nominee, houseguests, relationships, alliances):** Same logic as calculate_nomination_probabilities but excluding the saved nominee and the veto winner. HoH selects via probability roll.
 
 +---------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                        |
+| **✅ VALIDATION CHECKPOINT**                                                                                        |
 |                                                                                                                     |
 | *Do not proceed to the next section until ALL of the following pass:*                                               |
 |                                                                                                                     |
-| > â˜ An HoH with Strategic Assessment of -80 toward a houseguest gives that houseguest a high nomination probability |
+| > ☐ An HoH with Strategic Assessment of -80 toward a houseguest gives that houseguest a high nomination probability |
 | >                                                                                                                   |
-| > â˜ Alliance members of the HoH have reduced nomination probability                                                 |
+| > ☐ Alliance members of the HoH have reduced nomination probability                                                 |
 | >                                                                                                                   |
-| > â˜ A veto winner who is themselves nominated has \~100% probability of using the veto on themselves                |
+| > ☐ A veto winner who is themselves nominated has \~100% probability of using the veto on themselves                |
 | >                                                                                                                   |
-| > â˜ select_nominees never nominates the HoH                                                                         |
+| > ☐ select_nominees never nominates the HoH                                                                         |
 | >                                                                                                                   |
-| > â˜ Replacement nominee is never the saved nominee or the veto winner                                               |
+| > ☐ Replacement nominee is never the saved nominee or the veto winner                                               |
 | >                                                                                                                   |
-| > â˜ git commit this section                                                                                         |
+| > ☐ git commit this section                                                                                         |
 +---------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 13 --- Voting Engine (Probability-Based)**
@@ -1306,23 +1306,23 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 - [ ] 4. **calculate_campaign_effectiveness(nominee, voters, relationships):** Based on nominee's Persuasion and Charisma, calculate how effectively they campaign. Higher Persuasion = higher probability of shifting votes. This runs during the Campaign Period and can modify voter probabilities.
 
 +---------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                              |
+| **✅ VALIDATION CHECKPOINT**                                                                                              |
 |                                                                                                                           |
 | *Do not proceed to the next section until ALL of the following pass:*                                                     |
 |                                                                                                                           |
-| > â˜ A voter in an alliance with nominee_a has a lower probability of evicting nominee_a                                   |
+| > ☐ A voter in an alliance with nominee_a has a lower probability of evicting nominee_a                                   |
 | >                                                                                                                         |
-| > â˜ Vote probabilities for each voter sum to 1.0                                                                          |
+| > ☐ Vote probabilities for each voter sum to 1.0                                                                          |
 | >                                                                                                                         |
-| > â˜ Run 10,000 votes for one voter with fixed inputs and verify vote percentages match calculated probabilities within 2% |
+| > ☐ Run 10,000 votes for one voter with fixed inputs and verify vote percentages match calculated probabilities within 2% |
 | >                                                                                                                         |
-| > â˜ run_eviction_vote correctly tallies all votes and determines the evictee by majority                                  |
+| > ☐ run_eviction_vote correctly tallies all votes and determines the evictee by majority                                  |
 | >                                                                                                                         |
-| > â˜ HoH tiebreaker works correctly when votes are tied                                                                    |
+| > ☐ HoH tiebreaker works correctly when votes are tied                                                                    |
 | >                                                                                                                         |
-| > â˜ All votes are recorded in the database with probability breakdowns                                                    |
+| > ☐ All votes are recorded in the database with probability breakdowns                                                    |
 | >                                                                                                                         |
-| > â˜ git commit this section                                                                                               |
+| > ☐ git commit this section                                                                                               |
 +---------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 14 --- Temporary Modifier System**
@@ -1342,23 +1342,23 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 - [ ] 5. **calculate_adaptability_decay_modifier(houseguest):** Houseguests with Adaptability \> 70 decay modifiers 20--40% faster. Returns a multiplier applied to decay_per_day.
 
 +---------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                              |
+| **✅ VALIDATION CHECKPOINT**                                                                                              |
 |                                                                                                                           |
 | *Do not proceed to the next section until ALL of the following pass:*                                                     |
 |                                                                                                                           |
-| > â˜ Applying a -15 Composure modifier with 3-day duration sets decay_per_day to -5                                        |
+| > ☐ Applying a -15 Composure modifier with 3-day duration sets decay_per_day to -5                                        |
 | >                                                                                                                         |
-| > â˜ After tick_modifiers() called 3 times, the modifier is removed                                                        |
+| > ☐ After tick_modifiers() called 3 times, the modifier is removed                                                        |
 | >                                                                                                                         |
-| > â˜ High-Adaptability houseguest (Adaptability=80) recovers from modifiers faster than low-Adaptability (Adaptability=30) |
+| > ☐ High-Adaptability houseguest (Adaptability=80) recovers from modifiers faster than low-Adaptability (Adaptability=30) |
 | >                                                                                                                         |
-| > â˜ A BLINDSIDED event correctly applies modifiers to Composure, Focus, and Trust                                         |
+| > ☐ A BLINDSIDED event correctly applies modifiers to Composure, Focus, and Trust                                         |
 | >                                                                                                                         |
-| > â˜ current_value on the attribute reflects the sum of all active modifiers                                               |
+| > ☐ current_value on the attribute reflects the sum of all active modifiers                                               |
 | >                                                                                                                         |
-| > â˜ Expired modifiers are cleaned up and no longer affect current_value                                                   |
+| > ☐ Expired modifiers are cleaned up and no longer affect current_value                                                   |
 | >                                                                                                                         |
-| > â˜ git commit this section                                                                                               |
+| > ☐ git commit this section                                                                                               |
 +---------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 15 --- Daily Social Simulation**
@@ -1378,23 +1378,23 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 - [ ] 5. **simulate_day(day_number, houseguests, relationships, similarity_bonuses, alliances, modifiers):** Run all daily interactions, check for arguments and bonding, tick modifiers, check alliance secrecy, check alliance fractures. Return list of generated events.
 
 +----------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                         |
+| **✅ VALIDATION CHECKPOINT**                                                                                         |
 |                                                                                                                      |
 | *Do not proceed to the next section until ALL of the following pass:*                                                |
 |                                                                                                                      |
-| > â˜ generate_daily_interactions produces 2--4 pairs with no houseguest appearing in more than 2 interactions per day |
+| > ☐ generate_daily_interactions produces 2--4 pairs with no houseguest appearing in more than 2 interactions per day |
 | >                                                                                                                    |
-| > â˜ Houseguests with high Personal Affinity have a higher positive interaction probability                           |
+| > ☐ Houseguests with high Personal Affinity have a higher positive interaction probability                           |
 | >                                                                                                                    |
-| > â˜ The similarity bonus is correctly added to positive interaction probability (verify by controlling inputs)       |
+| > ☐ The similarity bonus is correctly added to positive interaction probability (verify by controlling inputs)       |
 | >                                                                                                                    |
-| > â˜ Arguments can trigger between low-Trust, low-Composure pairs                                                     |
+| > ☐ Arguments can trigger between low-Trust, low-Composure pairs                                                     |
 | >                                                                                                                    |
-| > â˜ Bonding events can trigger between high-Empathy pairs                                                            |
+| > ☐ Bonding events can trigger between high-Empathy pairs                                                            |
 | >                                                                                                                    |
-| > â˜ simulate_day produces a list of events and applies all modifiers/relationship changes                            |
+| > ☐ simulate_day produces a list of events and applies all modifiers/relationship changes                            |
 | >                                                                                                                    |
-| > â˜ git commit this section                                                                                          |
+| > ☐ git commit this section                                                                                          |
 +----------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 16 --- Weekly Game Loop (Orchestrator)**
@@ -1432,27 +1432,27 @@ This is the orchestrator. It calls all the subsystems in the correct order.
 - [ ] 3. **check_double_eviction(season, week):** If the week is flagged as a double eviction (from twist system or schedule), run a compressed second cycle: quick HoH, quick nominations, quick veto, quick vote. Adaptability becomes more important---add a modifier bonus to high-Adaptability houseguests.
 
 +-----------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                    |
+| **✅ VALIDATION CHECKPOINT**                                                                                    |
 |                                                                                                                 |
 | *Do not proceed to the next section until ALL of the following pass:*                                           |
 |                                                                                                                 |
-| > â˜ run_week() executes all 10 phases without error                                                             |
+| > ☐ run_week() executes all 10 phases without error                                                             |
 | >                                                                                                               |
-| > â˜ After run_week(), the Week record in the database has HoH, nominees, veto winner, and evictee all populated |
+| > ☐ After run_week(), the Week record in the database has HoH, nominees, veto winner, and evictee all populated |
 | >                                                                                                               |
-| > â˜ Exactly one houseguest is evicted and their status is updated to \'evicted\' (or \'jury\' if jury phase)    |
+| > ☐ Exactly one houseguest is evicted and their status is updated to \'evicted\' (or \'jury\' if jury phase)    |
 | >                                                                                                               |
-| > â˜ All competition results are stored with probability distributions                                           |
+| > ☐ All competition results are stored with probability distributions                                           |
 | >                                                                                                               |
-| > â˜ All votes are stored with probability breakdowns                                                            |
+| > ☐ All votes are stored with probability breakdowns                                                            |
 | >                                                                                                               |
-| > â˜ Relationship shifts occurred for nomination, veto, and eviction events                                      |
+| > ☐ Relationship shifts occurred for nomination, veto, and eviction events                                      |
 | >                                                                                                               |
-| > â˜ Modifiers were applied and ticked correctly throughout the week                                             |
+| > ☐ Modifiers were applied and ticked correctly throughout the week                                             |
 | >                                                                                                               |
-| > â˜ Running run_week() 3 times in a row (weeks 1, 2, 3) produces 3 completed weeks with 3 different evictees    |
+| > ☐ Running run_week() 3 times in a row (weeks 1, 2, 3) produces 3 completed weeks with 3 different evictees    |
 | >                                                                                                               |
-| > â˜ git commit this section                                                                                     |
+| > ☐ git commit this section                                                                                     |
 +-----------------------------------------------------------------------------------------------------------------+
 
 **SECTION 17 --- Template Narrative Engine**
@@ -1488,25 +1488,25 @@ In data/templates/, create JSON files for each event type. Each file contains an
 Write at minimum 8--10 template variations per event type to avoid repetition across a full season.
 
 +------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > â˜ All 5 template JSON files load without parse errors                                                    |
+| > ☐ All 5 template JSON files load without parse errors                                                    |
 | >                                                                                                          |
-| > â˜ select_template correctly returns upset-specific templates when is_upset=True                          |
+| > ☐ select_template correctly returns upset-specific templates when is_upset=True                          |
 | >                                                                                                          |
-| > â˜ render_template correctly replaces all {variable} placeholders                                         |
+| > ☐ render_template correctly replaces all {variable} placeholders                                         |
 | >                                                                                                          |
-| > â˜ generate_narrative for a COMPETITION event produces readable text with correct names and probabilities |
+| > ☐ generate_narrative for a COMPETITION event produces readable text with correct names and probabilities |
 | >                                                                                                          |
-| > â˜ generate_confessional for a COMP_BEAST archetype sounds different from a MANIPULATOR archetype         |
+| > ☐ generate_confessional for a COMP_BEAST archetype sounds different from a MANIPULATOR archetype         |
 | >                                                                                                          |
-| > â˜ Narrative text is persisted in the narrative_log table with correct event linkage                      |
+| > ☐ Narrative text is persisted in the narrative_log table with correct event linkage                      |
 | >                                                                                                          |
-| > â˜ Running a full week generates narrative for every major event (comp, nomination, veto, eviction)       |
+| > ☐ Running a full week generates narrative for every major event (comp, nomination, veto, eviction)       |
 | >                                                                                                          |
-| > â˜ git commit this section                                                                                |
+| > ☐ git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
 
 **SECTION 18 --- Season Manager & Configuration**
@@ -1528,25 +1528,25 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 - [ ] 6. **create_snapshot(season_id, week_number):** Serialize the full season state and store as a binary snapshot in the snapshots table for rewind functionality.
 
 +------------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                                 |
+| **✅ VALIDATION CHECKPOINT**                                                                                                 |
 |                                                                                                                              |
 | *Do not proceed to the next section until ALL of the following pass:*                                                        |
 |                                                                                                                              |
-| > â˜ create_season with count=14 initializes: 14 houseguests, 182 relationship rows, 91 similarity bonus rows, all attributes |
+| > ☐ create_season with count=14 initializes: 14 houseguests, 182 relationship rows, 91 similarity bonus rows, all attributes |
 | >                                                                                                                            |
-| > â˜ run_next_week advances current_week by 1 and produces a completed Week record                                            |
+| > ☐ run_next_week advances current_week by 1 and produces a completed Week record                                            |
 | >                                                                                                                            |
-| > â˜ run_full_season with 14 houseguests runs approximately 12 weeks and ends with 2 finalists                                |
+| > ☐ run_full_season with 14 houseguests runs approximately 12 weeks and ends with 2 finalists                                |
 | >                                                                                                                            |
-| > â˜ run_finale produces jury vote results with a winner                                                                      |
+| > ☐ run_finale produces jury vote results with a winner                                                                      |
 | >                                                                                                                            |
-| > â˜ The winner's finish_position is set to 1, runner-up to 2                                                                 |
+| > ☐ The winner's finish_position is set to 1, runner-up to 2                                                                 |
 | >                                                                                                                            |
-| > â˜ All evicted houseguests have correct eviction_week and finish_position values                                            |
+| > ☐ All evicted houseguests have correct eviction_week and finish_position values                                            |
 | >                                                                                                                            |
-| > â˜ create_snapshot produces a retrievable snapshot                                                                          |
+| > ☐ create_snapshot produces a retrievable snapshot                                                                          |
 | >                                                                                                                            |
-| > â˜ git commit this section                                                                                                  |
+| > ☐ git commit this section                                                                                                  |
 +------------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 19 --- Terminal Interface (CLI Runner)**
@@ -1570,25 +1570,25 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 - [ ] 7. **show-relationships command:** For a given houseguest, show their 3-scale relationship with every other houseguest.
 
 +---------------------------------------------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                                                                  |
+| **✅ VALIDATION CHECKPOINT**                                                                                                                                  |
 |                                                                                                                                                               |
 | *Do not proceed to the next section until ALL of the following pass:*                                                                                         |
 |                                                                                                                                                               |
-| > â˜ python backend/run.py new-season \--count 14 creates a season and prints 14 houseguests                                                                   |
+| > ☐ python backend/run.py new-season \--count 14 creates a season and prints 14 houseguests                                                                   |
 | >                                                                                                                                                             |
-| > â˜ python backend/run.py run-week advances by one week and prints a complete week summary                                                                    |
+| > ☐ python backend/run.py run-week advances by one week and prints a complete week summary                                                                    |
 | >                                                                                                                                                             |
-| > â˜ python backend/run.py run-season completes an entire season and prints a winner                                                                           |
+| > ☐ python backend/run.py run-season completes an entire season and prints a winner                                                                           |
 | >                                                                                                                                                             |
-| > â˜ The terminal output includes narrative text for all major events                                                                                          |
+| > ☐ The terminal output includes narrative text for all major events                                                                                          |
 | >                                                                                                                                                             |
-| > â˜ Competition results show probability percentages for each competitor                                                                                      |
+| > ☐ Competition results show probability percentages for each competitor                                                                                      |
 | >                                                                                                                                                             |
-| > â˜ Vote breakdowns show each voter's probability of voting each way                                                                                          |
+| > ☐ Vote breakdowns show each voter's probability of voting each way                                                                                          |
 | >                                                                                                                                                             |
-| > â˜ Running run-season 3 times with the same configuration produces 3 different winners (probabilistic --- extremely unlikely to get the same winner 3 times) |
+| > ☐ Running run-season 3 times with the same configuration produces 3 different winners (probabilistic --- extremely unlikely to get the same winner 3 times) |
 | >                                                                                                                                                             |
-| > â˜ git commit this section                                                                                                                                   |
+| > ☐ git commit this section                                                                                                                                   |
 +---------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 20 --- Full Season Integration Test**
@@ -1614,21 +1614,21 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 - [ ] 7. **test_configurable_size:** Run seasons with 10, 14, and 18 houseguests. All complete successfully.
 
 +-------------------------------------------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                                                                |
+| **✅ VALIDATION CHECKPOINT**                                                                                                                                |
 |                                                                                                                                                             |
 | *Do not proceed to the next section until ALL of the following pass:*                                                                                       |
 |                                                                                                                                                             |
-| > â˜ ALL tests in test_season.py pass: pytest backend/tests/test_season.py -v                                                                                |
+| > ☐ ALL tests in test_season.py pass: pytest backend/tests/test_season.py -v                                                                                |
 | >                                                                                                                                                           |
-| > â˜ A full season with 14 houseguests completes in under 30 seconds                                                                                         |
+| > ☐ A full season with 14 houseguests completes in under 30 seconds                                                                                         |
 | >                                                                                                                                                           |
-| > â˜ The database after a full season contains: 14 houseguests, \~12 weeks, \~12 competitions, \~12 eviction vote sets, narrative text for every major event |
+| > ☐ The database after a full season contains: 14 houseguests, \~12 weeks, \~12 competitions, \~12 eviction vote sets, narrative text for every major event |
 | >                                                                                                                                                           |
-| > â˜ Running the full CLI workflow (new-season â†’ run-season) produces readable, coherent output                                                              |
+| > ☐ Running the full CLI workflow (new-season → run-season) produces readable, coherent output                                                              |
 | >                                                                                                                                                           |
-| > â˜ The simulation has been run 5+ times with different random seeds and produces varied outcomes                                                           |
+| > ☐ The simulation has been run 5+ times with different random seeds and produces varied outcomes                                                           |
 | >                                                                                                                                                           |
-| > â˜ git commit and TAG this as v0.1.0 --- Core Simulation Complete                                                                                          |
+| > ☐ git commit and TAG this as v0.1.0 --- Core Simulation Complete                                                                                          |
 +-------------------------------------------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 21 --- FastAPI Backend Setup**
@@ -1646,19 +1646,19 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 - [ ] 4. **Test that uvicorn starts:** Run: uvicorn backend.app.main:app \--reload \--port 8000. Verify the docs page loads at http://localhost:8000/docs.
 
 +-------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                  |
+| **✅ VALIDATION CHECKPOINT**                                                  |
 |                                                                               |
 | *Do not proceed to the next section until ALL of the following pass:*         |
 |                                                                               |
-| > â˜ uvicorn backend.app.main:app \--reload \--port 8000 starts without errors |
+| > ☐ uvicorn backend.app.main:app \--reload \--port 8000 starts without errors |
 | >                                                                             |
-| > â˜ http://localhost:8000/docs loads the Swagger UI                           |
+| > ☐ http://localhost:8000/docs loads the Swagger UI                           |
 | >                                                                             |
-| > â˜ CORS allows requests from http://localhost:3000                           |
+| > ☐ CORS allows requests from http://localhost:3000                           |
 | >                                                                             |
-| > â˜ The database is initialized on startup                                    |
+| > ☐ The database is initialized on startup                                    |
 | >                                                                             |
-| > â˜ git commit this section                                                   |
+| > ☐ git commit this section                                                   |
 +-------------------------------------------------------------------------------+
 
 **SECTION 22 --- REST API Endpoints**
@@ -1720,25 +1720,25 @@ backend/app/api/routes_producer.py
 -   POST /api/seasons/{id}/producer/adjust-probability --- Add hidden comp bonus/penalty
 
 +---------------------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                                              |
+| **✅ VALIDATION CHECKPOINT**                                                                                              |
 |                                                                                                                           |
 | *Do not proceed to the next section until ALL of the following pass:*                                                     |
 |                                                                                                                           |
-| > â˜ POST /api/seasons creates a season and returns the full season object with 14 houseguests                             |
+| > ☐ POST /api/seasons creates a season and returns the full season object with 14 houseguests                             |
 | >                                                                                                                         |
-| > â˜ GET /api/seasons/{id}/houseguests returns all houseguests with attributes and status                                  |
+| > ☐ GET /api/seasons/{id}/houseguests returns all houseguests with attributes and status                                  |
 | >                                                                                                                         |
-| > â˜ GET /api/seasons/{id}/houseguests/{hg_id} returns 3-scale relationship data for that HG                               |
+| > ☐ GET /api/seasons/{id}/houseguests/{hg_id} returns 3-scale relationship data for that HG                               |
 | >                                                                                                                         |
-| > â˜ POST /api/seasons/{id}/advance runs one week and returns the completed week data                                      |
+| > ☐ POST /api/seasons/{id}/advance runs one week and returns the completed week data                                      |
 | >                                                                                                                         |
-| > â˜ GET /api/seasons/{id}/competitions/{comp_id} returns probability distribution for each competitor                     |
+| > ☐ GET /api/seasons/{id}/competitions/{comp_id} returns probability distribution for each competitor                     |
 | >                                                                                                                         |
-| > â˜ All endpoints return proper HTTP status codes (200, 201, 404, 422)                                                    |
+| > ☐ All endpoints return proper HTTP status codes (200, 201, 404, 422)                                                    |
 | >                                                                                                                         |
-| > â˜ Write a test using httpx TestClient that creates a season, advances 3 weeks, and verifies data integrity at each step |
+| > ☐ Write a test using httpx TestClient that creates a season, advances 3 weeks, and verifies data integrity at each step |
 | >                                                                                                                         |
-| > â˜ git commit this section                                                                                               |
+| > ☐ git commit this section                                                                                               |
 +---------------------------------------------------------------------------------------------------------------------------+
 
 **SECTION 23 --- WebSocket Event Stream**
@@ -1758,23 +1758,23 @@ backend/app/api/routes_producer.py
 - [ ] 5. **Critical: probability_distribution event:** This must be sent BEFORE the competition_result event. It contains the full probability distribution for each competitor, enabling the spinning wheel to display before the result is revealed.
 
 +------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                         |
+| **✅ VALIDATION CHECKPOINT**                                                                         |
 |                                                                                                      |
 | *Do not proceed to the next section until ALL of the following pass:*                                |
 |                                                                                                      |
-| > â˜ A WebSocket client can connect to ws://localhost:8000/ws/seasons/{id}                            |
+| > ☐ A WebSocket client can connect to ws://localhost:8000/ws/seasons/{id}                            |
 | >                                                                                                    |
-| > â˜ Running POST /api/seasons/{id}/advance while a WebSocket is connected pushes events in real-time |
+| > ☐ Running POST /api/seasons/{id}/advance while a WebSocket is connected pushes events in real-time |
 | >                                                                                                    |
-| > â˜ The probability_distribution event is received BEFORE the competition_result event               |
+| > ☐ The probability_distribution event is received BEFORE the competition_result event               |
 | >                                                                                                    |
-| > â˜ All event types listed above are actually pushed during a week simulation                        |
+| > ☐ All event types listed above are actually pushed during a week simulation                        |
 | >                                                                                                    |
-| > â˜ Multiple clients can connect simultaneously and all receive events                               |
+| > ☐ Multiple clients can connect simultaneously and all receive events                               |
 | >                                                                                                    |
-| > â˜ Disconnecting a client does not crash the server                                                 |
+| > ☐ Disconnecting a client does not crash the server                                                 |
 | >                                                                                                    |
-| > â˜ git commit and TAG as v0.2.0 --- API Complete                                                    |
+| > ☐ git commit and TAG as v0.2.0 --- API Complete                                                    |
 +------------------------------------------------------------------------------------------------------+
 
 **SECTION 24 --- React Project Scaffolding**
@@ -1793,37 +1793,37 @@ backend/app/api/routes_producer.py
 
 > frontend/src/
 >
-> â”œâ”€â”€ components/
+> ├── components/
 >
-> â”‚ â”œâ”€â”€ layout/ \# AppShell, Sidebar, Header
+> │ ├── layout/ \# AppShell, Sidebar, Header
 >
-> â”‚ â”œâ”€â”€ houseguest/ \# HouseguestCard, ProfileModal, AttributeBar
+> │ ├── houseguest/ \# HouseguestCard, ProfileModal, AttributeBar
 >
-> â”‚ â”œâ”€â”€ competition/ \# SpinningWheel, CompetitionResults
+> │ ├── competition/ \# SpinningWheel, CompetitionResults
 >
-> â”‚ â”œâ”€â”€ relationship/ \# RelationshipWeb, RelationshipDetail
+> │ ├── relationship/ \# RelationshipWeb, RelationshipDetail
 >
-> â”‚ â”œâ”€â”€ timeline/ \# WeeklyTimeline, EventCard
+> │ ├── timeline/ \# WeeklyTimeline, EventCard
 >
-> â”‚ â”œâ”€â”€ narrative/ \# DiaryRoom, SpeechBubble
+> │ ├── narrative/ \# DiaryRoom, SpeechBubble
 >
-> â”‚ â”œâ”€â”€ alliance/ \# AllianceTracker, AllianceCard
+> │ ├── alliance/ \# AllianceTracker, AllianceCard
 >
-> â”‚ â”œâ”€â”€ producer/ \# ProducerPanel, TwistInjector, AttributeEditor
+> │ ├── producer/ \# ProducerPanel, TwistInjector, AttributeEditor
 >
-> â”‚ â””â”€â”€ controls/ \# SimulationControls, PacingButtons
+> │ └── controls/ \# SimulationControls, PacingButtons
 >
-> â”œâ”€â”€ pages/ \# SeasonSetup, Dashboard, SeasonStats
+> ├── pages/ \# SeasonSetup, Dashboard, SeasonStats
 >
-> â”œâ”€â”€ stores/ \# Zustand stores for state management
+> ├── stores/ \# Zustand stores for state management
 >
-> â”œâ”€â”€ services/ \# API client, WebSocket client
+> ├── services/ \# API client, WebSocket client
 >
-> â”œâ”€â”€ hooks/ \# Custom React hooks
+> ├── hooks/ \# Custom React hooks
 >
-> â”œâ”€â”€ types/ \# TypeScript type definitions
+> ├── types/ \# TypeScript type definitions
 >
-> â””â”€â”€ utils/ \# Helper functions
+> └── utils/ \# Helper functions
 
 - [ ] 5. **Create API service:** In frontend/src/services/api.ts, create an Axios instance pointing to http://localhost:8000/api. Define typed functions for every backend endpoint.
 
@@ -1832,23 +1832,23 @@ backend/app/api/routes_producer.py
 - [ ] 7. **Create Zustand stores:** seasonStore (current season, houseguests, relationships), simulationStore (running state, current week, events queue), producerStore (producer mode flag, pending actions).
 
 +--------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                     |
+| **✅ VALIDATION CHECKPOINT**                                                                     |
 |                                                                                                  |
 | *Do not proceed to the next section until ALL of the following pass:*                            |
 |                                                                                                  |
-| > â˜ npm start (or npm run dev) launches the React app at http://localhost:3000                   |
+| > ☐ npm start (or npm run dev) launches the React app at http://localhost:3000                   |
 | >                                                                                                |
-| > â˜ Tailwind CSS is working (add a test class and verify it renders)                             |
+| > ☐ Tailwind CSS is working (add a test class and verify it renders)                             |
 | >                                                                                                |
-| > â˜ API service can successfully call GET /api/seasons from the React app (with backend running) |
+| > ☐ API service can successfully call GET /api/seasons from the React app (with backend running) |
 | >                                                                                                |
-| > â˜ WebSocket connection establishes and receives a test message                                 |
+| > ☐ WebSocket connection establishes and receives a test message                                 |
 | >                                                                                                |
-| > â˜ Zustand stores are created and accessible from components                                    |
+| > ☐ Zustand stores are created and accessible from components                                    |
 | >                                                                                                |
-| > â˜ TypeScript compiles without errors                                                           |
+| > ☐ TypeScript compiles without errors                                                           |
 | >                                                                                                |
-| > â˜ git commit this section                                                                      |
+| > ☐ git commit this section                                                                      |
 +--------------------------------------------------------------------------------------------------+
 
 **SECTION 25 --- Spinning Wheel Component**
@@ -1874,25 +1874,25 @@ backend/app/api/routes_producer.py
 - [ ] 8. **Responsive sizing:** The wheel should scale to fit its container.
 
 +---------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                |
+| **✅ VALIDATION CHECKPOINT**                                                                |
 |                                                                                             |
 | *Do not proceed to the next section until ALL of the following pass:*                       |
 |                                                                                             |
-| > â˜ The wheel renders with correct proportional segments for 6 test entries                 |
+| > ☐ The wheel renders with correct proportional segments for 6 test entries                 |
 | >                                                                                           |
-| > â˜ Clicking spin triggers a smooth rotation animation that lands on the correct winner     |
+| > ☐ Clicking spin triggers a smooth rotation animation that lands on the correct winner     |
 | >                                                                                           |
-| > â˜ Skip button immediately shows the result without animation                              |
+| > ☐ Skip button immediately shows the result without animation                              |
 | >                                                                                           |
-| > â˜ Segments are correctly labeled with names and percentages                               |
+| > ☐ Segments are correctly labeled with names and percentages                               |
 | >                                                                                           |
-| > â˜ A 5% probability entry has a visibly narrow slice; a 40% entry has a large slice        |
+| > ☐ A 5% probability entry has a visibly narrow slice; a 40% entry has a large slice        |
 | >                                                                                           |
-| > â˜ The result callout correctly identifies upset wins (prob \< 15%)                        |
+| > ☐ The result callout correctly identifies upset wins (prob \< 15%)                        |
 | >                                                                                           |
-| > â˜ The component handles edge cases: 2 entries, 10 entries, one entry with 90% probability |
+| > ☐ The component handles edge cases: 2 entries, 10 entries, one entry with 90% probability |
 | >                                                                                           |
-| > â˜ git commit this section                                                                 |
+| > ☐ git commit this section                                                                 |
 +---------------------------------------------------------------------------------------------+
 
 **SECTION 26 --- Dashboard Layout & Core Panels**
@@ -1950,29 +1950,29 @@ Build each panel as a separate component, then assemble them in the Dashboard pa
 -   Recharts visualizations: comp wins over time, threat trajectory per HG, voting history heatmap, relationship evolution line charts
 
 +------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                             |
+| **✅ VALIDATION CHECKPOINT**                                                             |
 |                                                                                          |
 | *Do not proceed to the next section until ALL of the following pass:*                    |
 |                                                                                          |
-| > â˜ Dashboard loads with all panels accessible via tabs/navigation                       |
+| > ☐ Dashboard loads with all panels accessible via tabs/navigation                       |
 | >                                                                                        |
-| > â˜ House Overview shows all houseguests with correct status indicators                  |
+| > ☐ House Overview shows all houseguests with correct status indicators                  |
 | >                                                                                        |
-| > â˜ Clicking a houseguest card opens a detailed profile with 3-scale relationships       |
+| > ☐ Clicking a houseguest card opens a detailed profile with 3-scale relationships       |
 | >                                                                                        |
-| > â˜ Competition Center displays the spinning wheel and historical results                |
+| > ☐ Competition Center displays the spinning wheel and historical results                |
 | >                                                                                        |
-| > â˜ Weekly Timeline renders events in correct chronological order                        |
+| > ☐ Weekly Timeline renders events in correct chronological order                        |
 | >                                                                                        |
-| > â˜ Diary Room entries are filterable by houseguest                                      |
+| > ☐ Diary Room entries are filterable by houseguest                                      |
 | >                                                                                        |
-| > â˜ Alliance Tracker shows active alliances with correct member counts                   |
+| > ☐ Alliance Tracker shows active alliances with correct member counts                   |
 | >                                                                                        |
-| > â˜ Season Stats charts render with real data from a completed season                    |
+| > ☐ Season Stats charts render with real data from a completed season                    |
 | >                                                                                        |
-| > â˜ The dashboard updates correctly when the API returns new data after advancing a week |
+| > ☐ The dashboard updates correctly when the API returns new data after advancing a week |
 | >                                                                                        |
-| > â˜ git commit this section                                                              |
+| > ☐ git commit this section                                                              |
 +------------------------------------------------------------------------------------------+
 
 **SECTION 27 --- Relationship Web Visualization**
@@ -1990,23 +1990,23 @@ Build each panel as a separate component, then assemble them in the Dashboard pa
 - [ ] 4. **Node styling:** Size based on number of connections. Color/border based on status (active, nominated, HoH, evicted). Name label.
 
 +---------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                |
+| **✅ VALIDATION CHECKPOINT**                                                                |
 |                                                                                             |
 | *Do not proceed to the next section until ALL of the following pass:*                       |
 |                                                                                             |
-| > â˜ The graph renders all active houseguests as nodes                                       |
+| > ☐ The graph renders all active houseguests as nodes                                       |
 | >                                                                                           |
-| > â˜ Edges appear between houseguests with significant relationship values (\|value\| \> 20) |
+| > ☐ Edges appear between houseguests with significant relationship values (\|value\| \> 20) |
 | >                                                                                           |
-| > â˜ Toggling between the three scales changes edge colors and thickness                     |
+| > ☐ Toggling between the three scales changes edge colors and thickness                     |
 | >                                                                                           |
-| > â˜ Clicking a node highlights only its connections                                         |
+| > ☐ Clicking a node highlights only its connections                                         |
 | >                                                                                           |
-| > â˜ Clicking an edge shows a popup with all three scale values                              |
+| > ☐ Clicking an edge shows a popup with all three scale values                              |
 | >                                                                                           |
-| > â˜ Evicted houseguests are visually distinct (faded or smaller)                            |
+| > ☐ Evicted houseguests are visually distinct (faded or smaller)                            |
 | >                                                                                           |
-| > â˜ git commit this section                                                                 |
+| > ☐ git commit this section                                                                 |
 +---------------------------------------------------------------------------------------------+
 
 **SECTION 28 --- Producer Mode Panel**
@@ -2028,21 +2028,21 @@ Build each panel as a separate component, then assemble them in the Dashboard pa
 -   **Probability Adjuster:** Select a houseguest and a competition. Add a hidden +/- modifier to their comp probability.
 
 +-------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                        |
+| **✅ VALIDATION CHECKPOINT**                                                        |
 |                                                                                     |
 | *Do not proceed to the next section until ALL of the following pass:*               |
 |                                                                                     |
-| > â˜ Producer Mode toggle shows/hides the panel                                      |
+| > ☐ Producer Mode toggle shows/hides the panel                                      |
 | >                                                                                   |
-| > â˜ Injecting a Double Eviction twist for the current week flags the week correctly |
+| > ☐ Injecting a Double Eviction twist for the current week flags the week correctly |
 | >                                                                                   |
-| > â˜ Modifying a houseguest's attribute through the editor persists to the database  |
+| > ☐ Modifying a houseguest's attribute through the editor persists to the database  |
 | >                                                                                   |
-| > â˜ Forcing a nomination overrides the normal probability-based selection           |
+| > ☐ Forcing a nomination overrides the normal probability-based selection           |
 | >                                                                                   |
-| > â˜ Triggering an argument event creates the event and applies modifiers            |
+| > ☐ Triggering an argument event creates the event and applies modifiers            |
 | >                                                                                   |
-| > â˜ git commit this section                                                         |
+| > ☐ git commit this section                                                         |
 +-------------------------------------------------------------------------------------+
 
 **SECTION 29 --- Simulation Pacing Controls**
@@ -2062,23 +2062,23 @@ Build each panel as a separate component, then assemble them in the Dashboard pa
 -   **State indicators:** Show current phase (HoH Comp, Nominations, Veto, Campaign, Eviction) and day within the week.
 
 +--------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                             |
+| **✅ VALIDATION CHECKPOINT**                                             |
 |                                                                          |
 | *Do not proceed to the next section until ALL of the following pass:*    |
 |                                                                          |
-| > â˜ Each pacing button triggers the correct API call                     |
+| > ☐ Each pacing button triggers the correct API call                     |
 | >                                                                        |
-| > â˜ Next Event advances by exactly one event and displays it             |
+| > ☐ Next Event advances by exactly one event and displays it             |
 | >                                                                        |
-| > â˜ End of Week runs the entire remaining week and displays all results  |
+| > ☐ End of Week runs the entire remaining week and displays all results  |
 | >                                                                        |
-| > â˜ Auto-advance with 2-second delay displays events sequentially        |
+| > ☐ Auto-advance with 2-second delay displays events sequentially        |
 | >                                                                        |
-| > â˜ Wheel animation toggle correctly enables/disables the spinning wheel |
+| > ☐ Wheel animation toggle correctly enables/disables the spinning wheel |
 | >                                                                        |
-| > â˜ End of Season completes the season and shows the winner              |
+| > ☐ End of Season completes the season and shows the winner              |
 | >                                                                        |
-| > â˜ git commit and TAG as v0.3.0 --- Frontend Complete                   |
+| > ☐ git commit and TAG as v0.3.0 --- Frontend Complete                   |
 +--------------------------------------------------------------------------+
 
 **SECTION 30 --- Twist System Implementation**
@@ -2091,19 +2091,19 @@ In backend/engine/, create a twists/ subdirectory with a base class and individu
 
 > backend/app/engine/twists/
 >
-> â”œâ”€â”€ \_\_init\_\_.py
+> ├── \_\_init\_\_.py
 >
-> â”œâ”€â”€ base_twist.py \# Abstract base class
+> ├── base_twist.py \# Abstract base class
 >
-> â”œâ”€â”€ double_eviction.py
+> ├── double_eviction.py
 >
-> â”œâ”€â”€ battle_back.py
+> ├── battle_back.py
 >
-> â”œâ”€â”€ secret_power.py
+> ├── secret_power.py
 >
-> â”œâ”€â”€ hacker.py
+> ├── hacker.py
 >
-> â””â”€â”€ pandoras_box.py
+> └── pandoras_box.py
 
 Each twist implements: activate(season, week), resolve(season, week), and get_description(). The weekly loop checks for active twists before each phase and delegates to the twist's logic when applicable.
 
@@ -2120,23 +2120,23 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 -   **Pandora's Box:** Offered to HoH. Risk Tolerance determines open probability. Consequences vary (could be positive or negative for the opener, opposite for the house).
 
 +---------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                |
+| **✅ VALIDATION CHECKPOINT**                                                                |
 |                                                                                             |
 | *Do not proceed to the next section until ALL of the following pass:*                       |
 |                                                                                             |
-| > â˜ A Double Eviction week evicts exactly 2 houseguests                                     |
+| > ☐ A Double Eviction week evicts exactly 2 houseguests                                     |
 | >                                                                                           |
-| > â˜ Battle Back competition resolves correctly and the winner re-enters with degraded Trust |
+| > ☐ Battle Back competition resolves correctly and the winner re-enters with degraded Trust |
 | >                                                                                           |
-| > â˜ Secret Power holder has increasing discovery probability each week                      |
+| > ☐ Secret Power holder has increasing discovery probability each week                      |
 | >                                                                                           |
-| > â˜ Pandora's Box offer probability correlates with Risk Tolerance                          |
+| > ☐ Pandora's Box offer probability correlates with Risk Tolerance                          |
 | >                                                                                           |
-| > â˜ All twists can be triggered via the Producer Panel                                      |
+| > ☐ All twists can be triggered via the Producer Panel                                      |
 | >                                                                                           |
-| > â˜ Twists can be scheduled for specific weeks in season config                             |
+| > ☐ Twists can be scheduled for specific weeks in season config                             |
 | >                                                                                           |
-| > â˜ git commit this section                                                                 |
+| > ☐ git commit this section                                                                 |
 +---------------------------------------------------------------------------------------------+
 
 **SECTION 31 --- End-to-End Integration Test**
@@ -2172,29 +2172,29 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 - [ ] 12. **Replay:** Navigate back to week 1 and verify historical data loads correctly.
 
 +--------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                               |
 |                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                      |
 |                                                                                            |
-| > â˜ Full season completes through the UI without any errors in browser console or terminal |
+| > ☐ Full season completes through the UI without any errors in browser console or terminal |
 | >                                                                                          |
-| > â˜ Spinning wheel animation works correctly for HoH and Veto comps                        |
+| > ☐ Spinning wheel animation works correctly for HoH and Veto comps                        |
 | >                                                                                          |
-| > â˜ Skip button works on the wheel                                                         |
+| > ☐ Skip button works on the wheel                                                         |
 | >                                                                                          |
-| > â˜ Relationship Web updates after each week's events                                      |
+| > ☐ Relationship Web updates after each week's events                                      |
 | >                                                                                          |
-| > â˜ Producer Mode twist injection works end-to-end                                         |
+| > ☐ Producer Mode twist injection works end-to-end                                         |
 | >                                                                                          |
-| > â˜ Simulation pacing controls all function correctly                                      |
+| > ☐ Simulation pacing controls all function correctly                                      |
 | >                                                                                          |
-| > â˜ Season Stats dashboard shows accurate aggregate data                                   |
+| > ☐ Season Stats dashboard shows accurate aggregate data                                   |
 | >                                                                                          |
-| > â˜ WebSocket events stream correctly throughout the entire season                         |
+| > ☐ WebSocket events stream correctly throughout the entire season                         |
 | >                                                                                          |
-| > â˜ The full experience runs in under 60 seconds for a fast-sim season                     |
+| > ☐ The full experience runs in under 60 seconds for a fast-sim season                     |
 | >                                                                                          |
-| > â˜ git commit and TAG as v0.4.0 --- Full Stack Complete                                   |
+| > ☐ git commit and TAG as v0.4.0 --- Full Stack Complete                                   |
 +--------------------------------------------------------------------------------------------+
 
 **SECTION 32 --- LLM Narrative Integration (Phase 6)**
@@ -2226,23 +2226,23 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 Modify backend/engine/narrative.py to accept a use_llm flag. When True and the API client is configured, route narrative generation through the LLM client instead of templates. The weekly loop passes this flag based on season configuration.
 
 +------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                 |
+| **✅ VALIDATION CHECKPOINT**                                                 |
 |                                                                              |
 | *Do not proceed to the next section until ALL of the following pass:*        |
 |                                                                              |
-| > â˜ LLM client successfully connects to the OpenAI API and generates text |
+| > ☐ LLM client successfully connects to the OpenAI API and generates text |
 | >                                                                            |
-| > â˜ Generated confessionals reflect the houseguest's archetype personality   |
+| > ☐ Generated confessionals reflect the houseguest's archetype personality   |
 | >                                                                            |
-| > â˜ Template fallback works when API is unavailable                          |
+| > ☐ Template fallback works when API is unavailable                          |
 | >                                                                            |
-| > â˜ LLM-generated narrative is cached and not re-generated on page refresh   |
+| > ☐ LLM-generated narrative is cached and not re-generated on page refresh   |
 | >                                                                            |
-| > â˜ Full season with LLM enabled completes without hanging on API calls      |
+| > ☐ Full season with LLM enabled completes without hanging on API calls      |
 | >                                                                            |
-| > â˜ Toggle between template and LLM narrative via season config              |
+| > ☐ Toggle between template and LLM narrative via season config              |
 | >                                                                            |
-| > â˜ git commit this section                                                  |
+| > ☐ git commit this section                                                  |
 +------------------------------------------------------------------------------+
 
 **SECTION 33 --- Final Polish & Deployment**
@@ -2288,25 +2288,25 @@ Modify backend/engine/narrative.py to accept a use_llm flag. When True and the A
 -   Create a docker-compose.yml for one-command startup
 
 +-----------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                          |
+| **✅ VALIDATION CHECKPOINT**                                          |
 |                                                                       |
 | *Do not proceed to the next section until ALL of the following pass:* |
 |                                                                       |
-| > â˜ No unhandled exceptions during a full season simulation           |
+| > ☐ No unhandled exceptions during a full season simulation           |
 | >                                                                     |
-| > â˜ All API endpoints have proper error responses                     |
+| > ☐ All API endpoints have proper error responses                     |
 | >                                                                     |
-| > â˜ Frontend shows loading indicators while waiting for data          |
+| > ☐ Frontend shows loading indicators while waiting for data          |
 | >                                                                     |
-| > â˜ WebSocket reconnects automatically after connection loss          |
+| > ☐ WebSocket reconnects automatically after connection loss          |
 | >                                                                     |
-| > â˜ Full-season fast-sim completes in under 30 seconds                |
+| > ☐ Full-season fast-sim completes in under 30 seconds                |
 | >                                                                     |
-| > â˜ README.md is complete and accurate                                |
+| > ☐ README.md is complete and accurate                                |
 | >                                                                     |
-| > â˜ docker-compose up starts both backend and frontend                |
+| > ☐ docker-compose up starts both backend and frontend                |
 | >                                                                     |
-| > â˜ git commit and TAG as v1.0.0 --- Production Release               |
+| > ☐ git commit and TAG as v1.0.0 --- Production Release               |
 +-----------------------------------------------------------------------+
 
 **SECTION 34 --- Global Houseguest Pool & Persistent Roster**
@@ -2315,11 +2315,11 @@ Modify backend/engine/narrative.py to accept a use_llm flag. When True and the A
 
 34.1 Database Schema Additions
 
-- [ ] 1. **Add `global_houseguests` table:** id (INTEGER PK), name (TEXT), original_season_id (FK), birth_age (INTEGER â€” age when first generated), archetype (TEXT), hometown (TEXT), occupation (TEXT), status (TEXT: available/active_in_season/deceased), deceased_at_season (INTEGER NULL), deceased_at_age (INTEGER NULL), seasons_played (INTEGER DEFAULT 0), best_finish (INTEGER NULL), total_comp_wins (INTEGER DEFAULT 0), showmance_partner_id (FK NULL), showmance_status (TEXT: NULL/dating/married/broken_up_amicable/broken_up_badly), interests_json (TEXT), created_at (TIMESTAMP).
-- [ ] 2. **Add `global_attributes` table:** id (INTEGER PK), global_houseguest_id (FK), stat_name (TEXT), prime_value (INTEGER â€” their peak base value), current_base (INTEGER â€” after age decline), UNIQUE on (global_houseguest_id, stat_name).
+- [ ] 1. **Add `global_houseguests` table:** id (INTEGER PK), name (TEXT), original_season_id (FK), birth_age (INTEGER — age when first generated), archetype (TEXT), hometown (TEXT), occupation (TEXT), status (TEXT: available/active_in_season/deceased), deceased_at_season (INTEGER NULL), deceased_at_age (INTEGER NULL), seasons_played (INTEGER DEFAULT 0), best_finish (INTEGER NULL), total_comp_wins (INTEGER DEFAULT 0), showmance_partner_id (FK NULL), showmance_status (TEXT: NULL/dating/married/broken_up_amicable/broken_up_badly), interests_json (TEXT), created_at (TIMESTAMP).
+- [ ] 2. **Add `global_attributes` table:** id (INTEGER PK), global_houseguest_id (FK), stat_name (TEXT), prime_value (INTEGER — their peak base value), current_base (INTEGER — after age decline), UNIQUE on (global_houseguest_id, stat_name).
 - [ ] 3. **Add `season_appearances` table:** id (INTEGER PK), global_houseguest_id (FK), season_id (FK), age_at_entry (INTEGER), finish_position (INTEGER), comp_wins (INTEGER), was_jury (BOOLEAN), was_winner (BOOLEAN), key_moments_json (TEXT), final_relationships_json (TEXT for snapshot of 3-scale relationships at season end).
 - [ ] 4. **Add `reputation_scores` table:** id (INTEGER PK), global_houseguest_id (FK), threat_base (REAL), strategic_reputation (REAL), social_reputation (REAL), comp_reputation (REAL), updated_after_season_id (FK).
-- [ ] 5. **Modify existing `houseguests` table:** Add `global_houseguest_id` (FK NULL â†’ global_houseguests). This links a season-specific HG instance to their persistent identity. NULL for houseguests created before this system existed.
+- [ ] 5. **Modify existing `houseguests` table:** Add `global_houseguest_id` (FK NULL → global_houseguests). This links a season-specific HG instance to their persistent identity. NULL for houseguests created before this system existed.
 - [ ] 6. **Run migration:** Create migration file `003_persistent_universe.sql` with all new tables and the ALTER TABLE on houseguests.
 
 34.2 Create backend/engine/roster.py
@@ -2338,23 +2338,23 @@ Modify backend/engine/narrative.py to accept a use_llm flag. When True and the A
 - [ ] 4. **get_effective_attributes(global_houseguest):** Return attributes with age decline applied. Physical stats use current_base (declined), mental/social/strategic use prime_value adjusted for experience gains.
 
 +------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > â˜ All new tables exist in the database after running migration                                           |
+| > ☐ All new tables exist in the database after running migration                                           |
 | >                                                                                                          |
-| > â˜ A completed season registers all participants in global_houseguests with correct season_appearances     |
+| > ☐ A completed season registers all participants in global_houseguests with correct season_appearances     |
 | >                                                                                                          |
-| > â˜ get_available_pool returns only living, non-active houseguests                                         |
+| > ☐ get_available_pool returns only living, non-active houseguests                                         |
 | >                                                                                                          |
-| > â˜ After 10 completed seasons, a HG originally aged 25 now shows age 35                                  |
+| > ☐ After 10 completed seasons, a HG originally aged 25 now shows age 35                                  |
 | >                                                                                                          |
-| > â˜ A 45-year-old returnee has measurably lower physical stats than their prime_value                      |
+| > ☐ A 45-year-old returnee has measurably lower physical stats than their prime_value                      |
 | >                                                                                                          |
-| > â˜ A 45-year-old's Game Awareness is equal to or slightly higher than their prime_value                   |
+| > ☐ A 45-year-old's Game Awareness is equal to or slightly higher than their prime_value                   |
 | >                                                                                                          |
-| > â˜ git commit this section                                                                                |
+| > ☐ git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
 
 **SECTION 35 --- Veteran Returnee Reputation & Threat System**
@@ -2364,27 +2364,27 @@ Modify backend/engine/narrative.py to accept a use_llm flag. When True and the A
 35.1 Create backend/engine/reputation.py
 
 - [ ] 1. **calculate_reputation(global_houseguest, season_appearances):** Compute reputation scores based on past performance. Factors: finish_position (winners get highest threat), seasons_played (more seasons = more threat), comp_wins (high comp count = physical threat), strategic moves (key_moments flagged as blindsides or betrayals = strategic threat).
-- [ ] 2. **calculate_veteran_threat_modifier(veteran, cast_veterans_count):** Base threat from reputation, diluted by veteran density: `individual_threat = base_threat Ã— (1 / sqrt(veteran_count))`. A lone veteran in a house of rookies is terrifying; one of 14 all-stars is just another player.
+- [ ] 2. **calculate_veteran_threat_modifier(veteran, cast_veterans_count):** Base threat from reputation, diluted by veteran density: `individual_threat = base_threat × (1 / sqrt(veteran_count))`. A lone veteran in a house of rookies is terrifying; one of 14 all-stars is just another player.
 - [ ] 3. **apply_reputation_to_initial_relationships(veteran, all_houseguests, relationships):** When a season starts, modify all other houseguests' initial Strategic Assessment of the veteran based on their threat modifier. High Game Awareness houseguests apply larger adjustments (they recognize the threat); low Game Awareness houseguests may underestimate a dangerous veteran.
 - [ ] 4. **apply_alliance_magnet_effect(veteran, rookies):** Veterans have elevated alliance_formation probability with rookies. Bonus scaled by veteran's Charisma and rookie's Game Awareness. Rookies want experienced allies; but smart rookies know veterans are also threats.
 - [ ] 5. **apply_confidence_modifier(veteran):** Past winners and high-finishers get Composure +3 to +8 and Focus +2 to +5. Early boots get Composure -3 to -5. Multi-season veterans get Adaptability +2 to +5 per season played.
 
 +------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > â˜ A past winner entering a new season has Threat Perception +15 to +25 from other houseguests            |
+| > ☐ A past winner entering a new season has Threat Perception +15 to +25 from other houseguests            |
 | >                                                                                                          |
-| > â˜ That same winner in an All-Stars cast of 14 veterans has roughly halved threat modifier                |
+| > ☐ That same winner in an All-Stars cast of 14 veterans has roughly halved threat modifier                |
 | >                                                                                                          |
-| > â˜ A first-boot returnee has minimal threat modifier (+0 to +5)                                          |
+| > ☐ A first-boot returnee has minimal threat modifier (+0 to +5)                                          |
 | >                                                                                                          |
-| > â˜ Veterans have measurably higher alliance formation probability with rookies than rookies do with each other |
+| > ☐ Veterans have measurably higher alliance formation probability with rookies than rookies do with each other |
 | >                                                                                                          |
-| > â˜ Confidence modifiers correctly boost past winners and penalize early boots                             |
+| > ☐ Confidence modifiers correctly boost past winners and penalize early boots                             |
 | >                                                                                                          |
-| > â˜ git commit this section                                                                                |
+| > ☐ git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
 
 **SECTION 36 --- Between-Season Relationship Decay & Showmance Resolution**
@@ -2395,36 +2395,36 @@ Modify backend/engine/narrative.py to accept a use_llm flag. When True and the A
 
 - [ ] 1. **decay_relationships(returning_pair, years_apart):** For two veterans who shared a past season and both return, load their final relationship values from season_appearances. Apply decay: each scale drifts toward 0 by 15-25% per year apart. Modifiers: high Empathy (80+) halves Personal Affinity decay rate; high Loyalty (80+) halves Trust decay rate; extreme values (|value| > 80) decay at half rate; Strategic Assessment decays at 1.5x rate.
 - [ ] 2. **resolve_showmance(pair):** If a pair qualifies as a showmance (Personal Affinity > 75 AND Trust > 60 at season end), run a probability roll for off-season outcome. Probabilities influenced by both HGs' Empathy and Loyalty scores. Outcomes: married (20% base, +10% if both Empathy > 70 and Loyalty > 70), still dating (35%), broke up amicably (25%), broke up badly (20%, +10% if either Loyalty < 40). Apply corresponding relationship modifiers. Update showmance_status and showmance_partner_id on global_houseguests.
-- [ ] 3. **apply_marriage_effects(married_pair):** Reinforce Personal Affinity and Trust (+10 to +20). Elevate other houseguests' Threat Perception toward both (+10 to +15 each â€” they're a locked voting bloc).
+- [ ] 3. **apply_marriage_effects(married_pair):** Reinforce Personal Affinity and Trust (+10 to +20). Elevate other houseguests' Threat Perception toward both (+10 to +15 each — they're a locked voting bloc).
 - [ ] 4. **apply_bad_breakup_effects(pair):** Drop Personal Affinity by additional -20 to -40. Drop Trust by -30 to -50. Set elevated argument probability between them for first 2 weeks of the new season.
 - [ ] 5. **process_all_between_season(season_id, new_cast):** For every pair of veterans in the new cast who shared a previous season, run decay_relationships. For any showmance pairs, run resolve_showmance. Apply all results to the new season's initial relationship values.
 
 +------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > â˜ Two veterans 3 years apart have relationships decayed roughly 45-75% toward zero from their final values |
+| > ☐ Two veterans 3 years apart have relationships decayed roughly 45-75% toward zero from their final values |
 | >                                                                                                          |
-| > â˜ A high-Empathy HG (85) retains more Personal Affinity than a low-Empathy HG (30) after same time gap  |
+| > ☐ A high-Empathy HG (85) retains more Personal Affinity than a low-Empathy HG (30) after same time gap  |
 | >                                                                                                          |
-| > â˜ A showmance pair produces one of the four outcomes with correct probability distribution (test 1000x)  |
+| > ☐ A showmance pair produces one of the four outcomes with correct probability distribution (test 1000x)  |
 | >                                                                                                          |
-| > â˜ A married couple entering a new season has elevated Threat Perception from other houseguests           |
+| > ☐ A married couple entering a new season has elevated Threat Perception from other houseguests           |
 | >                                                                                                          |
-| > â˜ A bad-breakup pair has negative Personal Affinity and elevated argument probability                    |
+| > ☐ A bad-breakup pair has negative Personal Affinity and elevated argument probability                    |
 | >                                                                                                          |
-| > â˜ git commit this section                                                                                |
+| > ☐ git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
 
 **SECTION 37 --- Mortality System**
 
-*The universe has stakes â€” even off-screen*
+*The universe has stakes — even off-screen*
 
 37.1 Create backend/engine/mortality.py
 
 - [ ] 1. **run_mortality_check(all_global_houseguests, current_season_number):** Called after each completed season. For every living houseguest in the pool, calculate their current age and run a mortality probability roll. Mortality rates: under 40 = 0.01%; 40-49 = 0.05%; 50-59 = 0.2%; 60-69 = 0.8%; 70-79 = 2.5%; 80-89 = 8%; 90-99 = 20%; 100+ = 40%.
-- [ ] 2. **process_death(global_houseguest, season_number):** Set status to "deceased". Record deceased_at_season and deceased_at_age. If they had a showmance partner, update the partner's record (partner becomes "widowed" â€” apply a Personal Affinity modifier to the partner if they return: deep emotional scar, +15 to Empathy permanently as a character growth moment).
+- [ ] 2. **process_death(global_houseguest, season_number):** Set status to "deceased". Record deceased_at_season and deceased_at_age. If they had a showmance partner, update the partner's record (partner becomes "widowed" — apply a Personal Affinity modifier to the partner if they return: deep emotional scar, +15 to Empathy permanently as a character growth moment).
 - [ ] 3. **get_mortality_probability(age):** Returns the annual probability for a given age. Uses the tiered rates above with linear interpolation within tiers for smoother transitions.
 
 37.2 Frontend: Deceased HG Display
@@ -2434,21 +2434,21 @@ Modify backend/engine/narrative.py to accept a use_llm flag. When True and the A
 - [ ] 3. **Season archive:** If a deceased HG appeared in a past season, their card in that season's history shows normally (they were alive then) but with a small memorial indicator.
 
 +------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > â˜ Running 1000 mortality checks on a 25-year-old produces approximately 0-1 deaths (0.01% rate)         |
+| > ☐ Running 1000 mortality checks on a 25-year-old produces approximately 0-1 deaths (0.01% rate)         |
 | >                                                                                                          |
-| > â˜ Running 1000 mortality checks on an 85-year-old produces approximately 70-90 deaths (8% rate)         |
+| > ☐ Running 1000 mortality checks on an 85-year-old produces approximately 70-90 deaths (8% rate)         |
 | >                                                                                                          |
-| > â˜ A deceased houseguest's status is "deceased" and they cannot be drafted                                |
+| > ☐ A deceased houseguest's status is "deceased" and they cannot be drafted                                |
 | >                                                                                                          |
-| > â˜ A deceased HG's profile still shows their full cross-season history                                   |
+| > ☐ A deceased HG's profile still shows their full cross-season history                                   |
 | >                                                                                                          |
-| > â˜ After simulating 50 seasons (50 years), the original cast from Season 1 (originally aged 21-45) has some deceased members if they would now be 71-95 |
+| > ☐ After simulating 50 seasons (50 years), the original cast from Season 1 (originally aged 21-45) has some deceased members if they would now be 71-95 |
 | >                                                                                                          |
-| > â˜ git commit this section                                                                                |
+| > ☐ git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
 
 **SECTION 38 --- Updated Season Creation Flow & Archive UI**
@@ -2463,7 +2463,7 @@ Modify backend/engine/narrative.py to accept a use_llm flag. When True and the A
 - [ ] 4. **Create GET /api/archive** endpoint: List all completed seasons with summary data (winner, houseguest count, notable moments).
 - [ ] 5. **Create GET /api/archive/{season_id}** endpoint: Full season history with key moments, standings, alliance history, and final relationship states.
 - [ ] 6. **Frontend: Season Setup page update:** Add a "Draft Veterans" step with a searchable, filterable roster browser. Show each veteran's age, archetype, seasons played, best finish, and status. Allow drag-and-drop or click-to-add. Show remaining rookie slots to be auto-generated. Allow manual attribute editing for any houseguest before launch.
-- [ ] 7. **Frontend: Archive panel:** New top-level navigation tab. Browse past seasons as cards showing winner, season number, and year. Click to explore full history. Browse the Global Roster separately â€” see all houseguests across all seasons with their cumulative profiles.
+- [ ] 7. **Frontend: Archive panel:** New top-level navigation tab. Browse past seasons as cards showing winner, season number, and year. Click to explore full history. Browse the Global Roster separately — see all houseguests across all seasons with their cumulative profiles.
 - [ ] 8. **Frontend: Memorial section:** Within the roster browser, a "Memorial" filter shows all deceased houseguests with their greyed-out profiles.
 
 38.2 Post-Season Processing Pipeline
@@ -2482,29 +2482,29 @@ After every season completes, the following pipeline runs automatically:
 10. Create the season archive entry
 
 +------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > â˜ Creating a season with 6 drafted veterans and 8 generated rookies works end-to-end                    |
+| > ☐ Creating a season with 6 drafted veterans and 8 generated rookies works end-to-end                    |
 | >                                                                                                          |
-| > â˜ Veterans enter with correct age, declined physical stats, and reputation-based threat modifiers        |
+| > ☐ Veterans enter with correct age, declined physical stats, and reputation-based threat modifiers        |
 | >                                                                                                          |
-| > â˜ Veteran pairs who shared a past season have decayed but nonzero relationship values                   |
+| > ☐ Veteran pairs who shared a past season have decayed but nonzero relationship values                   |
 | >                                                                                                          |
-| > â˜ The Archive panel shows all completed seasons with correct summaries                                   |
+| > ☐ The Archive panel shows all completed seasons with correct summaries                                   |
 | >                                                                                                          |
-| > â˜ Clicking a past season shows key moments, standings, alliance history, and final relationship states   |
+| > ☐ Clicking a past season shows key moments, standings, alliance history, and final relationship states   |
 | >                                                                                                          |
-| > â˜ The Global Roster browser shows all houseguests with cross-season history                              |
+| > ☐ The Global Roster browser shows all houseguests with cross-season history                              |
 | >                                                                                                          |
-| > â˜ Deceased houseguests are greyed out, show "Deceased", and cannot be drafted                            |
+| > ☐ Deceased houseguests are greyed out, show "Deceased", and cannot be drafted                            |
 | >                                                                                                          |
-| > â˜ The full post-season pipeline (steps 1-10) runs without errors after completing a season               |
+| > ☐ The full post-season pipeline (steps 1-10) runs without errors after completing a season               |
 | >                                                                                                          |
-| > â˜ Running 5 seasons back-to-back produces a growing Global Pool with correct aging and history           |
+| > ☐ Running 5 seasons back-to-back produces a growing Global Pool with correct aging and history           |
 | >                                                                                                          |
-| > â˜ git commit and TAG as v0.5.0 --- Persistent Universe Complete                                         |
+| > ☐ git commit and TAG as v0.5.0 --- Persistent Universe Complete                                         |
 +------------------------------------------------------------------------------------------------------------+
 
 **SECTION 39 --- Reliability, Reproducibility & Hardening**
@@ -2531,13 +2531,13 @@ After every season completes, the following pipeline runs automatically:
 **The fix:**
 
 - [ ] 1. **Create `restore_snapshot(season_id, week_number)` in backend/engine/season_manager.py.** This function: loads the snapshot blob from the snapshots table, deserializes it, deletes all game data after the target week (weeks, events, competitions, votes, modifiers, narrative entries with week > target), restores houseguest statuses and attributes to their snapshot values, sets season.current_week to the target week.
-- [ ] 2. **Add API endpoint:** `POST /api/seasons/{id}/rewind/{week_number}` â€” calls restore_snapshot, returns the restored season state.
+- [ ] 2. **Add API endpoint:** `POST /api/seasons/{id}/rewind/{week_number}` — calls restore_snapshot, returns the restored season state.
 - [ ] 3. **Add frontend support:** In the Weekly Timeline panel, add a "Rewind to this week" button on each historical week card. Clicking it calls the rewind endpoint and refreshes the dashboard.
 - [ ] 4. **Safety:** The rewind endpoint should require Producer Mode to be active (it's a destructive operation that deletes future data).
 
 39.3 Persisted RNG Seed for Exact Reproducibility
 
-**The problem:** The probability engine accepts an optional `random_seed` for individual rolls, but the season config doesn't persist a master RNG seed. This means you can never exactly reproduce a full season â€” useful for debugging, testing, and "what if I rewind and replay" scenarios.
+**The problem:** The probability engine accepts an optional `random_seed` for individual rolls, but the season config doesn't persist a master RNG seed. This means you can never exactly reproduce a full season — useful for debugging, testing, and "what if I rewind and replay" scenarios.
 
 **The fix:**
 
@@ -2549,14 +2549,14 @@ After every season completes, the following pipeline runs automatically:
 
 39.4 Lightweight API Key Guard on Producer Routes
 
-**The problem:** This is a local, single-user application â€” full JWT authentication is over-engineering. But producer endpoints can mutate game state destructively (force nominations, modify attributes, inject twists), and accidental calls from browser dev tools or stale tabs could corrupt a season.
+**The problem:** This is a local, single-user application — full JWT authentication is over-engineering. But producer endpoints can mutate game state destructively (force nominations, modify attributes, inject twists), and accidental calls from browser dev tools or stale tabs could corrupt a season.
 
 **The fix:**
 
 - [ ] 1. **Add `PRODUCER_API_KEY` to .env.** Generate a random string on first setup.
 - [ ] 2. **Create a FastAPI dependency** (`verify_producer_key`) that checks for a `X-Producer-Key` header on all `/producer/*` routes. Returns 403 if missing or incorrect.
 - [ ] 3. **Frontend:** Store the key in the Zustand producer store (loaded from a config endpoint or environment variable at startup). Attach it to all producer API calls automatically.
-- [ ] 4. **This is NOT security against attackers** â€” it's a guard against accidental misuse. If you later deploy this on a network, upgrade to proper session-based auth.
+- [ ] 4. **This is NOT security against attackers** — it's a guard against accidental misuse. If you later deploy this on a network, upgrade to proper session-based auth.
 
 39.5 Forward-Compatible Migration Strategy
 
@@ -2567,7 +2567,7 @@ After every season completes, the following pipeline runs automatically:
 - [ ] 1. **Create a `schema_version` table** with a single row tracking the current version number.
 - [ ] 2. **Create a `migrations/` directory** inside `backend/db/` with numbered migration files: `001_initial.sql`, `002_add_rng_seed.sql`, etc.
 - [ ] 3. **Modify `init_database()`** to check the current schema_version and apply only migrations newer than the current version, in order.
-- [ ] 4. **Each migration file** contains SQL statements for the forward migration. For this project's scale, rollback scripts are not necessary â€” just keep database backups before running migrations.
+- [ ] 4. **Each migration file** contains SQL statements for the forward migration. For this project's scale, rollback scripts are not necessary — just keep database backups before running migrations.
 - [ ] 5. **This is intentionally simpler than Alembic.** You're using SQLite for a single-user app; a lightweight numbered-SQL approach is appropriate.
 
 39.6 CI Quality Gate (Optional but Recommended)
@@ -2588,32 +2588,32 @@ After every season completes, the following pipeline runs automatically:
 - [ ] 5. **This runs automatically on every push/PR** and catches regressions before they compound.
 
 +------------------------------------------------------------------------------------------------------------+
-| **âœ… VALIDATION CHECKPOINT**                                                                               |
+| **✅ VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to tagging v1.0.0 until ALL of the following pass:*                                       |
 |                                                                                                            |
-| > â˜ Clicking "Advance Week" twice rapidly returns 409 on the second call (concurrency lock works)          |
+| > ☐ Clicking "Advance Week" twice rapidly returns 409 on the second call (concurrency lock works)          |
 | >                                                                                                          |
-| > â˜ restore_snapshot(season_id, week_3) restores the season to week 3 state with all future data removed   |
+| > ☐ restore_snapshot(season_id, week_3) restores the season to week 3 state with all future data removed   |
 | >                                                                                                          |
-| > â˜ POST /api/seasons/{id}/rewind/3 works from the frontend and refreshes the dashboard                   |
+| > ☐ POST /api/seasons/{id}/rewind/3 works from the frontend and refreshes the dashboard                   |
 | >                                                                                                          |
-| > â˜ Creating two seasons with seed=42 produces identical outcomes (same winner, same eviction order)       |
+| > ☐ Creating two seasons with seed=42 produces identical outcomes (same winner, same eviction order)       |
 | >                                                                                                          |
-| > â˜ Producer routes return 403 when X-Producer-Key header is missing                                      |
+| > ☐ Producer routes return 403 when X-Producer-Key header is missing                                      |
 | >                                                                                                          |
-| > â˜ Adding a new migration file and running init_database upgrades the schema without data loss            |
+| > ☐ Adding a new migration file and running init_database upgrades the schema without data loss            |
 | >                                                                                                          |
-| > â˜ CI pipeline passes: ruff, mypy, pytest, frontend lint, frontend build all green                        |
+| > ☐ CI pipeline passes: ruff, mypy, pytest, frontend lint, frontend build all green                        |
 | >                                                                                                          |
-| > â˜ git commit and confirm v1.0.0 tag is earned                                                           |
+| > ☐ git commit and confirm v1.0.0 tag is earned                                                           |
 +------------------------------------------------------------------------------------------------------------+
 
 ---
 
 **IMPLEMENTATION GAME PLAN COMPLETE**
 
-39 sections â€¢ 180+ implementation steps â€¢ 39 validation checkpoints
+39 sections • 180+ implementation steps • 39 validation checkpoints
 
 *From an empty bb-sim/ folder to a complete Big Brother simulation with a persistent living universe.*
 
@@ -2630,4 +2630,5 @@ v0.4.0 --- Full Stack Complete (Section 31)
 v0.5.0 --- Persistent Universe Complete (Section 38)
 
 v1.0.0 --- Production Release (Sections 33 + 39)
+
 
