@@ -1,0 +1,262 @@
+[
+  {
+    "title": "Registered Nurse",
+    "category": "healthcare"
+  },
+  {
+    "title": "Paramedic",
+    "category": "healthcare"
+  },
+  {
+    "title": "Physical Therapist",
+    "category": "healthcare"
+  },
+  {
+    "title": "Pharmacist",
+    "category": "healthcare"
+  },
+  {
+    "title": "Dental Hygienist",
+    "category": "healthcare"
+  },
+  {
+    "title": "Software Engineer",
+    "category": "tech"
+  },
+  {
+    "title": "Data Analyst",
+    "category": "tech"
+  },
+  {
+    "title": "Cloud Architect",
+    "category": "tech"
+  },
+  {
+    "title": "Cybersecurity Specialist",
+    "category": "tech"
+  },
+  {
+    "title": "Product Manager",
+    "category": "tech"
+  },
+  {
+    "title": "High School Teacher",
+    "category": "education"
+  },
+  {
+    "title": "Elementary Teacher",
+    "category": "education"
+  },
+  {
+    "title": "School Counselor",
+    "category": "education"
+  },
+  {
+    "title": "College Lecturer",
+    "category": "education"
+  },
+  {
+    "title": "Librarian",
+    "category": "education"
+  },
+  {
+    "title": "Actor",
+    "category": "entertainment"
+  },
+  {
+    "title": "Podcast Host",
+    "category": "entertainment"
+  },
+  {
+    "title": "Video Editor",
+    "category": "entertainment"
+  },
+  {
+    "title": "Radio Producer",
+    "category": "entertainment"
+  },
+  {
+    "title": "Talent Manager",
+    "category": "entertainment"
+  },
+  {
+    "title": "Electrician",
+    "category": "blue_collar"
+  },
+  {
+    "title": "Plumber",
+    "category": "blue_collar"
+  },
+  {
+    "title": "Welder",
+    "category": "blue_collar"
+  },
+  {
+    "title": "Mechanic",
+    "category": "blue_collar"
+  },
+  {
+    "title": "Construction Foreman",
+    "category": "blue_collar"
+  },
+  {
+    "title": "Marketing Director",
+    "category": "business"
+  },
+  {
+    "title": "Sales Executive",
+    "category": "business"
+  },
+  {
+    "title": "Accountant",
+    "category": "business"
+  },
+  {
+    "title": "Financial Advisor",
+    "category": "business"
+  },
+  {
+    "title": "Operations Manager",
+    "category": "business"
+  },
+  {
+    "title": "Graphic Designer",
+    "category": "creative"
+  },
+  {
+    "title": "Photographer",
+    "category": "creative"
+  },
+  {
+    "title": "Illustrator",
+    "category": "creative"
+  },
+  {
+    "title": "Interior Designer",
+    "category": "creative"
+  },
+  {
+    "title": "Copywriter",
+    "category": "creative"
+  },
+  {
+    "title": "Barista",
+    "category": "service"
+  },
+  {
+    "title": "Restaurant Manager",
+    "category": "service"
+  },
+  {
+    "title": "Flight Attendant",
+    "category": "service"
+  },
+  {
+    "title": "Hotel Concierge",
+    "category": "service"
+  },
+  {
+    "title": "Customer Support Lead",
+    "category": "service"
+  },
+  {
+    "title": "Firefighter",
+    "category": "public_service"
+  },
+  {
+    "title": "Police Officer",
+    "category": "public_service"
+  },
+  {
+    "title": "City Planner",
+    "category": "public_service"
+  },
+  {
+    "title": "Social Worker",
+    "category": "public_service"
+  },
+  {
+    "title": "Emergency Dispatcher",
+    "category": "public_service"
+  },
+  {
+    "title": "Lawyer",
+    "category": "legal"
+  },
+  {
+    "title": "Paralegal",
+    "category": "legal"
+  },
+  {
+    "title": "Mediator",
+    "category": "legal"
+  },
+  {
+    "title": "Compliance Officer",
+    "category": "legal"
+  },
+  {
+    "title": "Court Clerk",
+    "category": "legal"
+  },
+  {
+    "title": "Biologist",
+    "category": "science"
+  },
+  {
+    "title": "Chemist",
+    "category": "science"
+  },
+  {
+    "title": "Environmental Scientist",
+    "category": "science"
+  },
+  {
+    "title": "Lab Technician",
+    "category": "science"
+  },
+  {
+    "title": "Research Coordinator",
+    "category": "science"
+  },
+  {
+    "title": "Personal Trainer",
+    "category": "fitness"
+  },
+  {
+    "title": "Yoga Instructor",
+    "category": "fitness"
+  },
+  {
+    "title": "Sports Coach",
+    "category": "fitness"
+  },
+  {
+    "title": "Athletic Therapist",
+    "category": "fitness"
+  },
+  {
+    "title": "Recreation Director",
+    "category": "fitness"
+  },
+  {
+    "title": "Journalist",
+    "category": "media"
+  },
+  {
+    "title": "News Producer",
+    "category": "media"
+  },
+  {
+    "title": "Technical Writer",
+    "category": "media"
+  },
+  {
+    "title": "Public Relations Specialist",
+    "category": "media"
+  },
+  {
+    "title": "Content Strategist",
+    "category": "media"
+  }
+]

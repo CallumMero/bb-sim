@@ -1,0 +1,312 @@
+[
+  {
+    "city": "New York",
+    "state": "NY",
+    "region": "Northeast"
+  },
+  {
+    "city": "Buffalo",
+    "state": "NY",
+    "region": "Northeast"
+  },
+  {
+    "city": "Boston",
+    "state": "MA",
+    "region": "Northeast"
+  },
+  {
+    "city": "Providence",
+    "state": "RI",
+    "region": "Northeast"
+  },
+  {
+    "city": "Hartford",
+    "state": "CT",
+    "region": "Northeast"
+  },
+  {
+    "city": "Newark",
+    "state": "NJ",
+    "region": "Northeast"
+  },
+  {
+    "city": "Philadelphia",
+    "state": "PA",
+    "region": "Northeast"
+  },
+  {
+    "city": "Pittsburgh",
+    "state": "PA",
+    "region": "Northeast"
+  },
+  {
+    "city": "Portland",
+    "state": "ME",
+    "region": "Northeast"
+  },
+  {
+    "city": "Burlington",
+    "state": "VT",
+    "region": "Northeast"
+  },
+  {
+    "city": "Columbus",
+    "state": "OH",
+    "region": "Midwest"
+  },
+  {
+    "city": "Cleveland",
+    "state": "OH",
+    "region": "Midwest"
+  },
+  {
+    "city": "Detroit",
+    "state": "MI",
+    "region": "Midwest"
+  },
+  {
+    "city": "Chicago",
+    "state": "IL",
+    "region": "Midwest"
+  },
+  {
+    "city": "Milwaukee",
+    "state": "WI",
+    "region": "Midwest"
+  },
+  {
+    "city": "Minneapolis",
+    "state": "MN",
+    "region": "Midwest"
+  },
+  {
+    "city": "Indianapolis",
+    "state": "IN",
+    "region": "Midwest"
+  },
+  {
+    "city": "St. Louis",
+    "state": "MO",
+    "region": "Midwest"
+  },
+  {
+    "city": "Kansas City",
+    "state": "MO",
+    "region": "Midwest"
+  },
+  {
+    "city": "Omaha",
+    "state": "NE",
+    "region": "Midwest"
+  },
+  {
+    "city": "Atlanta",
+    "state": "GA",
+    "region": "South"
+  },
+  {
+    "city": "Miami",
+    "state": "FL",
+    "region": "South"
+  },
+  {
+    "city": "Orlando",
+    "state": "FL",
+    "region": "South"
+  },
+  {
+    "city": "Tampa",
+    "state": "FL",
+    "region": "South"
+  },
+  {
+    "city": "Nashville",
+    "state": "TN",
+    "region": "South"
+  },
+  {
+    "city": "Charlotte",
+    "state": "NC",
+    "region": "South"
+  },
+  {
+    "city": "Raleigh",
+    "state": "NC",
+    "region": "South"
+  },
+  {
+    "city": "Richmond",
+    "state": "VA",
+    "region": "South"
+  },
+  {
+    "city": "Birmingham",
+    "state": "AL",
+    "region": "South"
+  },
+  {
+    "city": "New Orleans",
+    "state": "LA",
+    "region": "South"
+  },
+  {
+    "city": "Houston",
+    "state": "TX",
+    "region": "Southwest"
+  },
+  {
+    "city": "Dallas",
+    "state": "TX",
+    "region": "Southwest"
+  },
+  {
+    "city": "Austin",
+    "state": "TX",
+    "region": "Southwest"
+  },
+  {
+    "city": "San Antonio",
+    "state": "TX",
+    "region": "Southwest"
+  },
+  {
+    "city": "Phoenix",
+    "state": "AZ",
+    "region": "Southwest"
+  },
+  {
+    "city": "Tucson",
+    "state": "AZ",
+    "region": "Southwest"
+  },
+  {
+    "city": "Albuquerque",
+    "state": "NM",
+    "region": "Southwest"
+  },
+  {
+    "city": "Las Vegas",
+    "state": "NV",
+    "region": "Southwest"
+  },
+  {
+    "city": "Denver",
+    "state": "CO",
+    "region": "Mountain West"
+  },
+  {
+    "city": "Salt Lake City",
+    "state": "UT",
+    "region": "Mountain West"
+  },
+  {
+    "city": "Boise",
+    "state": "ID",
+    "region": "Mountain West"
+  },
+  {
+    "city": "Billings",
+    "state": "MT",
+    "region": "Mountain West"
+  },
+  {
+    "city": "Cheyenne",
+    "state": "WY",
+    "region": "Mountain West"
+  },
+  {
+    "city": "Seattle",
+    "state": "WA",
+    "region": "Pacific Northwest"
+  },
+  {
+    "city": "Spokane",
+    "state": "WA",
+    "region": "Pacific Northwest"
+  },
+  {
+    "city": "Portland",
+    "state": "OR",
+    "region": "Pacific Northwest"
+  },
+  {
+    "city": "Eugene",
+    "state": "OR",
+    "region": "Pacific Northwest"
+  },
+  {
+    "city": "San Francisco",
+    "state": "CA",
+    "region": "West Coast"
+  },
+  {
+    "city": "Los Angeles",
+    "state": "CA",
+    "region": "West Coast"
+  },
+  {
+    "city": "San Diego",
+    "state": "CA",
+    "region": "West Coast"
+  },
+  {
+    "city": "Sacramento",
+    "state": "CA",
+    "region": "West Coast"
+  },
+  {
+    "city": "San Jose",
+    "state": "CA",
+    "region": "West Coast"
+  },
+  {
+    "city": "Vancouver",
+    "state": "BC",
+    "region": "Canada"
+  },
+  {
+    "city": "Victoria",
+    "state": "BC",
+    "region": "Canada"
+  },
+  {
+    "city": "Calgary",
+    "state": "AB",
+    "region": "Canada"
+  },
+  {
+    "city": "Edmonton",
+    "state": "AB",
+    "region": "Canada"
+  },
+  {
+    "city": "Winnipeg",
+    "state": "MB",
+    "region": "Canada"
+  },
+  {
+    "city": "Toronto",
+    "state": "ON",
+    "region": "Canada"
+  },
+  {
+    "city": "Ottawa",
+    "state": "ON",
+    "region": "Canada"
+  },
+  {
+    "city": "Montreal",
+    "state": "QC",
+    "region": "Canada"
+  },
+  {
+    "city": "Quebec City",
+    "state": "QC",
+    "region": "Canada"
+  },
+  {
+    "city": "Halifax",
+    "state": "NS",
+    "region": "Canada"
+  }
+]
