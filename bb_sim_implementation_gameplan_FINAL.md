@@ -463,15 +463,15 @@ Before considering any file complete, verify it passes this checklist:
 
 2.1 Initialize the Repository
 
-- [ ] 1. **Navigate into your project folder:** cd bb-sim
+- [x] 1. **Navigate into your project folder:** cd bb-sim
 
-- [ ] 2. **Initialize git:** git init
+- [x] 2. **Initialize git:** git init
 
-- [ ] 3. **Create the Python virtual environment:** python -m venv venv
+- [x] 3. **Create the Python virtual environment:** python -m venv venv
 
-- [ ] 4. **Activate the virtual environment:** On macOS/Linux: source venv/bin/activate. On Windows: venv\\Scripts\\activate
+- [x] 4. **Activate the virtual environment:** On macOS/Linux: source venv/bin/activate. On Windows: venv\\Scripts\\activate
 
-- [ ] 5. **Create .gitignore:** Add entries for venv/, \_\_pycache\_\_/, \*.pyc, .env, \*.db, node_modules/, dist/, .DS_Store
+- [x] 5. **Create .gitignore:** Add entries for venv/, \_\_pycache\_\_/, \*.pyc, .env, \*.db, node_modules/, dist/, .DS_Store
 
 2.2 Create the Full Directory Structure
 
@@ -696,20 +696,22 @@ Create an empty \_\_init\_\_.py in every Python package directory listed above. 
 |                                                                                        |
 | *Do not proceed to the next section until ALL of the following pass:*                  |
 |                                                                                        |
-| > â˜ The full directory tree from 1.2 exists with all folders created                   |
+| > [x] The full directory tree from 1.2 exists with all folders created                   |
 | >                                                                                      |
-| > â˜ python -c \"import fastapi; print(fastapi.\_\_version\_\_)\" runs without error    |
+| > [x] python -c "import fastapi; print(fastapi.__version__)" runs without error    |
 | >                                                                                      |
-| > â˜ All \_\_init\_\_.py files exist in every Python package directory                  |
+| > [x] All __init__.py files exist in every Python package directory                  |
 | >                                                                                      |
-| > â˜ .gitignore exists and includes venv/, \_\_pycache\_\_/, \*.db, node_modules/       |
+| > [x] .gitignore exists and includes venv/, __pycache__/, *.db, node_modules/       |
 | >                                                                                      |
-| > â˜ .env file exists with DATABASE_PATH set                                            |
+| > [x] .env file exists with DATABASE_PATH set                                            |
 | >                                                                                      |
-| > â˜ git log shows one commit                                                           |
+| > [x] git log shows one commit                                                           |
 | >                                                                                      |
-| > â˜ Running \'tree backend\' (or equivalent) shows the full structure matches the plan |
+| > [x] Running 'tree backend' (or equivalent) shows the full structure matches the plan |
 +----------------------------------------------------------------------------------------+
+**SECTION 2 STATUS:** [x] Complete - all Section 2 scaffolding and validation items were implemented and verified.
+
 
 **SECTION 3 --- SQLite Database Schema & Migrations**
 
