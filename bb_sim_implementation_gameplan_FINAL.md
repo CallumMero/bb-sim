@@ -828,75 +828,76 @@ These are Pydantic models (or dataclasses) that represent game entities in Pytho
 
 4.1 backend/app/models/attributes.py
 
--   **Define AttributeName enum:** All 18 attribute names as an enum (STRENGTH, ENDURANCE, AGILITY, STAMINA, INTELLIGENCE, MEMORY, CREATIVITY, FOCUS, CHARISMA, PERSUASION, DECEPTIVENESS, PERCEPTIVENESS, EMPATHY, GAME_AWARENESS, ADAPTABILITY, RISK_TOLERANCE, LOYALTY, COMPOSURE).
+- [x] **Define AttributeName enum:** All 18 attribute names as an enum (STRENGTH, ENDURANCE, AGILITY, STAMINA, INTELLIGENCE, MEMORY, CREATIVITY, FOCUS, CHARISMA, PERSUASION, DECEPTIVENESS, PERCEPTIVENESS, EMPATHY, GAME_AWARENESS, ADAPTABILITY, RISK_TOLERANCE, LOYALTY, COMPOSURE).
 
--   **Define AttributeCategory enum:** PHYSICAL, MENTAL, SOCIAL, STRATEGIC.
+- [x] **Define AttributeCategory enum:** PHYSICAL, MENTAL, SOCIAL, STRATEGIC.
 
--   **Define ATTRIBUTE_CATEGORIES dict:** Maps each AttributeName to its category.
+- [x] **Define ATTRIBUTE_CATEGORIES dict:** Maps each AttributeName to its category.
 
--   **Define Attribute model:** Fields: houseguest_id, stat_name (AttributeName), base_value (int, 1-100), current_value (float). Property: effective_value that returns current_value clamped between 1 and 100.
+- [x] **Define Attribute model:** Fields: houseguest_id, stat_name (AttributeName), base_value (int, 1-100), current_value (float). Property: effective_value that returns current_value clamped between 1 and 100.
 
--   **Define AttributeSet model:** A container holding all 18 Attribute objects for a single houseguest. Methods: get(stat_name), set_base(stat_name, value), get_physical_avg(), get_mental_avg(), get_social_avg(), get_strategic_avg().
+- [x] **Define AttributeSet model:** A container holding all 18 Attribute objects for a single houseguest. Methods: get(stat_name), set_base(stat_name, value), get_physical_avg(), get_mental_avg(), get_social_avg(), get_strategic_avg().
 
 4.2 backend/app/models/houseguest.py
 
--   **Define Houseguest model:** Fields: id, season_id, name, age, hometown, occupation, archetype, status (active/evicted/jury), eviction_week, finish_position, attributes (AttributeSet).
+- [x] **Define Houseguest model:** Fields: id, season_id, name, age, hometown, occupation, archetype, status (active/evicted/jury), eviction_week, finish_position, attributes (AttributeSet).
 
--   **Computed properties:** is_active, is_evicted, is_jury, physical_average, mental_average, social_average, strategic_average.
+- [x] **Computed properties:** is_active, is_evicted, is_jury, physical_average, mental_average, social_average, strategic_average.
 
 4.3 backend/app/models/relationship.py
 
--   **Define Relationship model:** Fields: houseguest_a_id, houseguest_b_id, personal_affinity (float, -100 to 100), strategic_assessment (float, -100 to 100), trust (float, -100 to 100).
+- [x] **Define Relationship model:** Fields: houseguest_a_id, houseguest_b_id, personal_affinity (float, -100 to 100), strategic_assessment (float, -100 to 100), trust (float, -100 to 100).
 
--   **Computed properties:** overall_sentiment (weighted average of all three scales), is_allied (strategic_assessment \> 50), is_rival (strategic_assessment \< -50), is_trusted (trust \> 40).
+- [x] **Computed properties:** overall_sentiment (weighted average of all three scales), is_allied (strategic_assessment \> 50), is_rival (strategic_assessment \< -50), is_trusted (trust \> 40).
 
--   **Define RelationshipNetwork model:** Holds all Relationship objects for a season. Methods: get_relationship(a_id, b_id), get_all_for_houseguest(hg_id), get_mutual_trust(a_id, b_id) which returns the average of A's trust in B and B's trust in A.
+- [x] **Define RelationshipNetwork model:** Holds all Relationship objects for a season. Methods: get_relationship(a_id, b_id), get_all_for_houseguest(hg_id), get_mutual_trust(a_id, b_id) which returns the average of A's trust in B and B's trust in A.
 
 4.4 backend/app/models/alliance.py
 
--   **Define Alliance model:** Fields: id, season_id, name, formation_week, member_ids (list), strength, secrecy, status.
+- [x] **Define Alliance model:** Fields: id, season_id, name, formation_week, member_ids (list), strength, secrecy, status.
 
--   **Computed properties:** size, is_active, is_exposed (secrecy \< threshold).
+- [x] **Computed properties:** size, is_active, is_exposed (secrecy \< threshold).
 
 4.5 backend/app/models/competition.py
 
--   **Define CompetitionCategory enum:** ENDURANCE, PHYSICAL, MENTAL, SKILL, SOCIAL, CRAPSHOOT.
+- [x] **Define CompetitionCategory enum:** ENDURANCE, PHYSICAL, MENTAL, SKILL, SOCIAL, CRAPSHOOT.
 
--   **Define CompetitionType enum:** HOH, VETO, SPECIAL.
+- [x] **Define CompetitionType enum:** HOH, VETO, SPECIAL.
 
--   **Define CompetitionEntry model:** Fields: houseguest_id, raw_score, probability, final_rank.
+- [x] **Define CompetitionEntry model:** Fields: houseguest_id, raw_score, probability, final_rank.
 
--   **Define Competition model:** Fields: id, week_id, comp_type, category, entries (list of CompetitionEntry), winner_id, roll_value.
+- [x] **Define Competition model:** Fields: id, week_id, comp_type, category, entries (list of CompetitionEntry), winner_id, roll_value.
 
 4.6 Remaining Models
 
--   **week.py:** Week model with all ceremony fields, list of events, status.
+- [x] **week.py:** Week model with all ceremony fields, list of events, status.
 
--   **modifier.py:** Modifier model with source_event_id, stat_name, magnitude, duration, days_remaining, decay_per_day.
+- [x] **modifier.py:** Modifier model with source_event_id, stat_name, magnitude, duration, days_remaining, decay_per_day.
 
--   **event.py:** Event model with event_type enum (COMPETITION, NOMINATION, VETO_CEREMONY, EVICTION, ARGUMENT, BONDING, ALLIANCE_FORMED, ALLIANCE_DISSOLVED, BETRAYAL, DIARY_ROOM, TWIST, HAVE_NOT_SELECTION), involved_houseguests, data dict.
+- [x] **event.py:** Event model with event_type enum (COMPETITION, NOMINATION, VETO_CEREMONY, EVICTION, ARGUMENT, BONDING, ALLIANCE_FORMED, ALLIANCE_DISSOLVED, BETRAYAL, DIARY_ROOM, TWIST, HAVE_NOT_SELECTION), involved_houseguests, data dict.
 
--   **season.py:** Season model with config, houseguest list, current_week, status.
+- [x] **season.py:** Season model with config, houseguest list, current_week, status.
 
 +----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                                                                                                 |
 |                                                                                                                                                                                              |
 | *Do not proceed to the next section until ALL of the following pass:*                                                                                                                        |
 |                                                                                                                                                                                              |
-| > [ ] All model files exist and import without errors: python -c \"from backend.app.models import houseguest, attributes, relationship, alliance, competition, week, modifier, event, season\" |
+| > [x] All model files exist and import without errors: python -c \"from backend.app.models import houseguest, attributes, relationship, alliance, competition, week, modifier, event, season\" |
 | >                                                                                                                                                                                            |
-| > [ ] AttributeName enum has exactly 18 members                                                                                                                                                |
+| > [x] AttributeName enum has exactly 18 members                                                                                                                                                |
 | >                                                                                                                                                                                            |
-| > [ ] Creating a Houseguest with an AttributeSet works and .physical_average returns the correct value                                                                                         |
+| > [x] Creating a Houseguest with an AttributeSet works and .physical_average returns the correct value                                                                                         |
 | >                                                                                                                                                                                            |
-| > [ ] Creating a Relationship with personal_affinity=50, strategic_assessment=-30, trust=70 works and .overall_sentiment returns a sensible weighted average                                   |
+| > [x] Creating a Relationship with personal_affinity=50, strategic_assessment=-30, trust=70 works and .overall_sentiment returns a sensible weighted average                                   |
 | >                                                                                                                                                                                            |
-| > [ ] CompetitionCategory enum has 6 members                                                                                                                                                   |
+| > [x] CompetitionCategory enum has 6 members                                                                                                                                                   |
 | >                                                                                                                                                                                            |
-| > [ ] All enums serialize to strings correctly                                                                                                                                                 |
+| > [x] All enums serialize to strings correctly                                                                                                                                                 |
 | >                                                                                                                                                                                            |
-| > [ ] git commit this section                                                                                                                                                                  |
+| > [x] git commit this section                                                                                                                                                                  |
 +----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+
+**SECTION 4 STATUS:** [x] Complete - all core model files, behaviors, and validation checks are complete.
 
 **SECTION 5 --- Houseguest Generation System**
 
@@ -2631,4 +2632,5 @@ v0.4.0 --- Full Stack Complete (Section 31)
 v0.5.0 --- Persistent Universe Complete (Section 38)
 
 v1.0.0 --- Production Release (Sections 33 + 39)
+
 
