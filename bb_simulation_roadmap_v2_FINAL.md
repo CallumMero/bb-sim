@@ -4,9 +4,9 @@ Development Roadmap & System Architecture
 
 *A Text-Based AI-Driven Simulation Engine*
 
-Python Backend • SQLite Persistence • FastAPI + React Frontend
+Python Backend - SQLite Persistence - FastAPI + React Frontend
 
-Probability-Driven Outcomes • Hybrid AI: Weighted Math + LLM Key Decisions
+Probability-Driven Outcomes - Hybrid AI: Weighted Math + LLM Key Decisions
 
 Version 2.0 \| March 2026
 
@@ -90,7 +90,7 @@ The simulation runs in Python with all persistent state stored in SQLite. Key st
 
 -   Spinning wheel animation toggle (on/off/skip-option per competition)
 
--   RNG seed (optional — provide a seed for exact reproducibility, or let the system generate one; persisted in the database for replay)
+-   RNG seed (optional -- provide a seed for exact reproducibility, or let the system generate one; persisted in the database for replay)
 
 2\. Core Design Principle: Probability-Driven Outcomes
 
@@ -128,7 +128,7 @@ The general pattern for converting attributes to probabilities:
 
 **2. Apply active modifiers (temporary boosts/penalties from recent events).**
 
-**3. Convert all participant scores into a probability distribution (scores ÷ total = share).**
+**3. Convert all participant scores into a probability distribution (scores / total = share).**
 
 **4. Roll against the distribution. The result is the outcome.**
 
@@ -302,11 +302,11 @@ The Probability Engine is a dedicated Python module that converts attribute scor
 
 1.  **Gather relevant attributes:** Based on the context (competition type, vote scenario, social interaction), select which attributes matter and their weights.
 
-2.  **Calculate raw scores:** For each participant, compute: RawScore = Σ(Attribute × Weight) + Σ(Active Modifiers on relevant attributes).
+2.  **Calculate raw scores:** For each participant, compute: RawScore = SUM(Attribute x Weight) + SUM(Active Modifiers on relevant attributes).
 
 3.  **Apply floor:** No participant's raw score can drop below a minimum floor (e.g., 5) to ensure everyone always has at least a slim chance. This is the "anyone can win" guarantee.
 
-4.  **Normalize to probabilities:** Each participant's probability = their RawScore ÷ sum of all RawScores. The distribution always sums to 100%.
+4.  **Normalize to probabilities:** Each participant's probability = their RawScore / sum of all RawScores. The distribution always sums to 100%.
 
 5.  **Roll:** Generate a random number and select the outcome based on the cumulative probability distribution.
 
@@ -466,7 +466,7 @@ Every competition follows this pipeline:
 
 2.  **Identify eligible competitors:** All active houseguests minus any excluded by rules (outgoing HoH cannot compete in next HoH comp).
 
-3.  **Calculate raw scores:** Each competitor's relevant attributes × category weights + active modifiers.
+3.  **Calculate raw scores:** Each competitor's relevant attributes x category weights + active modifiers.
 
 4.  **Apply minimum floor:** Ensure every competitor has at least a 2--5% probability.
 
@@ -692,11 +692,11 @@ Most modifiers decay linearly over their duration. High-Adaptability houseguests
 
 13.1 Implemented Twists (Initial Set)
 
--   **Double Eviction:** Compressed HoH→Nomination→Veto→Eviction in one phase. High Adaptability and Game Awareness houseguests have elevated odds---no time to campaign.
+-   **Double Eviction:** Compressed HoH->Nomination->Veto->Eviction in one phase. High Adaptability and Game Awareness houseguests have elevated odds---no time to campaign.
 
 -   **Battle Back:** Evictees compete for re-entry. Returnees enter with degraded Trust from all remaining houseguests.
 
--   **Secret Power (Coup d'État):** Hidden nomination override. Discovery probability increases each week: holder's Deceptiveness vs. house's collective Perceptiveness.
+-   **Secret Power (Coup d'Etat):** Hidden nomination override. Discovery probability increases each week: holder's Deceptiveness vs. house's collective Perceptiveness.
 
 -   **Hacker Twist:** Anonymous power to alter nominations, veto players, or cancel a vote. Won through special competition.
 
@@ -728,7 +728,7 @@ In Producer Mode, twists can be injected at any point. In Observer Mode, twists 
 
 -   **Information Layers:** Toggle between "TV Viewer" (limited info, hidden attributes), "Feedster" (see all conversations and relationship data), and "Production" (full stat visibility including probability breakdowns).
 
--   **Replay & Rewind:** Jump to any previous week. SQLite snapshots make this possible without re-simulation. A `restore_snapshot` function rolls the season back to the target week, removing all data generated after that point. From there, the simulation can be re-run forward — producing different outcomes if the RNG seed is not locked, or identical outcomes if it is. Rewind requires Producer Mode as it is a destructive operation.
+-   **Replay & Rewind:** Jump to any previous week. SQLite snapshots make this possible without re-simulation. A `restore_snapshot` function rolls the season back to the target week, removing all data generated after that point. From there, the simulation can be re-run forward -- producing different outcomes if the RNG seed is not locked, or identical outcomes if it is. Rewind requires Producer Mode as it is a destructive operation.
 
 14.2 Producer Mode
 
@@ -796,7 +796,7 @@ Build the Python simulation core, probability engine, SQLite schema, and basic g
 
 3.  **Attribute system:** All 18 stats with base values, current values (reflecting modifiers), and getter methods.
 
-4.  **Probability Engine module:** The core conversion pipeline: attributes → raw scores → minimum floor → probability distribution → weighted random roll → result logging. Context-specific weight configurations for all outcome types.
+4.  **Probability Engine module:** The core conversion pipeline: attributes -> raw scores -> minimum floor -> probability distribution -> weighted random roll -> result logging. Context-specific weight configurations for all outcome types.
 
 5.  **3-scale relationship initialization:** Personal Affinity, Strategic Assessment, Trust per pair. Asymmetric. Initial values based on archetype compatibility + hidden similarity bonuses.
 
@@ -804,7 +804,7 @@ Build the Python simulation core, probability engine, SQLite schema, and basic g
 
 7.  **Vote calculator:** Probability-based vote resolution with all weighted factors.
 
-8.  **Basic weekly game loop:** HoH → Nominations → Veto → Eviction in terminal with template narrative output.
+8.  **Basic weekly game loop:** HoH -> Nominations -> Veto -> Eviction in terminal with template narrative output.
 
 9.  **Template narrative system:** Initial set of templated text for all major event types (comp results, nominations, veto, eviction, basic confessionals).
 
@@ -946,21 +946,21 @@ With the core simulation proven and stable, integrate OpenAI API for rich, perso
 
 18.1 The Shared Universe Model
 
-Every houseguest ever generated exists in a single persistent roster — the Global Houseguest Pool. When creating a new season, the user can:
+Every houseguest ever generated exists in a single persistent roster -- the Global Houseguest Pool. When creating a new season, the user can:
 
 -   **Draft returning veterans** from the pool (browsing by name, archetype, season history, age, and status)
 -   **Generate fresh rookies** with random attributes (which can then be manually edited before the season starts)
 -   **Mix veterans and rookies** in any combination (e.g., an All-Stars season of all veterans, or a "Fans vs. Favorites" split)
 
-All generated houseguests — whether they played one season or five — remain in the pool permanently. Their profiles accumulate history across every season they've appeared in.
+All generated houseguests -- whether they played one season or five -- remain in the pool permanently. Their profiles accumulate history across every season they've appeared in.
 
 18.2 Season Archive & History Browser
 
 Every completed season is permanently saved and browsable through a Season Archive panel in the UI. When viewing a past season, the following data is available:
 
 -   **Final standings & winner:** Complete finish order from winner to first evicted, with the winner highlighted
--   **Key moments:** Auto-flagged highlight events — blindsides (someone evicted who didn't expect it, based on low probability of their eviction from their own perspective), upsets (competition wins where the winner had < 15% probability), betrayals (vote against an alliance member or broken promise), and dramatic vote margins (decided by 1 vote)
--   **Alliance history:** All alliances that formed during the season — members, formation week, dissolution week, peak strength, and whether they were exposed
+-   **Key moments:** Auto-flagged highlight events -- blindsides (someone evicted who didn't expect it, based on low probability of their eviction from their own perspective), upsets (competition wins where the winner had < 15% probability), betrayals (vote against an alliance member or broken promise), and dramatic vote margins (decided by 1 vote)
+-   **Alliance history:** All alliances that formed during the season -- members, formation week, dissolution week, peak strength, and whether they were exposed
 -   **Relationship final states:** The 3-scale relationship values between all houseguest pairs at the end of the season. These are linked to each HG's persistent profile, so you can trace how a relationship evolved across multiple seasons
 
 Each houseguest's persistent profile page shows their complete cross-season history: every season they appeared in, their finish position, comp wins, alliance memberships, key moments they were involved in, and how their attributes have shifted over time.
@@ -980,12 +980,12 @@ Returning veteran houseguests experience gradual physical stat decline based on 
 **Decline thresholds and rates:**
 
 -   **Under 30:** No decline. Peak physical condition.
--   **30–39:** Minimal decline. Physical stats (Strength, Endurance, Agility, Stamina) drift -1 to -3 per year past 30. So a 35-year-old returnee has lost roughly 5–15 points across physical stats since their prime.
--   **40–49:** Moderate decline. Physical stats drift -2 to -4 per year past 40. Mental and Strategic stats are unaffected (experience compensates).
--   **50–59:** Noticeable decline. Physical stats drift -3 to -5 per year. Stamina is hit hardest. However, Game Awareness and Perceptiveness may actually *increase* slightly (+1 to +2 per decade) reflecting life experience.
+-   **30-39:** Minimal decline. Physical stats (Strength, Endurance, Agility, Stamina) drift -1 to -3 per year past 30. So a 35-year-old returnee has lost roughly 5-15 points across physical stats since their prime.
+-   **40-49:** Moderate decline. Physical stats drift -2 to -4 per year past 40. Mental and Strategic stats are unaffected (experience compensates).
+-   **50-59:** Noticeable decline. Physical stats drift -3 to -5 per year. Stamina is hit hardest. However, Game Awareness and Perceptiveness may actually *increase* slightly (+1 to +2 per decade) reflecting life experience.
 -   **60+:** Significant physical decline. Physical stats drop -4 to -6 per year. But Social and Strategic stats remain stable or improve slightly.
 
-Decline is applied as a modifier to the carried-over base stats, not a permanent rewrite — so the system tracks both "prime attributes" and "current effective attributes."
+Decline is applied as a modifier to the carried-over base stats, not a permanent rewrite -- so the system tracks both "prime attributes" and "current effective attributes."
 
 18.5 Veteran Returnee Reputation System
 
@@ -995,10 +995,10 @@ When a veteran returns for a new season, they carry a **Reputation Score** that 
 
 -   **Finish position:** Higher finishers are perceived as bigger threats. The winner of a past season enters with elevated Threat Perception from all other houseguests (+15 to +25). A first-boot enters with low threat (+0 to +5).
 -   **Number of seasons played:** Multi-season veterans are perceived as more dangerous. Each additional season adds +5 to +10 to base Threat Perception.
--   **Dilution by veteran count:** If the cast has many returning players, the "veteran threat" premium is diluted. In an All-Stars season with 14 veterans, the individual threat boost is roughly halved compared to a season with 2 veterans and 12 rookies. Formula: Individual threat modifier = base_threat × (1 / sqrt(veteran_count)).
+-   **Dilution by veteran count:** If the cast has many returning players, the "veteran threat" premium is diluted. In an All-Stars season with 14 veterans, the individual threat boost is roughly halved compared to a season with 2 veterans and 12 rookies. Formula: Individual threat modifier = base_threat x (1 / sqrt(veteran_count)).
 -   **Comp record:** Veterans known for winning many competitions have elevated physical Threat Perception.
 -   **Strategic reputation:** Veterans who made big moves, orchestrated blindsides, or were known manipulators enter with elevated Strategic Assessment from perceptive houseguests.
--   **Alliance magnet effect:** Veterans also have an elevated probability of being approached for alliances — rookies may want to align with someone experienced. This is a bonus to the veteran's alliance_formation probability, scaled by their Charisma and the rookie's Game Awareness.
+-   **Alliance magnet effect:** Veterans also have an elevated probability of being approached for alliances -- rookies may want to align with someone experienced. This is a bonus to the veteran's alliance_formation probability, scaled by their Charisma and the rookie's Game Awareness.
 
 **Reputation also affects the veteran themselves:**
 
@@ -1007,26 +1007,26 @@ When a veteran returns for a new season, they carry a **Reputation Score** that 
 
 18.6 Between-Season Relationship Decay
 
-When two houseguests who shared a previous season both return for a new one, their relationship values from the end of their last shared season carry forward — but with decay applied based on time apart and their personal attributes.
+When two houseguests who shared a previous season both return for a new one, their relationship values from the end of their last shared season carry forward -- but with decay applied based on time apart and their personal attributes.
 
 **Decay formula:**
 
--   **Base decay rate:** All three scales (Personal Affinity, Strategic Assessment, Trust) drift toward 0 by approximately 15–25% per year apart.
--   **Empathy modifier:** High-Empathy houseguests decay slower on Personal Affinity. A houseguest with 80+ Empathy retains emotional bonds more stubbornly — their Personal Affinity decay rate is halved.
--   **Loyalty modifier:** High-Loyalty houseguests decay slower on Trust. A houseguest with 80+ Loyalty retains trust in former allies — their Trust decay rate is halved.
+-   **Base decay rate:** All three scales (Personal Affinity, Strategic Assessment, Trust) drift toward 0 by approximately 15-25% per year apart.
+-   **Empathy modifier:** High-Empathy houseguests decay slower on Personal Affinity. A houseguest with 80+ Empathy retains emotional bonds more stubbornly -- their Personal Affinity decay rate is halved.
+-   **Loyalty modifier:** High-Loyalty houseguests decay slower on Trust. A houseguest with 80+ Loyalty retains trust in former allies -- their Trust decay rate is halved.
 -   **Extreme values persist:** Relationships at the extremes (-80 or below, +80 or above) decay at half the normal rate. Deep love and deep hatred both linger.
--   **Strategic Assessment resets more aggressively:** Since the strategic landscape changes entirely between seasons, Strategic Assessment decays at 1.5× the base rate. A former ally might be a new rival based on the new cast composition.
+-   **Strategic Assessment resets more aggressively:** Since the strategic landscape changes entirely between seasons, Strategic Assessment decays at 1.5x the base rate. A former ally might be a new rival based on the new cast composition.
 
 **Showmance special rules:**
 
 If two houseguests had a showmance (defined as: Personal Affinity > 75 AND Trust > 60 at season end, both with high Empathy), the system tracks them as a "showmance pair." Between seasons, a probability roll determines their off-season relationship outcome:
 
--   **Got married (probability ~20%):** Personal Affinity and Trust are reinforced (+10 to +20 above their decayed values). They enter the new season as a locked power duo — but this also makes them a massive target. Other houseguests' Threat Perception toward both members is elevated (+10 to +15 each).
+-   **Got married (probability ~20%):** Personal Affinity and Trust are reinforced (+10 to +20 above their decayed values). They enter the new season as a locked power duo -- but this also makes them a massive target. Other houseguests' Threat Perception toward both members is elevated (+10 to +15 each).
 -   **Still together but unmarried (probability ~35%):** Moderate reinforcement (+5 to +10). Less of a target than a married couple.
 -   **Broke up amicably (probability ~25%):** Standard decay applies. No special modifiers.
--   **Broke up badly (probability ~20%):** Personal Affinity drops by an additional -20 to -40. Trust drops by -30 to -50. They enter the new season with visible tension — elevated argument probability and a negative Personal Affinity floor for the first few weeks.
+-   **Broke up badly (probability ~20%):** Personal Affinity drops by an additional -20 to -40. Trust drops by -30 to -50. They enter the new season with visible tension -- elevated argument probability and a negative Personal Affinity floor for the first few weeks.
 
-The marriage/breakup probability is influenced by both houseguests' Empathy and Loyalty scores — high Empathy + high Loyalty pairs are more likely to stay together.
+The marriage/breakup probability is influenced by both houseguests' Empathy and Loyalty scores -- high Empathy + high Loyalty pairs are more likely to stay together.
 
 18.7 Mortality System
 
@@ -1034,25 +1034,25 @@ At the end of each completed season, the system runs a mortality check on every 
 
 **Mortality probability by age:**
 
--   **Under 40:** Effectively zero (0.01% — freak accidents only, extremely rare)
--   **40–49:** Very low (0.05% per year)
--   **50–59:** Low (0.2% per year)
--   **60–69:** Moderate (0.8% per year)
--   **70–79:** Elevated (2.5% per year)
--   **80–89:** High (8% per year)
--   **90–99:** Very high (20% per year)
+-   **Under 40:** Effectively zero (0.01% -- freak accidents only, extremely rare)
+-   **40-49:** Very low (0.05% per year)
+-   **50-59:** Low (0.2% per year)
+-   **60-69:** Moderate (0.8% per year)
+-   **70-79:** Elevated (2.5% per year)
+-   **80-89:** High (8% per year)
+-   **90-99:** Very high (20% per year)
 -   **100+:** Extreme (40% per year)
 
-These rates mean it is **very rare** for anyone under 80 to pass away, but it happens occasionally — creating unexpected emotional moments in the archive. Over a 50-season simulation spanning 50 years, the early cast members will naturally age out of the pool.
+These rates mean it is **very rare** for anyone under 80 to pass away, but it happens occasionally -- creating unexpected emotional moments in the archive. Over a 50-season simulation spanning 50 years, the early cast members will naturally age out of the pool.
 
 **When a houseguest passes away:**
 
 -   Their status in the Global Pool is set to **"deceased"**
 -   Their profile is **greyed out** in the roster browser but remains fully clickable
 -   Their profile page displays **"Deceased"** prominently, along with their age at death and the season during which they passed
--   Their full history remains accessible — seasons played, finish positions, key moments, alliances, relationships
+-   Their full history remains accessible -- seasons played, finish positions, key moments, alliances, relationships
 -   They **cannot be drafted** for any future season
--   If they pass away during an active season (between weeks), that would be an extraordinary edge case — for simplicity, mortality checks only run between seasons, never during one
+-   If they pass away during an active season (between weeks), that would be an extraordinary edge case -- for simplicity, mortality checks only run between seasons, never during one
 
 18.8 Season Creation Flow (Updated)
 
@@ -1061,9 +1061,9 @@ When creating a new season, the user flow is now:
 1.  **Set season parameters** (houseguest count, twists, etc.)
 2.  **Draft returning veterans** (browse the Global Pool, filter by age/archetype/season history/status, select any number of living veterans)
 3.  **Generate new rookies** to fill remaining slots (random generation with archetype diversity)
-4.  **Review and edit** — for any houseguest (veteran or rookie), the user can manually adjust attributes before the season starts
-5.  **System applies veteran modifiers** — age-based physical decline, reputation modifiers, between-season relationship decay (for veterans who shared past seasons), showmance resolution
-6.  **Confirm and launch** — the season begins with the full cast, properly aged and modified
+4.  **Review and edit** -- for any houseguest (veteran or rookie), the user can manually adjust attributes before the season starts
+5.  **System applies veteran modifiers** -- age-based physical decline, reputation modifiers, between-season relationship decay (for veterans who shared past seasons), showmance resolution
+6.  **Confirm and launch** -- the season begins with the full cast, properly aged and modified
 
 19\. Future Expansion Possibilities
 
@@ -1081,9 +1081,10 @@ When creating a new season, the user flow is now:
 
 -   **Probability Tuning Dashboard:** A meta-tool for adjusting attribute weights, floor values, and modifier magnitudes to fine-tune game balance.
 
--   **Dynasty Mode:** Track family trees — showmance children could eventually enter the game as second-generation houseguests with inherited attribute tendencies.
+-   **Dynasty Mode:** Track family trees -- showmance children could eventually enter the game as second-generation houseguests with inherited attribute tendencies.
 
 *End of Roadmap Document*
 
-Big Brother Simulation • Version 2.0 • March 2026
+Big Brother Simulation - Version 2.0 - March 2026
+
 
