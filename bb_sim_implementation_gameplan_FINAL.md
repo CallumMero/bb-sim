@@ -980,11 +980,11 @@ Input: A list of (participant_id, raw_score) tuples and a minimum_floor value.
 
 Process:
 
-- [ ] 1. **Apply floor:** For any participant whose raw_score would yield a probability below minimum_floor, set their effective score such that their probability equals minimum_floor. Redistribute the reduction proportionally from other participants.
+- [x] 1. **Apply floor:** For any participant whose raw_score would yield a probability below minimum_floor, set their effective score such that their probability equals minimum_floor. Redistribute the reduction proportionally from other participants.
 
-- [ ] 2. **Normalize:** Sum all effective scores. Each participant's probability = effective_score / total_scores. The sum of all probabilities must equal 1.0 (within floating-point tolerance).
+- [x] 2. **Normalize:** Sum all effective scores. Each participant's probability = effective_score / total_scores. The sum of all probabilities must equal 1.0 (within floating-point tolerance).
 
-- [ ] 3. **Return:** A list of (participant_id, probability) tuples, sorted by probability descending, plus the raw scores for logging.
+- [x] 3. **Return:** A list of (participant_id, probability) tuples, sorted by probability descending, plus the raw scores for logging.
 
 Core Function: weighted_random_select()
 
@@ -992,11 +992,11 @@ Input: A list of (participant_id, probability) tuples.
 
 Process:
 
-- [ ] 1. **Generate a random float between 0 and 1.**
+- [x] 1. **Generate a random float between 0 and 1.**
 
-- [ ] 2. **Walk the cumulative probability:** For each participant, add their probability to a running total. When the running total exceeds the random float, that participant is the winner.
+- [x] 2. **Walk the cumulative probability:** For each participant, add their probability to a running total. When the running total exceeds the random float, that participant is the winner.
 
-- [ ] 3. **Return:** The winning participant_id and the roll_value (the random float).
+- [x] 3. **Return:** The winning participant_id and the roll_value (the random float).
 
 Core Function: resolve_outcome()
 
@@ -1035,20 +1035,22 @@ Write comprehensive tests:
 |                                                                                                               |
 | *Do not proceed to the next section until ALL of the following pass:*                                         |
 |                                                                                                               |
-| > [ ] All tests in test_probability.py pass: pytest backend/tests/test_probability.py -v                        |
+| > [x] All tests in test_probability.py pass: pytest backend/tests/test_probability.py -v                        |
 | >                                                                                                             |
-| > [ ] 10,000-iteration statistical test confirms winner percentages are within 2% of expected                   |
+| > [x] 10,000-iteration statistical test confirms winner percentages are within 2% of expected                   |
 | >                                                                                                             |
-| > [ ] Floor guarantee test passes: lowest-score participant always gets \>= minimum_floor probability           |
+| > [x] Floor guarantee test passes: lowest-score participant always gets \>= minimum_floor probability           |
 | >                                                                                                             |
-| > [ ] Sum of probabilities always equals 1.0 (within 1e-10 tolerance)                                           |
+| > [x] Sum of probabilities always equals 1.0 (within 1e-10 tolerance)                                           |
 | >                                                                                                             |
-| > [ ] Reproducibility test passes: same seed = same result across 100 runs                                      |
+| > [x] Reproducibility test passes: same seed = same result across 100 runs                                      |
 | >                                                                                                             |
-| > [ ] calculate_raw_score() with the endurance_comp context weights produces correct math when verified by hand |
+| > [x] calculate_raw_score() with the endurance_comp context weights produces correct math when verified by hand |
 | >                                                                                                             |
-| > [ ] git commit this section                                                                                   |
+| > [x] git commit this section                                                                                   |
 +---------------------------------------------------------------------------------------------------------------+
+
+**SECTION 6 STATUS:** [x] Complete - probability engine, context weights, and full Section 6 validation tests are complete.
 
 **SECTION 7 --- Attribute System Implementation**
 
