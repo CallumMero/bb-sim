@@ -723,37 +723,37 @@ Write the full DDL in backend/db/schema.sql. This is the single source of truth 
 
 Tables to Create (in order)
 
-- [ ] 1. **seasons:** id (INTEGER PRIMARY KEY), name (TEXT), status (TEXT: setup/active/complete), houseguest_count (INTEGER), current_week (INTEGER DEFAULT 0), config_json (TEXT for storing season parameters as JSON), created_at (TIMESTAMP), updated_at (TIMESTAMP).
+- [x] 1. **seasons:** id (INTEGER PRIMARY KEY), name (TEXT), status (TEXT: setup/active/complete), houseguest_count (INTEGER), current_week (INTEGER DEFAULT 0), config_json (TEXT for storing season parameters as JSON), created_at (TIMESTAMP), updated_at (TIMESTAMP).
 
-- [ ] 2. **houseguests:** id (INTEGER PK), season_id (FK -> seasons), name (TEXT), age (INTEGER), hometown (TEXT), occupation (TEXT), archetype (TEXT), status (TEXT: active/evicted/jury), eviction_week (INTEGER NULL), finish_position (INTEGER NULL), created_at (TIMESTAMP).
+- [x] 2. **houseguests:** id (INTEGER PK), season_id (FK -> seasons), name (TEXT), age (INTEGER), hometown (TEXT), occupation (TEXT), archetype (TEXT), status (TEXT: active/evicted/jury), eviction_week (INTEGER NULL), finish_position (INTEGER NULL), created_at (TIMESTAMP).
 
-- [ ] 3. **attributes:** id (INTEGER PK), houseguest_id (FK -> houseguests), stat_name (TEXT), base_value (INTEGER), current_value (REAL). Add a UNIQUE constraint on (houseguest_id, stat_name). All 18 stats from the roadmap: strength, endurance, agility, stamina, intelligence, memory, creativity, focus, charisma, persuasion, deceptiveness, perceptiveness, empathy, game_awareness, adaptability, risk_tolerance, loyalty, composure.
+- [x] 3. **attributes:** id (INTEGER PK), houseguest_id (FK -> houseguests), stat_name (TEXT), base_value (INTEGER), current_value (REAL). Add a UNIQUE constraint on (houseguest_id, stat_name). All 18 stats from the roadmap: strength, endurance, agility, stamina, intelligence, memory, creativity, focus, charisma, persuasion, deceptiveness, perceptiveness, empathy, game_awareness, adaptability, risk_tolerance, loyalty, composure.
 
-- [ ] 4. **relationships:** id (INTEGER PK), season_id (FK), houseguest_a_id (FK), houseguest_b_id (FK), personal_affinity (REAL DEFAULT 0), strategic_assessment (REAL DEFAULT 0), trust (REAL DEFAULT 0), updated_at (TIMESTAMP). UNIQUE on (houseguest_a_id, houseguest_b_id). These are ASYMMETRIC---A's view of B is a different row from B's view of A.
+- [x] 4. **relationships:** id (INTEGER PK), season_id (FK), houseguest_a_id (FK), houseguest_b_id (FK), personal_affinity (REAL DEFAULT 0), strategic_assessment (REAL DEFAULT 0), trust (REAL DEFAULT 0), updated_at (TIMESTAMP). UNIQUE on (houseguest_a_id, houseguest_b_id). These are ASYMMETRIC---A's view of B is a different row from B's view of A.
 
-- [ ] 5. **similarity_bonuses:** id (INTEGER PK), houseguest_a_id (FK), houseguest_b_id (FK), hometown_bonus (REAL DEFAULT 0), age_bonus (REAL DEFAULT 0), occupation_bonus (REAL DEFAULT 0), interest_bonus (REAL DEFAULT 0), total_bonus (REAL DEFAULT 0). UNIQUE on (houseguest_a_id, houseguest_b_id). These are SYMMETRIC---only store one row per pair, always with smaller ID first.
+- [x] 5. **similarity_bonuses:** id (INTEGER PK), houseguest_a_id (FK), houseguest_b_id (FK), hometown_bonus (REAL DEFAULT 0), age_bonus (REAL DEFAULT 0), occupation_bonus (REAL DEFAULT 0), interest_bonus (REAL DEFAULT 0), total_bonus (REAL DEFAULT 0). UNIQUE on (houseguest_a_id, houseguest_b_id). These are SYMMETRIC---only store one row per pair, always with smaller ID first.
 
-- [ ] 6. **alliances:** id (INTEGER PK), season_id (FK), name (TEXT), formation_week (INTEGER), strength (REAL), secrecy (REAL), status (TEXT: active/dissolved), dissolved_week (INTEGER NULL).
+- [x] 6. **alliances:** id (INTEGER PK), season_id (FK), name (TEXT), formation_week (INTEGER), strength (REAL), secrecy (REAL), status (TEXT: active/dissolved), dissolved_week (INTEGER NULL).
 
-- [ ] 7. **alliance_members:** id (INTEGER PK), alliance_id (FK -> alliances), houseguest_id (FK), joined_week (INTEGER), left_week (INTEGER NULL), role (TEXT: member/leader).
+- [x] 7. **alliance_members:** id (INTEGER PK), alliance_id (FK -> alliances), houseguest_id (FK), joined_week (INTEGER), left_week (INTEGER NULL), role (TEXT: member/leader).
 
-- [ ] 8. **weeks:** id (INTEGER PK), season_id (FK), week_number (INTEGER), hoh_id (FK -> houseguests NULL), nominee_1_id (FK NULL), nominee_2_id (FK NULL), veto_winner_id (FK NULL), veto_used (BOOLEAN DEFAULT FALSE), replacement_nominee_id (FK NULL), evicted_id (FK NULL), is_double_eviction (BOOLEAN DEFAULT FALSE), status (TEXT: pending/active/complete).
+- [x] 8. **weeks:** id (INTEGER PK), season_id (FK), week_number (INTEGER), hoh_id (FK -> houseguests NULL), nominee_1_id (FK NULL), nominee_2_id (FK NULL), veto_winner_id (FK NULL), veto_used (BOOLEAN DEFAULT FALSE), replacement_nominee_id (FK NULL), evicted_id (FK NULL), is_double_eviction (BOOLEAN DEFAULT FALSE), status (TEXT: pending/active/complete).
 
-- [ ] 9. **competitions:** id (INTEGER PK), week_id (FK -> weeks), comp_type (TEXT: hoh/veto/special), category (TEXT: endurance/physical/mental/skill/social/crapshoot), winner_id (FK -> houseguests), probability_distribution_json (TEXT), roll_value (REAL), created_at (TIMESTAMP).
+- [x] 9. **competitions:** id (INTEGER PK), week_id (FK -> weeks), comp_type (TEXT: hoh/veto/special), category (TEXT: endurance/physical/mental/skill/social/crapshoot), winner_id (FK -> houseguests), probability_distribution_json (TEXT), roll_value (REAL), created_at (TIMESTAMP).
 
-- [ ] 10. **competition_entries:** id (INTEGER PK), competition_id (FK), houseguest_id (FK), raw_score (REAL), probability (REAL), final_rank (INTEGER).
+- [x] 10. **competition_entries:** id (INTEGER PK), competition_id (FK), houseguest_id (FK), raw_score (REAL), probability (REAL), final_rank (INTEGER).
 
-- [ ] 11. **votes:** id (INTEGER PK), week_id (FK), voter_id (FK -> houseguests), voted_to_evict_id (FK -> houseguests), probability_evict_a (REAL), probability_evict_b (REAL), roll_value (REAL).
+- [x] 11. **votes:** id (INTEGER PK), week_id (FK), voter_id (FK -> houseguests), voted_to_evict_id (FK -> houseguests), probability_evict_a (REAL), probability_evict_b (REAL), roll_value (REAL).
 
-- [ ] 12. **events:** id (INTEGER PK), season_id (FK), week_id (FK NULL), day_number (INTEGER), event_type (TEXT), description (TEXT), involved_houseguests_json (TEXT), data_json (TEXT for arbitrary event metadata), created_at (TIMESTAMP).
+- [x] 12. **events:** id (INTEGER PK), season_id (FK), week_id (FK NULL), day_number (INTEGER), event_type (TEXT), description (TEXT), involved_houseguests_json (TEXT), data_json (TEXT for arbitrary event metadata), created_at (TIMESTAMP).
 
-- [ ] 13. **modifiers:** id (INTEGER PK), houseguest_id (FK), source_event_id (FK -> events NULL), stat_name (TEXT), magnitude (REAL), duration_days (INTEGER), days_remaining (INTEGER), decay_per_day (REAL), created_at (TIMESTAMP).
+- [x] 13. **modifiers:** id (INTEGER PK), houseguest_id (FK), source_event_id (FK -> events NULL), stat_name (TEXT), magnitude (REAL), duration_days (INTEGER), days_remaining (INTEGER), decay_per_day (REAL), created_at (TIMESTAMP).
 
-- [ ] 14. **narrative_log:** id (INTEGER PK), event_id (FK -> events NULL), week_id (FK NULL), houseguest_id (FK NULL), narrative_type (TEXT: confessional/speech/dialogue/commentary), content (TEXT), source (TEXT: template/llm), created_at (TIMESTAMP).
+- [x] 14. **narrative_log:** id (INTEGER PK), event_id (FK -> events NULL), week_id (FK NULL), houseguest_id (FK NULL), narrative_type (TEXT: confessional/speech/dialogue/commentary), content (TEXT), source (TEXT: template/llm), created_at (TIMESTAMP).
 
-- [ ] 15. **jury_votes:** id (INTEGER PK), season_id (FK), juror_id (FK -> houseguests), voted_for_id (FK -> houseguests), probability_distribution_json (TEXT), roll_value (REAL).
+- [x] 15. **jury_votes:** id (INTEGER PK), season_id (FK), juror_id (FK -> houseguests), voted_for_id (FK -> houseguests), probability_distribution_json (TEXT), roll_value (REAL).
 
-- [ ] 16. **snapshots:** id (INTEGER PK), season_id (FK), week_number (INTEGER), snapshot_blob (BLOB for serialized state), created_at (TIMESTAMP).
+- [x] 16. **snapshots:** id (INTEGER PK), season_id (FK), week_number (INTEGER), snapshot_blob (BLOB for serialized state), created_at (TIMESTAMP).
 
 3.2 Create migrations.py
 
@@ -800,24 +800,25 @@ Create a small script (or add to run.py) that initializes the database when run:
 |                                                                                                                       |
 | *Do not proceed to the next section until ALL of the following pass:*                                                 |
 |                                                                                                                       |
-| > [ ] Running the init script creates data/bb_sim.db without errors                                                     |
+| > [x] Running the init script creates data/bb_sim.db without errors                                                     |
 | >                                                                                                                     |
-| > [ ] sqlite3 data/bb_sim.db \".tables\" shows all 16 tables listed above                                               |
+| > [x] sqlite3 data/bb_sim.db ".tables" shows all 16 tables listed above                                               |
 | >                                                                                                                     |
-| > [ ] sqlite3 data/bb_sim.db \".schema houseguests\" shows correct column definitions                                   |
+| > [x] sqlite3 data/bb_sim.db ".schema houseguests" shows correct column definitions                                   |
 | >                                                                                                                     |
-| > [ ] sqlite3 data/bb_sim.db \".schema relationships\" shows personal_affinity, strategic_assessment, and trust columns |
+| > [x] sqlite3 data/bb_sim.db ".schema relationships" shows personal_affinity, strategic_assessment, and trust columns |
 | >                                                                                                                     |
-| > [ ] sqlite3 data/bb_sim.db \".schema similarity_bonuses\" shows all four bonus columns                                |
+| > [x] sqlite3 data/bb_sim.db ".schema similarity_bonuses" shows all four bonus columns                                |
 | >                                                                                                                     |
-| > [ ] Foreign key constraints are active: PRAGMA foreign_keys returns 1                                                 |
+| > [x] Foreign key constraints are active: PRAGMA foreign_keys returns 1                                                 |
 | >                                                                                                                     |
-| > [ ] Running reset_database() followed by init_database() completes without errors                                     |
+| > [x] Running reset_database() followed by init_database() completes without errors                                     |
 | >                                                                                                                     |
-| > [ ] insert_season() and get_season() round-trip correctly (insert, retrieve, verify fields match)                     |
+| > [x] insert_season() and get_season() round-trip correctly (insert, retrieve, verify fields match)                     |
 | >                                                                                                                     |
-| > [ ] git commit this section                                                                                           |
+| > [x] git commit this section                                                                                           |
 +-----------------------------------------------------------------------------------------------------------------------+
+**SECTION 3 STATUS:** [x] Complete - schema, migrations, database helpers, queries, and validation checks are all complete.
 
 **SECTION 4 --- Core Data Models (Python Classes)**
 
@@ -2630,6 +2631,4 @@ v0.4.0 --- Full Stack Complete (Section 31)
 v0.5.0 --- Persistent Universe Complete (Section 38)
 
 v1.0.0 --- Production Release (Sections 33 + 39)
-
-
 
