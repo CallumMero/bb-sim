@@ -1428,7 +1428,7 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 This is the orchestrator. It calls all the subsystems in the correct order.
 
-- [ ] 1. **run_week(season, week_number):** The main function. Creates a Week record. Executes the following phases in order:
+- [x] 1. **run_week(season, week_number):** The main function. Creates a Week record. Executes the following phases in order:
 
     -   Phase 1: HoH Competition --- Call competitions.resolve_competition() with HOH type. Set the winner as HoH on the Week record. Generate relationship shifts (winner's threat level rises). Generate narrative.
 
@@ -1450,33 +1450,35 @@ This is the orchestrator. It calls all the subsystems in the correct order.
 
     -   Phase 10: Post-eviction processing --- Apply modifiers for close allies of evictee. Check alliance status. Create weekly snapshot.
 
-- [ ] 2. **check_jury_phase(season, evicted_houseguest):** If enough houseguests have been evicted (configurable, default: when 7--9 remain), start routing evictees to jury status instead of just evicted.
+- [x] 2. **check_jury_phase(season, evicted_houseguest):** If enough houseguests have been evicted (configurable, default: when 7--9 remain), start routing evictees to jury status instead of just evicted.
 
-- [ ] 3. **check_double_eviction(season, week):** If the week is flagged as a double eviction (from twist system or schedule), run a compressed second cycle: quick HoH, quick nominations, quick veto, quick vote. Adaptability becomes more important---add a modifier bonus to high-Adaptability houseguests.
+- [x] 3. **check_double_eviction(season, week):** If the week is flagged as a double eviction (from twist system or schedule), run a compressed second cycle: quick HoH, quick nominations, quick veto, quick vote. Adaptability becomes more important---add a modifier bonus to high-Adaptability houseguests.
 
 +-----------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                    |
 |                                                                                                                 |
 | *Do not proceed to the next section until ALL of the following pass:*                                           |
 |                                                                                                                 |
-| > [ ] run_week() executes all 10 phases without error                                                             |
+| > [x] run_week() executes all 10 phases without error                                                             |
 | >                                                                                                               |
-| > [ ] After run_week(), the Week record in the database has HoH, nominees, veto winner, and evictee all populated |
+| > [x] After run_week(), the Week record in the database has HoH, nominees, veto winner, and evictee all populated |
 | >                                                                                                               |
-| > [ ] Exactly one houseguest is evicted and their status is updated to \'evicted\' (or \'jury\' if jury phase)    |
+| > [x] Exactly one houseguest is evicted and their status is updated to \'evicted\' (or \'jury\' if jury phase)    |
 | >                                                                                                               |
-| > [ ] All competition results are stored with probability distributions                                           |
+| > [x] All competition results are stored with probability distributions                                           |
 | >                                                                                                               |
-| > [ ] All votes are stored with probability breakdowns                                                            |
+| > [x] All votes are stored with probability breakdowns                                                            |
 | >                                                                                                               |
-| > [ ] Relationship shifts occurred for nomination, veto, and eviction events                                      |
+| > [x] Relationship shifts occurred for nomination, veto, and eviction events                                      |
 | >                                                                                                               |
-| > [ ] Modifiers were applied and ticked correctly throughout the week                                             |
+| > [x] Modifiers were applied and ticked correctly throughout the week                                             |
 | >                                                                                                               |
-| > [ ] Running run_week() 3 times in a row (weeks 1, 2, 3) produces 3 completed weeks with 3 different evictees    |
+| > [x] Running run_week() 3 times in a row (weeks 1, 2, 3) produces 3 completed weeks with 3 different evictees    |
 | >                                                                                                               |
-| > [ ] git commit this section                                                                                     |
+| > [x] git commit this section                                                                                     |
 +-----------------------------------------------------------------------------------------------------------------+
+
+**SECTION 16 STATUS:** [x] Complete - weekly orchestrator phases, jury/double-eviction hooks, and all Section 16 validation checks are complete.
 
 **SECTION 17 --- Template Narrative Engine**
 
