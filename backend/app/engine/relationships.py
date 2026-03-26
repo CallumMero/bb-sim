@@ -15,7 +15,11 @@ from backend.app.models.relationship import (
     Relationship,
     RelationshipNetwork,
 )
-from backend.db.queries import insert_event, insert_relationship as insert_relationship_row
+from backend.db.queries import (
+    insert_event,
+    insert_relationship as insert_relationship_row,
+    update_relationship as update_relationship_row,
+)
 
 RelationshipScale = Literal["personal_affinity", "strategic_assessment", "trust"]
 
@@ -205,6 +209,26 @@ def update_relationship(
     if connection is not None:
         if resolved_season_id is None:
             raise ValueError("season_id is required to log relationship changes to the events table.")
+        updated_rows = update_relationship_row(
+            connection=connection,
+            houseguest_a_id=a_id,
+            houseguest_b_id=b_id,
+            personal_affinity=relationship.personal_affinity,
+            strategic_assessment=relationship.strategic_assessment,
+            trust=relationship.trust,
+        )
+        if updated_rows == 0:
+            # Keep DB and in-memory state aligned even if this pair was not
+            # pre-seeded in the relationships table.
+            insert_relationship_row(
+                connection=connection,
+                season_id=resolved_season_id,
+                houseguest_a_id=a_id,
+                houseguest_b_id=b_id,
+                personal_affinity=relationship.personal_affinity,
+                strategic_assessment=relationship.strategic_assessment,
+                trust=relationship.trust,
+            )
         _log_relationship_change(
             connection=connection,
             season_id=resolved_season_id,

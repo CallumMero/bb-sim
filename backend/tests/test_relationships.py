@@ -25,7 +25,7 @@ from backend.app.models.relationship import (
     RelationshipNetwork,
 )
 from backend.db.migrations import init_database
-from backend.db.queries import insert_season
+from backend.db.queries import insert_houseguest, insert_season
 
 
 def _build_attribute_set(houseguest_id: int) -> AttributeSet:
@@ -162,6 +162,79 @@ def test_update_relationship_clamps_at_bounds() -> None:
     assert network.get_relationship(1, 2).trust == -100.0  # type: ignore[union-attr]
 
 
+def test_update_relationship_persists_changes_when_connection_is_provided(tmp_path: Path) -> None:
+    """Relationship updates should persist to SQLite when a DB connection is supplied."""
+    db_path = tmp_path / "relationship_persistence.db"
+    init_database(str(db_path))
+
+    with transaction(db_path=db_path) as connection:
+        season_id = insert_season(
+            connection=connection,
+            name="Relationship Persistence",
+            status="setup",
+            houseguest_count=2,
+            config_json="{}",
+            current_week=1,
+        )
+        houseguest_a_id = insert_houseguest(
+            connection=connection,
+            season_id=season_id,
+            name="Rel A",
+            age=30,
+            hometown="Vancouver, BC",
+            occupation="Engineer",
+            archetype="STRATEGIST",
+        )
+        houseguest_b_id = insert_houseguest(
+            connection=connection,
+            season_id=season_id,
+            name="Rel B",
+            age=27,
+            hometown="Seattle, WA",
+            occupation="Teacher",
+            archetype="UNDERDOG",
+        )
+        houseguests = [
+            _build_houseguest(houseguest_a_id, "STRATEGIST", season_id=season_id),
+            _build_houseguest(houseguest_b_id, "UNDERDOG", season_id=season_id),
+        ]
+        network = initialize_relationships(
+            houseguests,
+            rng=random.Random(12),
+            connection=connection,
+            season_id=season_id,
+        )
+        original_row = connection.execute(
+            """
+            SELECT trust FROM relationships
+            WHERE houseguest_a_id = ? AND houseguest_b_id = ?;
+            """,
+            (houseguest_a_id, houseguest_b_id),
+        ).fetchone()
+        assert original_row is not None
+
+        updated = update_relationship(
+            houseguest_a_id,
+            houseguest_b_id,
+            "trust",
+            8.5,
+            relationships=network,
+            connection=connection,
+            season_id=season_id,
+            reason="persistence_test",
+        )
+
+        persisted_row = connection.execute(
+            """
+            SELECT trust FROM relationships
+            WHERE houseguest_a_id = ? AND houseguest_b_id = ?;
+            """,
+            (houseguest_a_id, houseguest_b_id),
+        ).fetchone()
+        assert persisted_row is not None
+        assert float(persisted_row["trust"]) == pytest.approx(updated.trust, abs=1e-10)
+
+
 def test_apply_event_to_relationships_nomination_reduces_nominee_trust_in_hoh() -> None:
     """NOMINATION should reduce nominee->HoH trust by the configured range."""
     houseguests = [
@@ -221,11 +294,34 @@ def test_relationship_changes_are_logged_to_events_table(tmp_path: Path) -> None
             config_json="{}",
             current_week=1,
         )
+        houseguest_a_id = insert_houseguest(
+            connection=connection,
+            season_id=season_id,
+            name="Log A",
+            age=31,
+            hometown="Portland, OR",
+            occupation="Designer",
+            archetype="STRATEGIST",
+        )
+        houseguest_b_id = insert_houseguest(
+            connection=connection,
+            season_id=season_id,
+            name="Log B",
+            age=26,
+            hometown="Calgary, AB",
+            occupation="Nurse",
+            archetype="UNDERDOG",
+        )
         houseguests = [
-            _build_houseguest(1, "STRATEGIST", season_id=season_id),
-            _build_houseguest(2, "UNDERDOG", season_id=season_id),
+            _build_houseguest(houseguest_a_id, "STRATEGIST", season_id=season_id),
+            _build_houseguest(houseguest_b_id, "UNDERDOG", season_id=season_id),
         ]
-        network = initialize_relationships(houseguests, rng=random.Random(5))
+        network = initialize_relationships(
+            houseguests,
+            rng=random.Random(5),
+            connection=connection,
+            season_id=season_id,
+        )
 
         nomination_event = Event(
             season_id=season_id,
@@ -233,8 +329,8 @@ def test_relationship_changes_are_logged_to_events_table(tmp_path: Path) -> None
             day_number=1,
             event_type=EventType.NOMINATION,
             description="Nomination ceremony",
-            involved_houseguests=[1, 2],
-            data={"hoh_id": 1, "nominee_ids": [2]},
+            involved_houseguests=[houseguest_a_id, houseguest_b_id],
+            data={"hoh_id": houseguest_a_id, "nominee_ids": [houseguest_b_id]},
         )
         updates_applied = apply_event_to_relationships(
             event=nomination_event,
