@@ -451,24 +451,30 @@ def run_week(
     saved_nominee_id: int | None = None
     replacement_nominee_id: int | None = None
     if decision_id in {1, 2}:
-        week.veto_used = True
         saved_nominee_id = nominee_1.id if decision_id == 1 else nominee_2.id
         saved_nominee = _get_houseguest_by_id(season.houseguests, saved_nominee_id)
-        replacement_nominee_id = select_replacement_nominee(
-            hoh=hoh_houseguest,
-            original_nominees=(nominee_1, nominee_2),
-            saved_nominee=saved_nominee,
-            houseguests=season.houseguests,
-            relationships=relationships,
-            alliances=alliances,
-            veto_winner_id=veto_winner.id,
-            rng=rng,
-        )
-        if saved_nominee_id == nominee_1.id:
-            week.nominee_1_id = replacement_nominee_id
-        else:
-            week.nominee_2_id = replacement_nominee_id
-        week.replacement_nominee_id = replacement_nominee_id
+        try:
+            replacement_nominee_id = select_replacement_nominee(
+                hoh=hoh_houseguest,
+                original_nominees=(nominee_1, nominee_2),
+                saved_nominee=saved_nominee,
+                houseguests=season.houseguests,
+                relationships=relationships,
+                alliances=alliances,
+                veto_winner_id=veto_winner.id,
+                rng=rng,
+            )
+            week.veto_used = True
+            if saved_nominee_id == nominee_1.id:
+                week.nominee_1_id = replacement_nominee_id
+            else:
+                week.nominee_2_id = replacement_nominee_id
+            week.replacement_nominee_id = replacement_nominee_id
+        except ValueError:
+            # Endgame edge case: no legal replacement nominee exists.
+            week.veto_used = False
+            saved_nominee_id = None
+            replacement_nominee_id = None
     _persist_week_state(connection, week)
     veto_event = _create_event(
         connection=connection,

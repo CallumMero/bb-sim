@@ -1542,39 +1542,41 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 
 18.1 Create backend/engine/season_manager.py
 
-- [ ] 1. **create_season(config):** Accept a config dict specifying: houseguest_count, archetype_distribution (optional), twist_schedule, jury_start (when jury phase begins), double_eviction_weeks, animation_enabled, llm_enabled (default false). Create the season record. Generate the cast. Initialize all relationships. Calculate all similarity bonuses. Return the Season object.
+- [x] 1. **create_season(config):** Accept a config dict specifying: houseguest_count, archetype_distribution (optional), twist_schedule, jury_start (when jury phase begins), double_eviction_weeks, animation_enabled, llm_enabled (default false). Create the season record. Generate the cast. Initialize all relationships. Calculate all similarity bonuses. Return the Season object.
 
-- [ ] 2. **run_next_week(season):** Advance the season by one week. Call weekly_loop.run_week(). Update season.current_week. Check for game end conditions.
+- [x] 2. **run_next_week(season):** Advance the season by one week. Call weekly_loop.run_week(). Update season.current_week. Check for game end conditions.
 
-- [ ] 3. **run_full_season(season):** Loop: run_next_week until only 2 houseguests remain (or the configurable finale threshold). Then trigger the finale.
+- [x] 3. **run_full_season(season):** Loop: run_next_week until only 2 houseguests remain (or the configurable finale threshold). Then trigger the finale.
 
-- [ ] 4. **run_finale(season):** The final 2 (or 3) face the jury. For each juror, calculate jury vote probability using the jury_vote context weights. Roll for each juror. Tally votes. Declare winner. Record in database.
+- [x] 4. **run_finale(season):** The final 2 (or 3) face the jury. For each juror, calculate jury vote probability using the jury_vote context weights. Roll for each juror. Tally votes. Declare winner. Record in database.
 
-- [ ] 5. **get_season_state(season_id):** Return the full current state of a season: all houseguests with attributes, all relationships, all alliances, current week, event history.
+- [x] 5. **get_season_state(season_id):** Return the full current state of a season: all houseguests with attributes, all relationships, all alliances, current week, event history.
 
-- [ ] 6. **create_snapshot(season_id, week_number):** Serialize the full season state and store as a binary snapshot in the snapshots table for rewind functionality.
+- [x] 6. **create_snapshot(season_id, week_number):** Serialize the full season state and store as a binary snapshot in the snapshots table for rewind functionality.
 
 +------------------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                                 |
 |                                                                                                                              |
 | *Do not proceed to the next section until ALL of the following pass:*                                                        |
 |                                                                                                                              |
-| > [ ] create_season with count=14 initializes: 14 houseguests, 182 relationship rows, 91 similarity bonus rows, all attributes |
+| > [x] create_season with count=14 initializes: 14 houseguests, 182 relationship rows, 91 similarity bonus rows, all attributes |
 | >                                                                                                                            |
-| > [ ] run_next_week advances current_week by 1 and produces a completed Week record                                            |
+| > [x] run_next_week advances current_week by 1 and produces a completed Week record                                            |
 | >                                                                                                                            |
-| > [ ] run_full_season with 14 houseguests runs approximately 12 weeks and ends with 2 finalists                                |
+| > [x] run_full_season with 14 houseguests runs approximately 12 weeks and ends with 2 finalists                                |
 | >                                                                                                                            |
-| > [ ] run_finale produces jury vote results with a winner                                                                      |
+| > [x] run_finale produces jury vote results with a winner                                                                      |
 | >                                                                                                                            |
-| > [ ] The winner's finish_position is set to 1, runner-up to 2                                                                 |
+| > [x] The winner's finish_position is set to 1, runner-up to 2                                                                 |
 | >                                                                                                                            |
-| > [ ] All evicted houseguests have correct eviction_week and finish_position values                                            |
+| > [x] All evicted houseguests have correct eviction_week and finish_position values                                            |
 | >                                                                                                                            |
-| > [ ] create_snapshot produces a retrievable snapshot                                                                          |
+| > [x] create_snapshot produces a retrievable snapshot                                                                          |
 | >                                                                                                                            |
-| > [ ] git commit this section                                                                                                  |
+| > [x] git commit this section                                                                                                  |
 +------------------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 18 STATUS:** [x] Complete - season lifecycle management, weekly/full-season progression, finale resolution, snapshots, and all Section 18 validation checks are complete.
 
 **SECTION 19 --- Terminal Interface (CLI Runner)**
 
