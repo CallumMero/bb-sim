@@ -1102,13 +1102,13 @@ Write comprehensive tests:
 
 8.1 Create backend/engine/relationships.py
 
-- [ ] 1. **initialize_relationships(houseguests):** For every pair (A, B), create TWO Relationship rows (A->B and B->A). Initial values based on archetype compatibility: compatible archetypes start with slight positive Personal Affinity (5--15), incompatible start slightly negative (-5 to -15). Strategic Assessment and Trust start near 0 (+/-5 random).
+- [x] 1. **initialize_relationships(houseguests):** For every pair (A, B), create TWO Relationship rows (A->B and B->A). Initial values based on archetype compatibility: compatible archetypes start with slight positive Personal Affinity (5--15), incompatible start slightly negative (-5 to -15). Strategic Assessment and Trust start near 0 (+/-5 random).
 
-- [ ] 2. **update_relationship(a_id, b_id, scale, delta):** Applies a change to a specific scale. Clamps result to -100/+100. Logs the change to the events table.
+- [x] 2. **update_relationship(a_id, b_id, scale, delta):** Applies a change to a specific scale. Clamps result to -100/+100. Logs the change to the events table.
 
-- [ ] 3. **apply_event_to_relationships(event, houseguests, relationships):** Given a game event (nomination, veto, vote, etc.), calculate and apply appropriate relationship shifts to all affected pairs across all three scales.
+- [x] 3. **apply_event_to_relationships(event, houseguests, relationships):** Given a game event (nomination, veto, vote, etc.), calculate and apply appropriate relationship shifts to all affected pairs across all three scales.
 
-- [ ] 4. **get_archetype_compatibility(archetype_a, archetype_b):** Returns a compatibility score (-1 to +1) based on archetype pairing. Define a compatibility matrix. Example: SOCIAL_BUTTERFLY + MANIPULATOR = 0.3 (they can work together), COMP_BEAST + COMP_BEAST = -0.2 (natural rivals), STRATEGIST + WILDCARD = -0.4 (chaotic vs methodical clash).
+- [x] 4. **get_archetype_compatibility(archetype_a, archetype_b):** Returns a compatibility score (-1 to +1) based on archetype pairing. Define a compatibility matrix. Example: SOCIAL_BUTTERFLY + MANIPULATOR = 0.3 (they can work together), COMP_BEAST + COMP_BEAST = -0.2 (natural rivals), STRATEGIST + WILDCARD = -0.4 (chaotic vs methodical clash).
 
 8.2 Relationship Event Impact Table
 
@@ -1129,20 +1129,22 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 |                                                                                                       |
 | *Do not proceed to the next section until ALL of the following pass:*                                 |
 |                                                                                                       |
-| > [ ] initialize_relationships for 14 houseguests creates 14 \* 13 = 182 relationship rows (asymmetric) |
+| > [x] initialize_relationships for 14 houseguests creates 14 \* 13 = 182 relationship rows (asymmetric) |
 | >                                                                                                     |
-| > [ ] Relationship values are asymmetric: A's trust in B can differ from B's trust in A                 |
+| > [x] Relationship values are asymmetric: A's trust in B can differ from B's trust in A                 |
 | >                                                                                                     |
-| > [ ] update_relationship clamps at -100 and +100                                                       |
+| > [x] update_relationship clamps at -100 and +100                                                       |
 | >                                                                                                     |
-| > [ ] apply_event_to_relationships with a NOMINATION event correctly reduces nominee's Trust in HoH     |
+| > [x] apply_event_to_relationships with a NOMINATION event correctly reduces nominee's Trust in HoH     |
 | >                                                                                                     |
-| > [ ] Archetype compatibility matrix returns different values for different pairings                    |
+| > [x] Archetype compatibility matrix returns different values for different pairings                    |
 | >                                                                                                     |
-| > [ ] All relationship changes are logged to the events table                                           |
+| > [x] All relationship changes are logged to the events table                                           |
 | >                                                                                                     |
-| > [ ] git commit this section                                                                           |
+| > [x] git commit this section                                                                           |
 +-------------------------------------------------------------------------------------------------------+
+
+**SECTION 8 STATUS:** [x] Complete - relationship engine, event impact logic, and all Section 8 validation checks are complete.
 
 **SECTION 9 --- Hidden Similarity Bonus System**
 
