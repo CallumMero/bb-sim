@@ -1350,35 +1350,37 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 14.1 Create backend/engine/modifiers.py
 
-- [ ] 1. **apply_modifier(houseguest_id, stat_name, magnitude, duration_days, source_event_id):** Create a Modifier record. Calculate decay_per_day = magnitude / duration_days. Insert into database. Update the houseguest's current_value for the affected attribute.
+- [x] 1. **apply_modifier(houseguest_id, stat_name, magnitude, duration_days, source_event_id):** Create a Modifier record. Calculate decay_per_day = magnitude / duration_days. Insert into database. Update the houseguest's current_value for the affected attribute.
 
-- [ ] 2. **tick_modifiers(all_modifiers):** Called once per simulated day. For each active modifier: reduce days_remaining by 1. Reduce magnitude by decay_per_day (or by modified decay rate if houseguest has high Adaptability). If days_remaining \<= 0, remove the modifier. Update affected houseguest's current_value.
+- [x] 2. **tick_modifiers(all_modifiers):** Called once per simulated day. For each active modifier: reduce days_remaining by 1. Reduce magnitude by decay_per_day (or by modified decay rate if houseguest has high Adaptability). If days_remaining \<= 0, remove the modifier. Update affected houseguest's current_value.
 
-- [ ] 3. **get_active_modifiers(houseguest_id):** Return all modifiers with days_remaining \> 0.
+- [x] 3. **get_active_modifiers(houseguest_id):** Return all modifiers with days_remaining \> 0.
 
-- [ ] 4. **apply_event_modifiers(event):** Given a game event, determine which modifiers to apply based on the Modifier Table from the roadmap. Example: event_type=BLINDSIDED triggers Composure -15, Focus -10, Trust(all) -10 for 2--3 days.
+- [x] 4. **apply_event_modifiers(event):** Given a game event, determine which modifiers to apply based on the Modifier Table from the roadmap. Example: event_type=BLINDSIDED triggers Composure -15, Focus -10, Trust(all) -10 for 2--3 days.
 
-- [ ] 5. **calculate_adaptability_decay_modifier(houseguest):** Houseguests with Adaptability \> 70 decay modifiers 20--40% faster. Returns a multiplier applied to decay_per_day.
+- [x] 5. **calculate_adaptability_decay_modifier(houseguest):** Houseguests with Adaptability \> 70 decay modifiers 20--40% faster. Returns a multiplier applied to decay_per_day.
 
 +---------------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                              |
 |                                                                                                                           |
 | *Do not proceed to the next section until ALL of the following pass:*                                                     |
 |                                                                                                                           |
-| > [ ] Applying a -15 Composure modifier with 3-day duration sets decay_per_day to -5                                        |
+| > [x] Applying a -15 Composure modifier with 3-day duration sets decay_per_day to -5                                        |
 | >                                                                                                                         |
-| > [ ] After tick_modifiers() called 3 times, the modifier is removed                                                        |
+| > [x] After tick_modifiers() called 3 times, the modifier is removed                                                        |
 | >                                                                                                                         |
-| > [ ] High-Adaptability houseguest (Adaptability=80) recovers from modifiers faster than low-Adaptability (Adaptability=30) |
+| > [x] High-Adaptability houseguest (Adaptability=80) recovers from modifiers faster than low-Adaptability (Adaptability=30) |
 | >                                                                                                                         |
-| > [ ] A BLINDSIDED event correctly applies modifiers to Composure, Focus, and Trust                                         |
+| > [x] A BLINDSIDED event correctly applies modifiers to Composure, Focus, and Trust                                         |
 | >                                                                                                                         |
-| > [ ] current_value on the attribute reflects the sum of all active modifiers                                               |
+| > [x] current_value on the attribute reflects the sum of all active modifiers                                               |
 | >                                                                                                                         |
-| > [ ] Expired modifiers are cleaned up and no longer affect current_value                                                   |
+| > [x] Expired modifiers are cleaned up and no longer affect current_value                                                   |
 | >                                                                                                                         |
-| > [ ] git commit this section                                                                                               |
+| > [x] git commit this section                                                                                               |
 +---------------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 14 STATUS:** [x] Complete - modifier application, daily decay lifecycle, blindside effects, and all Section 14 validation checks are complete.
 
 **SECTION 15 --- Daily Social Simulation**
 
