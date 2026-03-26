@@ -1280,31 +1280,33 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 12.1 Create backend/engine/nominations.py
 
-- [ ] 1. **calculate_nomination_probabilities(hoh, houseguests, relationships, alliances):** For each potential nominee, calculate a nomination probability score based on: HoH's Strategic Assessment of target (negative = more likely to nominate), Trust (low trust = more likely), alliance membership (alliance members are protected), Personal Affinity (low affinity = more likely). Return probability distribution across all potential nominees.
+- [x] 1. **calculate_nomination_probabilities(hoh, houseguests, relationships, alliances):** For each potential nominee, calculate a nomination probability score based on: HoH's Strategic Assessment of target (negative = more likely to nominate), Trust (low trust = more likely), alliance membership (alliance members are protected), Personal Affinity (low affinity = more likely). Return probability distribution across all potential nominees.
 
-- [ ] 2. **select_nominees(hoh, houseguests, relationships, alliances):** Use the probability engine to select the first nominee from the distribution. Recalculate distribution for the second nominee (excluding the first). Select second nominee. Return both nominee IDs.
+- [x] 2. **select_nominees(hoh, houseguests, relationships, alliances):** Use the probability engine to select the first nominee from the distribution. Recalculate distribution for the second nominee (excluding the first). Select second nominee. Return both nominee IDs.
 
-- [ ] 3. **calculate_veto_decision_probability(veto_winner, nominees, hoh, relationships, alliances):** Calculate probability of using the veto on each nominee vs. not using it. Factors: Is a nominee an alliance member of the veto winner? Is the veto winner themselves nominated? (Always use if self-nominated.) Does using it risk angering the HoH? Return probabilities for (use_on_nominee_1, use_on_nominee_2, dont_use).
+- [x] 3. **calculate_veto_decision_probability(veto_winner, nominees, hoh, relationships, alliances):** Calculate probability of using the veto on each nominee vs. not using it. Factors: Is a nominee an alliance member of the veto winner? Is the veto winner themselves nominated? (Always use if self-nominated.) Does using it risk angering the HoH? Return probabilities for (use_on_nominee_1, use_on_nominee_2, dont_use).
 
-- [ ] 4. **select_replacement_nominee(hoh, original_nominees, saved_nominee, houseguests, relationships, alliances):** Same logic as calculate_nomination_probabilities but excluding the saved nominee and the veto winner. HoH selects via probability roll.
+- [x] 4. **select_replacement_nominee(hoh, original_nominees, saved_nominee, houseguests, relationships, alliances):** Same logic as calculate_nomination_probabilities but excluding the saved nominee and the veto winner. HoH selects via probability roll.
 
 +---------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                        |
 |                                                                                                                     |
 | *Do not proceed to the next section until ALL of the following pass:*                                               |
 |                                                                                                                     |
-| > [ ] An HoH with Strategic Assessment of -80 toward a houseguest gives that houseguest a high nomination probability |
+| > [x] An HoH with Strategic Assessment of -80 toward a houseguest gives that houseguest a high nomination probability |
 | >                                                                                                                   |
-| > [ ] Alliance members of the HoH have reduced nomination probability                                                 |
+| > [x] Alliance members of the HoH have reduced nomination probability                                                 |
 | >                                                                                                                   |
-| > [ ] A veto winner who is themselves nominated has \~100% probability of using the veto on themselves                |
+| > [x] A veto winner who is themselves nominated has \~100% probability of using the veto on themselves                |
 | >                                                                                                                   |
-| > [ ] select_nominees never nominates the HoH                                                                         |
+| > [x] select_nominees never nominates the HoH                                                                         |
 | >                                                                                                                   |
-| > [ ] Replacement nominee is never the saved nominee or the veto winner                                               |
+| > [x] Replacement nominee is never the saved nominee or the veto winner                                               |
 | >                                                                                                                   |
-| > [ ] git commit this section                                                                                         |
+| > [x] git commit this section                                                                                         |
 +---------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 12 STATUS:** [x] Complete - nomination probabilities, veto decision logic, replacement logic, and all Section 12 validation checks are complete.
 
 **SECTION 13 --- Voting Engine (Probability-Based)**
 
