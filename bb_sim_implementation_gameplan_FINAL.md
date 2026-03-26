@@ -1079,20 +1079,22 @@ Write comprehensive tests:
 |                                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                                      |
 |                                                                                                                            |
-| > [ ] get_effective_attributes with a +10 Strength modifier returns base_strength + 10                                       |
+| > [x] get_effective_attributes with a +10 Strength modifier returns base_strength + 10                                       |
 | >                                                                                                                          |
-| > [ ] get_effective_attributes clamps values: a 95 base + 10 modifier returns 100, not 105                                   |
+| > [x] get_effective_attributes clamps values: a 95 base + 10 modifier returns 100, not 105                                   |
 | >                                                                                                                          |
-| > [ ] get_competition_scores for ENDURANCE category weights Endurance at 40% (verify by hand calculation)                    |
+| > [x] get_competition_scores for ENDURANCE category weights Endurance at 40% (verify by hand calculation)                    |
 | >                                                                                                                          |
-| > [ ] get_vote_scores returns two scores that, when fed to the probability engine, produce reasonable eviction probabilities |
+| > [x] get_vote_scores returns two scores that, when fed to the probability engine, produce reasonable eviction probabilities |
 | >                                                                                                                          |
-| > [ ] get_visible_attributes in \'tv_viewer\' mode returns exactly 6 attributes                                              |
+| > [x] get_visible_attributes in \'tv_viewer\' mode returns exactly 6 attributes                                              |
 | >                                                                                                                          |
-| > [ ] get_visible_attributes in \'production\' mode returns all 18                                                           |
+| > [x] get_visible_attributes in \'production\' mode returns all 18                                                           |
 | >                                                                                                                          |
-| > [ ] git commit this section                                                                                                |
+| > [x] git commit this section                                                                                                |
 +----------------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 7 STATUS:** [x] Complete - attribute engine, visibility rules, and all Section 7 validation checks are complete.
 
 **SECTION 8 --- 3-Scale Relationship Engine**
 
