@@ -1152,39 +1152,41 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 9.1 Create backend/engine/similarity.py
 
-- [ ] 1. **calculate_hometown_bonus(hg_a, hg_b):** Same city = 0.15, same state/province = 0.10, same region = 0.05, different region = 0. Returns float.
+- [x] 1. **calculate_hometown_bonus(hg_a, hg_b):** Same city = 0.15, same state/province = 0.10, same region = 0.05, different region = 0. Returns float.
 
-- [ ] 2. **calculate_age_bonus(hg_a, hg_b):** abs(age_a - age_b) \<= 2: return 0.12. \<= 5: return 0.08. \<= 10: return 0.04. \> 10: return 0.
+- [x] 2. **calculate_age_bonus(hg_a, hg_b):** abs(age_a - age_b) \<= 2: return 0.12. \<= 5: return 0.08. \<= 10: return 0.04. \> 10: return 0.
 
-- [ ] 3. **calculate_occupation_bonus(hg_a, hg_b):** Same category = 0.10, related categories = 0.05 (define a "related" mapping), unrelated = 0.
+- [x] 3. **calculate_occupation_bonus(hg_a, hg_b):** Same category = 0.10, related categories = 0.05 (define a "related" mapping), unrelated = 0.
 
-- [ ] 4. **calculate_interest_bonus(hg_a, hg_b):** Count shared interest tags. 3+ shared = 0.08, 2 shared = 0.05, 1 shared = 0.02, 0 shared = 0.
+- [x] 4. **calculate_interest_bonus(hg_a, hg_b):** Count shared interest tags. 3+ shared = 0.08, 2 shared = 0.05, 1 shared = 0.02, 0 shared = 0.
 
-- [ ] 5. **calculate_total_similarity(hg_a, hg_b):** Sum of all four bonuses. Store in similarity_bonuses table.
+- [x] 5. **calculate_total_similarity(hg_a, hg_b):** Sum of all four bonuses. Store in similarity_bonuses table.
 
-- [ ] 6. **initialize_similarity_bonuses(houseguests):** Calculate and store similarity bonuses for every pair. Only store one row per pair (smaller ID first, since bonuses are symmetric).
+- [x] 6. **initialize_similarity_bonuses(houseguests):** Calculate and store similarity bonuses for every pair. Only store one row per pair (smaller ID first, since bonuses are symmetric).
 
-- [ ] 7. **get_similarity_bonus(a_id, b_id):** Retrieve the total bonus for a pair (handling ID ordering internally).
+- [x] 7. **get_similarity_bonus(a_id, b_id):** Retrieve the total bonus for a pair (handling ID ordering internally).
 
 +----------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                           |
 |                                                                                        |
 | *Do not proceed to the next section until ALL of the following pass:*                  |
 |                                                                                        |
-| > [ ] Two houseguests from the same city get a 0.15 hometown bonus                       |
+| > [x] Two houseguests from the same city get a 0.15 hometown bonus                       |
 | >                                                                                      |
-| > [ ] Two houseguests aged 25 and 27 get a 0.12 age bonus                                |
+| > [x] Two houseguests aged 25 and 27 get a 0.12 age bonus                                |
 | >                                                                                      |
-| > [ ] Bonus for pair (3, 7) is the same as pair (7, 3) --- symmetric                     |
+| > [x] Bonus for pair (3, 7) is the same as pair (7, 3) --- symmetric                     |
 | >                                                                                      |
-| > [ ] Total similarity bonus is between 0 and 0.45 (sum of max possible)                 |
+| > [x] Total similarity bonus is between 0 and 0.45 (sum of max possible)                 |
 | >                                                                                      |
-| > [ ] initialize_similarity_bonuses for 14 houseguests creates 91 rows (14 choose 2)     |
+| > [x] initialize_similarity_bonuses for 14 houseguests creates 91 rows (14 choose 2)     |
 | >                                                                                      |
-| > [ ] Similarity bonuses are NOT exposed through any public-facing API or model property |
+| > [x] Similarity bonuses are NOT exposed through any public-facing API or model property |
 | >                                                                                      |
-| > [ ] git commit this section                                                            |
+| > [x] git commit this section                                                            |
 +----------------------------------------------------------------------------------------+
+
+**SECTION 9 STATUS:** [x] Complete - hidden similarity bonus engine, persistence, and all Section 9 validation checks are complete.
 
 **SECTION 10 --- Alliance Formation & Management**
 
