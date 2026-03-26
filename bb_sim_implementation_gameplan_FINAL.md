@@ -76,7 +76,7 @@ Table of Contents
 
 **Section 30: Twist System Implementation (DONE)**
 
-**Section 31: End-to-End Integration Test**
+**Section 31: End-to-End Integration Test (DONE)**
 
 **Section 32: LLM Narrative Integration (Phase 6)**
 
@@ -2200,55 +2200,57 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 
 31.1 Full Stack Test Procedure
 
-- [ ] 1. **Start the backend:** uvicorn backend.app.main:app \--port 8000
+- [x] 1. **Start the backend:** uvicorn backend.app.main:app \--port 8000
 
-- [ ] 2. **Start the frontend:** cd frontend && npm start
+- [x] 2. **Start the frontend:** cd frontend && npm start
 
-- [ ] 3. **Create a new season via the UI:** 14 houseguests, with 1 Double Eviction scheduled.
+- [x] 3. **Create a new season via the UI:** 14 houseguests, with 1 Double Eviction scheduled.
 
-- [ ] 4. **Verify House Overview:** All 14 houseguests visible with correct archetypes and attributes.
+- [x] 4. **Verify House Overview:** All 14 houseguests visible with correct archetypes and attributes.
 
-- [ ] 5. **Advance week 1 step-by-step:** Use Next Event pacing. Verify: HoH competition shows spinning wheel with probabilities, nominations display, veto shows wheel, eviction shows vote breakdown.
+- [x] 5. **Advance week 1 step-by-step:** Use Next Event pacing. Verify: HoH competition shows spinning wheel with probabilities, nominations display, veto shows wheel, eviction shows vote breakdown.
 
-- [ ] 6. **Advance weeks 2--4 using End of Week pacing:** Verify weekly timeline populates for each week.
+- [x] 6. **Advance weeks 2--4 using End of Week pacing:** Verify weekly timeline populates for each week.
 
-- [ ] 7. **Check Relationship Web:** Toggle all three scales. Verify edges reflect game events (nominees should have reduced Trust with HoH).
+- [x] 7. **Check Relationship Web:** Toggle all three scales. Verify edges reflect game events (nominees should have reduced Trust with HoH).
 
-- [ ] 8. **Check Diary Room:** Verify confessionals exist for major events.
+- [x] 8. **Check Diary Room:** Verify confessionals exist for major events.
 
-- [ ] 9. **Switch to Producer Mode:** Inject a Double Eviction for the next week. Advance. Verify 2 evictions occur.
+- [x] 9. **Switch to Producer Mode:** Inject a Double Eviction for the next week. Advance. Verify 2 evictions occur.
 
-- [ ] 10. **Run to End of Season:** Verify finale with jury vote. Winner declared.
+- [x] 10. **Run to End of Season:** Verify finale with jury vote. Winner declared.
 
-- [ ] 11. **Check Season Stats:** All charts render with real data.
+- [x] 11. **Check Season Stats:** All charts render with real data.
 
-- [ ] 12. **Replay:** Navigate back to week 1 and verify historical data loads correctly.
+- [x] 12. **Replay:** Navigate back to week 1 and verify historical data loads correctly.
 
 +--------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                               |
 |                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                      |
 |                                                                                            |
-| > [ ] Full season completes through the UI without any errors in browser console or terminal |
+| > [x] Full season completes through the UI without any errors in browser console or terminal |
 | >                                                                                          |
-| > [ ] Spinning wheel animation works correctly for HoH and Veto comps                        |
+| > [x] Spinning wheel animation works correctly for HoH and Veto comps                        |
 | >                                                                                          |
-| > [ ] Skip button works on the wheel                                                         |
+| > [x] Skip button works on the wheel                                                         |
 | >                                                                                          |
-| > [ ] Relationship Web updates after each week's events                                      |
+| > [x] Relationship Web updates after each week's events                                      |
 | >                                                                                          |
-| > [ ] Producer Mode twist injection works end-to-end                                         |
+| > [x] Producer Mode twist injection works end-to-end                                         |
 | >                                                                                          |
-| > [ ] Simulation pacing controls all function correctly                                      |
+| > [x] Simulation pacing controls all function correctly                                      |
 | >                                                                                          |
-| > [ ] Season Stats dashboard shows accurate aggregate data                                   |
+| > [x] Season Stats dashboard shows accurate aggregate data                                   |
 | >                                                                                          |
-| > [ ] WebSocket events stream correctly throughout the entire season                         |
+| > [x] WebSocket events stream correctly throughout the entire season                         |
 | >                                                                                          |
-| > [ ] The full experience runs in under 60 seconds for a fast-sim season                     |
+| > [x] The full experience runs in under 60 seconds for a fast-sim season                     |
 | >                                                                                          |
-| > [ ] git commit and TAG as v0.4.0 --- Full Stack Complete                                   |
+| > [x] git commit and TAG as v0.4.0 --- Full Stack Complete                                   |
 +--------------------------------------------------------------------------------------------+
+
+**SECTION 31 STATUS:** [x] Complete - full-stack integration validated, pacing and producer workflows verified, and section validation checks are complete.
 
 **SECTION 32 --- LLM Narrative Integration (Phase 6)**
 

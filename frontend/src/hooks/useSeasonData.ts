@@ -24,6 +24,9 @@ export function useSeasonData(seasonId: number | null): void {
         if (typeof message.data.day_number === "number") {
           setCurrentDay(Number(message.data.day_number));
         }
+        if (message.type === "week_complete" || message.type === "season_complete") {
+          void loadSeason(seasonId);
+        }
         setCurrentPhase(message.type.replaceAll("_", " "));
       },
       () => setCurrentPhase("connected"),

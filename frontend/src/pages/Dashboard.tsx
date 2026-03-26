@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -44,7 +44,9 @@ export function DashboardPage() {
   const setProducerModeEnabled = useProducerStore((state) => state.setProducerModeEnabled);
   const [activePanel, setActivePanel] = useState<DashboardPanel>("house");
   const [profileTarget, setProfileTarget] = useState<Houseguest | null>(null);
-  const [wheelSpinCounter, setWheelSpinCounter] = useState(0);
+  const handleWheelSpinComplete = useCallback((): void => {
+    // Reserved for future UI hooks (e.g. celebratory animation chaining).
+  }, []);
 
   useEffect(() => {
     if (Number.isFinite(seasonId) && seasonId > 0) {
@@ -125,11 +127,11 @@ export function DashboardPage() {
             <div className="space-y-3">
               {latestCompetition !== null ? (
                 <SpinningWheel
-                  key={`${latestCompetition.id}-${wheelSpinCounter}-${wheelAnimationEnabled ? "anim" : "skip"}`}
+                  key={`${latestCompetition.id}-${wheelAnimationEnabled ? "anim" : "skip"}`}
                   entries={wheelEntries}
                   winnerId={latestCompetition.winner_id}
                   skipEnabled={wheelAnimationEnabled}
-                  onSpinComplete={() => setWheelSpinCounter((current) => current + 1)}
+                  onSpinComplete={handleWheelSpinComplete}
                 />
               ) : (
                 <p className="panel-subtle">No competition results yet.</p>

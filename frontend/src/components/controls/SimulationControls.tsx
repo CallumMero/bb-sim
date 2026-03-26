@@ -9,6 +9,7 @@ import {
   pacingNextEvent,
   pacingSkipWeeks,
 } from "../../services/api";
+import { useSeasonStore } from "../../stores/seasonStore";
 import { useSimulationStore } from "../../stores/simulationStore";
 import { PacingButtons } from "./PacingButtons";
 
@@ -21,6 +22,7 @@ interface SimulationControlsProps {
 export function SimulationControls({ seasonId, currentPhase, currentDay }: SimulationControlsProps) {
   const [skipCount, setSkipCount] = useState(2);
   const [requestInFlight, setRequestInFlight] = useState(false);
+  const loadSeason = useSeasonStore((state) => state.loadSeason);
   const autoAdvanceEnabled = useSimulationStore((state) => state.autoAdvanceEnabled);
   const autoAdvanceDelaySeconds = useSimulationStore((state) => state.autoAdvanceDelaySeconds);
   const wheelAnimationEnabled = useSimulationStore((state) => state.wheelAnimationEnabled);
@@ -35,10 +37,11 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
     setRequestInFlight(true);
     try {
       await runner();
+      await loadSeason(seasonId);
     } finally {
       setRequestInFlight(false);
     }
-  }, [requestInFlight, seasonId]);
+  }, [loadSeason, requestInFlight, seasonId]);
 
   useEffect(() => {
     if (!autoAdvanceEnabled || seasonId === null) {

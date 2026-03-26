@@ -110,6 +110,7 @@ def _persist_week_state(connection: sqlite3.Connection, week: Week) -> None:
             veto_used = ?,
             replacement_nominee_id = ?,
             evicted_id = ?,
+            is_double_eviction = ?,
             status = ?
         WHERE id = ?;
         """,
@@ -121,6 +122,7 @@ def _persist_week_state(connection: sqlite3.Connection, week: Week) -> None:
             1 if week.veto_used else 0,
             week.replacement_nominee_id,
             week.evicted_id,
+            1 if week.is_double_eviction else 0,
             week.status.value,
             week.id,
         ),

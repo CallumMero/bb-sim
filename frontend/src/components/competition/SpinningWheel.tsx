@@ -92,6 +92,18 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
     }
     const startRotation = rotationRef.current % 360;
     const finalRotation = startRotation + targetRotation;
+
+    if (!skipEnabled) {
+      rotationRef.current = finalRotation;
+      setRotation(finalRotation);
+      setIsSpinning(false);
+      spinningRef.current = false;
+      const winner = entries.find((entry) => entry.id === winnerId) ?? null;
+      setResolvedWinner(winner);
+      onSpinComplete();
+      return;
+    }
+
     const startTime = performance.now();
     const durationMs = 4000;
     spinningRef.current = false;
@@ -124,7 +136,7 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
         cancelAnimationFrame(frameRef.current);
       }
     };
-  }, [entries, onSpinComplete, targetRotation, winnerId]);
+  }, [entries, onSpinComplete, skipEnabled, targetRotation, winnerId]);
 
   const skipToResult = (): void => {
     if (!skipEnabled || targetRotation === null || winnerId === null) {

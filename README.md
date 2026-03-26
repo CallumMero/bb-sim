@@ -16,18 +16,19 @@ A full-stack Big Brother season simulator with a probability-driven Python engin
 
 ## Current Milestone Status
 
-Implemented and validated through **Section 30** of the implementation gameplan:
+Implemented and validated through **Section 31** of the implementation gameplan:
 
 - Core simulation engine (Sections 0-20)
 - FastAPI + REST + WebSocket backend (Sections 21-23)
 - React dashboard + wheel + relationship web + producer + pacing controls (Sections 24-29)
 - Modular twist system (Section 30)
+- End-to-end full-stack validation pass (Section 31)
 
-Still upcoming: full-stack E2E pass + optional LLM narrative upgrades + persistent universe phases (Sections 31+).
+Still upcoming: optional LLM narrative upgrades + persistent universe phases (Sections 32+).
 
 ## Architecture
 
-The codebase follows the roadmap’s layered architecture:
+The codebase follows the roadmap's layered architecture:
 
 - `backend/app/models/` -> canonical domain models and enums
 - `backend/app/engine/` -> simulation logic (probability, weekly loop, twists, etc.)
