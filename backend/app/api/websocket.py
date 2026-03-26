@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import logging
 from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class ConnectionManager:
@@ -21,6 +23,15 @@ class ConnectionManager:
         """Accept a client and register it under the requested season id."""
         await websocket.accept()
         self._season_connections.setdefault(season_id, set()).add(websocket)
+        logger.info(
+            "ws_connected",
+            extra={
+                "context": {
+                    "season_id": season_id,
+                    "active_connections": len(self._season_connections.get(season_id, set())),
+                }
+            },
+        )
 
     def disconnect(self, websocket: WebSocket, season_id: int) -> None:
         """Remove a client from season tracking."""
@@ -30,6 +41,15 @@ class ConnectionManager:
         connections.discard(websocket)
         if not connections:
             self._season_connections.pop(season_id, None)
+        logger.info(
+            "ws_disconnected",
+            extra={
+                "context": {
+                    "season_id": season_id,
+                    "active_connections": len(self._season_connections.get(season_id, set())),
+                }
+            },
+        )
 
     async def broadcast(
         self,
@@ -58,6 +78,16 @@ class ConnectionManager:
                 disconnected.append(websocket)
         for websocket in disconnected:
             self.disconnect(websocket, season_id)
+        logger.debug(
+            "ws_broadcast",
+            extra={
+                "context": {
+                    "season_id": season_id,
+                    "event_type": event_type,
+                    "connection_count": len(connections) - len(disconnected),
+                }
+            },
+        )
 
     async def send_test_message(self, season_id: int) -> None:
         """Send a heartbeat-style test event for UI connectivity checks."""
@@ -85,6 +115,10 @@ async def season_events_socket(websocket: WebSocket, season_id: int) -> None:
         manager.disconnect(websocket, season_id)
     except Exception:
         manager.disconnect(websocket, season_id)
+        logger.exception(
+            "ws_loop_exception",
+            extra={"context": {"season_id": season_id}},
+        )
 
 
 __all__ = ["ConnectionManager", "router"]

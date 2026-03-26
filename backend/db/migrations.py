@@ -7,12 +7,22 @@ from pathlib import Path
 
 INDEX_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_houseguests_season_id ON houseguests (season_id);",
+    "CREATE INDEX IF NOT EXISTS idx_houseguests_season_status ON houseguests (season_id, status);",
     "CREATE INDEX IF NOT EXISTS idx_attributes_houseguest_id ON attributes (houseguest_id);",
     "CREATE INDEX IF NOT EXISTS idx_relationships_houseguest_a_id ON relationships (houseguest_a_id);",
     "CREATE INDEX IF NOT EXISTS idx_relationships_houseguest_b_id ON relationships (houseguest_b_id);",
+    "CREATE INDEX IF NOT EXISTS idx_relationships_season_houseguest_a ON relationships (season_id, houseguest_a_id);",
     "CREATE INDEX IF NOT EXISTS idx_events_season_id_week_id ON events (season_id, week_id);",
+    "CREATE INDEX IF NOT EXISTS idx_events_week_day ON events (week_id, day_number, id);",
     "CREATE INDEX IF NOT EXISTS idx_modifiers_houseguest_id ON modifiers (houseguest_id);",
     "CREATE INDEX IF NOT EXISTS idx_competitions_week_id ON competitions (week_id);",
+    "CREATE INDEX IF NOT EXISTS idx_competitions_week_type ON competitions (week_id, comp_type);",
+    "CREATE INDEX IF NOT EXISTS idx_competition_entries_competition_rank ON competition_entries (competition_id, final_rank);",
+    "CREATE INDEX IF NOT EXISTS idx_votes_week_id ON votes (week_id);",
+    "CREATE INDEX IF NOT EXISTS idx_weeks_season_week_number ON weeks (season_id, week_number);",
+    "CREATE INDEX IF NOT EXISTS idx_narrative_log_week_id ON narrative_log (week_id);",
+    "CREATE INDEX IF NOT EXISTS idx_alliances_season_status ON alliances (season_id, status);",
+    "CREATE INDEX IF NOT EXISTS idx_alliance_members_alliance_left_week ON alliance_members (alliance_id, left_week);",
 )
 
 

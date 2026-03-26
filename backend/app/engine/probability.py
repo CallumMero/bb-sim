@@ -147,6 +147,7 @@ def calculate_probability_distribution(
                 probabilities[participant_id] = equal_share
             break
 
+        # Compute a provisional normalized split for the still-unassigned participants.
         tentative = {
             participant_id: remaining_probability * (score_map[participant_id] / total_score)
             for participant_id in remaining_ids
@@ -161,6 +162,7 @@ def calculate_probability_distribution(
             probabilities.update(tentative)
             break
 
+        # Any entrant below floor is locked to the floor, then the remaining mass is renormalized.
         floor_mass = minimum_floor * len(below_floor_ids)
         if floor_mass > remaining_probability + _EPSILON:
             raise ValueError("Unable to apply floor with the current distribution.")
@@ -196,6 +198,7 @@ def weighted_random_select(
     cumulative_probability = 0.0
     selected_participant_id = probability_distribution[-1][0]
 
+    # Iterate in distribution order so floating-point drift still yields a deterministic pick.
     for participant_id, probability in probability_distribution:
         if probability < 0.0:
             raise ValueError("Probabilities cannot be negative.")

@@ -12,6 +12,7 @@ import { AppShell } from "../components/layout/AppShell";
 import { DiaryRoom } from "../components/narrative/DiaryRoom";
 import { ProducerPanel } from "../components/producer/ProducerPanel";
 import { RelationshipWeb } from "../components/relationship/RelationshipWeb";
+import { LoadingState } from "../components/system/LoadingState";
 import { WeeklyTimeline } from "../components/timeline/WeeklyTimeline";
 import { useSeasonData } from "../hooks/useSeasonData";
 import { useProducerStore } from "../stores/producerStore";
@@ -20,6 +21,16 @@ import { useSimulationStore } from "../stores/simulationStore";
 import type { DashboardPanel, Houseguest } from "../types/simulation";
 
 const WHEEL_COLORS = ["#f3b543", "#2ec4b6", "#4f7cac", "#f25f5c", "#6dd3ce", "#f7a278", "#9e7bb5", "#7be495"];
+const PANEL_LOADING_LABELS: Record<DashboardPanel, string> = {
+  house: "Loading house overview...",
+  competition: "Loading competition center...",
+  timeline: "Loading weekly timeline...",
+  diary: "Loading diary room...",
+  alliances: "Loading alliance tracker...",
+  stats: "Loading season stats...",
+  web: "Loading relationship web...",
+  producer: "Loading producer panel...",
+};
 
 export function DashboardPage() {
   const params = useParams();
@@ -105,11 +116,11 @@ export function DashboardPage() {
   }, [relationships]);
 
   const renderPanel = () => {
-    if (loading && season === null) {
-      return <p className="panel-subtle">Loading season state...</p>;
-    }
     if (error !== null) {
       return <p className="text-sm text-[var(--accent-rose)]">{error}</p>;
+    }
+    if (loading) {
+      return <LoadingState label={PANEL_LOADING_LABELS[activePanel]} />;
     }
 
     switch (activePanel) {

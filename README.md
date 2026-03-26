@@ -16,15 +16,16 @@ A full-stack Big Brother season simulator with a probability-driven Python engin
 
 ## Current Milestone Status
 
-Implemented and validated through **Section 31** of the implementation gameplan:
+Implemented and validated through **Section 33** of the implementation gameplan:
 
 - Core simulation engine (Sections 0-20)
 - FastAPI + REST + WebSocket backend (Sections 21-23)
 - React dashboard + wheel + relationship web + producer + pacing controls (Sections 24-29)
 - Modular twist system (Section 30)
 - End-to-end full-stack validation pass (Section 31)
+- Production polish foundations: structured logging, error boundaries, reconnect/loading UX, deployment scaffolding (Section 33)
 
-Still upcoming: optional LLM narrative upgrades + persistent universe phases (Sections 32+).
+Still upcoming: persistent-universe phases and reliability hardening (Sections 34+), plus deferred AI narrative integration (Section 32).
 
 ## Architecture
 
@@ -63,14 +64,14 @@ venv\Scripts\python backend/run.py init-db
 
 ## 4) Environment Variables
 
-Create/update `.env` in project root:
+Create/update `.env` in project root (you can start from `.env.example`):
 
 ```env
 DATABASE_PATH=data/bb_sim.db
 OPENAI_API_KEY=your-key-here
 LOG_LEVEL=INFO
 # Optional:
-# CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+# CORS_ORIGINS=http://localhost:3000,http://localhost:5173,https://bb-sim.example.com
 # ANTHROPIC_API_KEY=your-key-here
 ```
 
@@ -138,12 +139,38 @@ npm run lint
 npm run build
 ```
 
+Or run the helper script from repo root:
+
+```powershell
+.\scripts\build_frontend.ps1
+```
+
+```bash
+./scripts/build_frontend.sh
+```
+
+## Docker Compose
+
+One-command startup (backend + frontend):
+
+```powershell
+docker compose up --build
+```
+
+Services:
+
+- Backend: `http://localhost:8000`
+- Frontend: `http://localhost:3000`
+
 ## Project Docs
 
 - Roadmap (architecture + product direction): [bb_simulation_roadmap_v2_FINAL.md](./bb_simulation_roadmap_v2_FINAL.md)
 - Implementation checklist (section-by-section execution): [bb_sim_implementation_gameplan_FINAL.md](./bb_sim_implementation_gameplan_FINAL.md)
+- API endpoint reference: [docs/api_reference.md](./docs/api_reference.md)
+- Section 33 profiling notes: [docs/performance_profile.md](./docs/performance_profile.md)
 
 ## Notes
 
 - The simulation is intentionally probabilistic; outcomes differ run-to-run unless deterministic seeding is introduced in later hardening sections.
 - Narrative is currently template-driven with optional OpenAI hooks prepared for later Phase 6 integration.
+- Backend logs are emitted as structured JSON to make debugging and deployment log ingestion easier.

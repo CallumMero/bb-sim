@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from random import Random
 from typing import Any
@@ -17,6 +18,7 @@ from backend.app.models.event import EventType
 from backend.db.queries import insert_event
 
 router = APIRouter(prefix="/api/seasons/{season_id}/producer", tags=["producer"])
+logger = logging.getLogger(__name__)
 
 
 class InjectTwistRequest(BaseModel):
@@ -123,6 +125,16 @@ def inject_twist(season_id: int, payload: InjectTwistRequest) -> dict[str, Any]:
             involved_houseguests_json="[]",
             data_json=json.dumps({"twist_type": payload.twist_type, "target_week": payload.target_week, **payload.params}),
         )
+    logger.info(
+        "producer_injected_twist",
+        extra={
+            "context": {
+                "season_id": season_id,
+                "twist_type": payload.twist_type,
+                "target_week": payload.target_week,
+            }
+        },
+    )
     return {"season_id": season_id, "scheduled_twist": schedule[-1]}
 
 
@@ -189,6 +201,18 @@ def modify_attribute(season_id: int, payload: ModifyAttributeRequest) -> dict[st
                 }
             ),
         )
+    logger.info(
+        "producer_modified_attribute",
+        extra={
+            "context": {
+                "season_id": season_id,
+                "houseguest_id": payload.houseguest_id,
+                "attribute": attribute_name.value,
+                "new_value": payload.new_value,
+                "update_base": payload.update_base,
+            }
+        },
+    )
 
     return {
         "season_id": season_id,
@@ -229,6 +253,18 @@ def force_nomination(season_id: int, payload: ForceNominationRequest) -> dict[st
     }
     config["forced_nominations"] = forced
     _save_season_config(season_id, config)
+    logger.info(
+        "producer_forced_nomination",
+        extra={
+            "context": {
+                "season_id": season_id,
+                "week_number": target_week,
+                "hoh_id": payload.hoh_id,
+                "nominee_1_id": payload.nominee_1_id,
+                "nominee_2_id": payload.nominee_2_id,
+            }
+        },
+    )
     return {"season_id": season_id, "week_number": target_week, "forced_nomination": forced[str(target_week)]}
 
 
@@ -273,6 +309,16 @@ def trigger_event(season_id: int, payload: TriggerEventRequest) -> dict[str, Any
                     source_event_id=event_id,
                     connection=connection,
                 )
+    logger.info(
+        "producer_triggered_event",
+        extra={
+            "context": {
+                "season_id": season_id,
+                "event_type": normalized_event_type,
+                "targets": payload.involved_houseguest_ids,
+            }
+        },
+    )
 
     return {
         "season_id": season_id,
@@ -340,6 +386,19 @@ def adjust_probability(season_id: int, payload: AdjustProbabilityRequest) -> dic
                 }
             ),
         )
+    logger.info(
+        "producer_adjusted_probability",
+        extra={
+            "context": {
+                "season_id": season_id,
+                "houseguest_id": payload.houseguest_id,
+                "category": payload.competition_category,
+                "mapped_stat": stat_name.value,
+                "magnitude": modifier.magnitude,
+                "duration_days": payload.duration_days,
+            }
+        },
+    )
 
     return {
         "season_id": season_id,

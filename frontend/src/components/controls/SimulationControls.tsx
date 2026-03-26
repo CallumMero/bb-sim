@@ -114,6 +114,7 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
         <p>Current phase: {currentPhase}</p>
         <p>Current day: {currentDay}</p>
       </div>
+      {requestInFlight && <p className="panel-subtle">Applying simulation action...</p>}
     </div>
   );
 }

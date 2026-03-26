@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import logging
 from pathlib import Path
+import time
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from backend.app.api.routes_competition import router as competition_router
 from backend.app.api.routes_houseguest import router as houseguest_router
@@ -15,16 +19,31 @@ from backend.app.api.routes_relationship import router as relationship_router
 from backend.app.api.routes_season import router as season_router
 from backend.app.api.websocket import ConnectionManager, router as websocket_router
 from backend.app.config import get_settings
+from backend.app.logging_utils import configure_logging
 from backend.db.migrations import init_database
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
     """Initialize database and app-scoped runtime state at startup."""
     settings = get_settings()
+    configure_logging(settings.log_level)
+    logger.info(
+        "backend_starting",
+        extra={
+            "context": {
+                "database_path": str(Path(settings.database_path).expanduser().resolve()),
+                "cors_origins": settings.cors_origins,
+            }
+        },
+    )
     init_database(str(Path(settings.database_path).expanduser().resolve()))
     app.state.connection_manager = ConnectionManager()
+    logger.info("backend_started")
     yield
+    logger.info("backend_shutdown")
 
 
 def create_app() -> FastAPI:
@@ -43,6 +62,96 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def request_logging_middleware(request: Request, call_next):  # type: ignore[no-untyped-def]
+        """Log request metadata and latency for every HTTP call."""
+        started_at = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            elapsed_ms = (time.perf_counter() - started_at) * 1000.0
+            logger.exception(
+                "request_failed",
+                extra={
+                    "context": {
+                        "method": request.method,
+                        "path": request.url.path,
+                        "query": str(request.url.query),
+                        "duration_ms": round(elapsed_ms, 2),
+                    }
+                },
+            )
+            raise
+
+        elapsed_ms = (time.perf_counter() - started_at) * 1000.0
+        response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
+        logger.info(
+            "request_completed",
+            extra={
+                "context": {
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": response.status_code,
+                    "duration_ms": round(elapsed_ms, 2),
+                }
+            },
+        )
+        return response
+
+    @app.exception_handler(HTTPException)
+    async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
+        """Normalize HTTPException responses into a predictable JSON shape."""
+        logger.warning(
+            "http_exception",
+            extra={
+                "context": {
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": exc.status_code,
+                    "detail": exc.detail,
+                }
+            },
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail, "error_type": "http_error"},
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+        """Normalize request validation failures."""
+        logger.warning(
+            "request_validation_failed",
+            extra={
+                "context": {
+                    "method": request.method,
+                    "path": request.url.path,
+                    "errors": exc.errors(),
+                }
+            },
+        )
+        return JSONResponse(
+            status_code=422,
+            content={"detail": exc.errors(), "error_type": "validation_error"},
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        """Return a consistent 500 response while preserving structured logs."""
+        logger.exception(
+            "unhandled_exception",
+            extra={
+                "context": {
+                    "method": request.method,
+                    "path": request.url.path,
+                }
+            },
+        )
+        return JSONResponse(
+            status_code=500,
+            content={"detail": "Internal server error.", "error_type": "internal_error"},
+        )
 
     app.include_router(season_router)
     app.include_router(houseguest_router)

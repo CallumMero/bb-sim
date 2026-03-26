@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { LoadingState } from "../components/system/LoadingState";
 import { getCompetitions, getRelationships, getSeasonState } from "../services/api";
 import type { Competition, Relationship, SeasonStateResponse } from "../types/simulation";
+
+const SeasonStatsCharts = lazy(() =>
+  import("../components/stats/SeasonStatsCharts").then((module) => ({ default: module.SeasonStatsCharts })),
+);
 
 export function SeasonStatsPage() {
   const params = useParams();
@@ -11,19 +15,34 @@ export function SeasonStatsPage() {
   const [seasonState, setSeasonState] = useState<SeasonStateResponse | null>(null);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadStats = useCallback(async (targetSeasonId: number): Promise<void> => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [state, comps, rels] = await Promise.all([
+        getSeasonState(targetSeasonId),
+        getCompetitions(targetSeasonId),
+        getRelationships(targetSeasonId),
+      ]);
+      setSeasonState(state);
+      setCompetitions(comps);
+      setRelationships(rels);
+    } catch (caughtError: unknown) {
+      setError(caughtError instanceof Error ? caughtError.message : "Failed to load season stats.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!Number.isFinite(seasonId) || seasonId <= 0) {
       return;
     }
-    void Promise.all([getSeasonState(seasonId), getCompetitions(seasonId), getRelationships(seasonId)]).then(
-      ([state, comps, rels]) => {
-        setSeasonState(state);
-        setCompetitions(comps);
-        setRelationships(rels);
-      },
-    );
-  }, [seasonId]);
+    void loadStats(seasonId);
+  }, [loadStats, seasonId]);
 
   const compWinsData = useMemo(() => {
     if (seasonState === null) {
@@ -70,37 +89,26 @@ export function SeasonStatsPage() {
           Back to Dashboard
         </Link>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      {error !== null && (
         <section className="card-shell p-3">
-          <h2 className="panel-title mb-2">Competition Wins</h2>
-          <div className="h-[320px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={compWinsData}>
-                <CartesianGrid stroke="#33415a" strokeDasharray="3 3" />
-                <XAxis dataKey="name" hide />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="wins" fill="#f3b543" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <p className="text-sm text-[var(--accent-rose)]">{error}</p>
         </section>
-
+      )}
+      {loading ? (
         <section className="card-shell p-3">
-          <h2 className="panel-title mb-2">Relationship Averages</h2>
-          <div className="h-[320px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={relationshipTrend}>
-                <CartesianGrid stroke="#33415a" strokeDasharray="3 3" />
-                <XAxis dataKey="metric" />
-                <YAxis />
-                <Tooltip />
-                <Line dataKey="value" stroke="#2ec4b6" strokeWidth={3} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <LoadingState label="Loading season stats..." />
         </section>
-      </div>
+      ) : (
+        <Suspense
+          fallback={(
+            <section className="card-shell p-3">
+              <LoadingState label="Loading charts..." />
+            </section>
+          )}
+        >
+          <SeasonStatsCharts compWinsData={compWinsData} relationshipTrend={relationshipTrend} />
+        </Suspense>
+      )}
     </div>
   );
 }

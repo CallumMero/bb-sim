@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from pathlib import Path
 import random
 from typing import Any
@@ -21,6 +22,7 @@ from backend.app.engine.season_manager import (
 from backend.app.models.season import Season, SeasonStatus
 
 router = APIRouter(prefix="/api/seasons", tags=["seasons"])
+logger = logging.getLogger(__name__)
 
 
 class CreateSeasonRequest(BaseModel):
@@ -194,6 +196,16 @@ def create_season_endpoint(payload: CreateSeasonRequest = Body(default_factory=C
     config["name"] = payload.name
     config["houseguest_count"] = payload.houseguest_count
     season = create_season(config, db_path=_db_path(), rng=random.Random())
+    logger.info(
+        "season_created",
+        extra={
+            "context": {
+                "season_id": season.id,
+                "name": season.name,
+                "houseguest_count": season.houseguest_count,
+            }
+        },
+    )
     return get_season_state(season.id, db_path=_db_path())
 
 
@@ -241,6 +253,7 @@ async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
         )
 
     async with lock:
+        logger.info("advance_week_started", extra={"context": {"season_id": season_id}})
         callback = _event_callback_factory(request, season_id)
         await request.app.state.connection_manager.broadcast(
             season_id,
@@ -255,6 +268,10 @@ async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
         )
         week_detail = _serialize_week_detail(season_id, week.week_number, _db_path())
         _set_week_pacing_state(request, season_id, week_detail)
+        logger.info(
+            "advance_week_completed",
+            extra={"context": {"season_id": season_id, "week_number": week.week_number}},
+        )
         return week_detail
 
 
@@ -270,6 +287,7 @@ async def run_full(season_id: int, request: Request) -> dict[str, Any]:
         )
 
     async with lock:
+        logger.info("run_full_started", extra={"context": {"season_id": season_id}})
         callback = _event_callback_factory(request, season_id)
         await request.app.state.connection_manager.broadcast(
             season_id,
@@ -283,6 +301,16 @@ async def run_full(season_id: int, request: Request) -> dict[str, Any]:
             event_callback=callback,
         )
         state = get_season_state(season_id, db_path=_db_path())
+        logger.info(
+            "run_full_completed",
+            extra={
+                "context": {
+                    "season_id": season_id,
+                    "winner_id": finale.get("winner_id"),
+                    "current_week": state["season"]["current_week"],
+                }
+            },
+        )
         return {"finale": finale, "state": state}
 
 

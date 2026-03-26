@@ -3,14 +3,36 @@ import { Navigate, Route, BrowserRouter as Router, Routes } from "react-router-d
 import { DashboardPage } from "./pages/Dashboard";
 import { SeasonSetupPage } from "./pages/SeasonSetup";
 import { SeasonStatsPage } from "./pages/SeasonStats";
+import { ErrorBoundary } from "./components/system/ErrorBoundary";
 
 function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<SeasonSetupPage />} />
-        <Route path="/dashboard/:seasonId" element={<DashboardPage />} />
-        <Route path="/stats/:seasonId" element={<SeasonStatsPage />} />
+        <Route
+          path="/"
+          element={(
+            <ErrorBoundary fallbackTitle="Setup Error">
+              <SeasonSetupPage />
+            </ErrorBoundary>
+          )}
+        />
+        <Route
+          path="/dashboard/:seasonId"
+          element={(
+            <ErrorBoundary fallbackTitle="Dashboard Error">
+              <DashboardPage />
+            </ErrorBoundary>
+          )}
+        />
+        <Route
+          path="/stats/:seasonId"
+          element={(
+            <ErrorBoundary fallbackTitle="Stats Error">
+              <SeasonStatsPage />
+            </ErrorBoundary>
+          )}
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Router>

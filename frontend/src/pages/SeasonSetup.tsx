@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { LoadingState } from "../components/system/LoadingState";
 import { createSeason, listSeasons } from "../services/api";
 import type { SeasonMeta } from "../types/simulation";
 
@@ -10,9 +11,14 @@ export function SeasonSetupPage() {
   const [houseguestCount, setHouseguestCount] = useState(14);
   const [loading, setLoading] = useState(false);
   const [recentSeasons, setRecentSeasons] = useState<SeasonMeta[]>([]);
+  const [recentLoading, setRecentLoading] = useState(false);
 
   useEffect(() => {
-    void listSeasons().then(setRecentSeasons).catch(() => setRecentSeasons([]));
+    setRecentLoading(true);
+    void listSeasons()
+      .then(setRecentSeasons)
+      .catch(() => setRecentSeasons([]))
+      .finally(() => setRecentLoading(false));
   }, []);
 
   const submit = async (): Promise<void> => {
@@ -70,20 +76,26 @@ export function SeasonSetupPage() {
         <section className="card-shell p-5">
           <h2 className="panel-title mb-2">Recent Seasons</h2>
           <div className="soft-scrollbar max-h-[420px] space-y-2 overflow-y-auto pr-1">
-            {recentSeasons.map((season) => (
-              <button
-                key={season.id}
-                type="button"
-                onClick={() => navigate(`/dashboard/${season.id}`)}
-                className="w-full rounded-lg border border-[var(--line)] bg-[rgba(24,29,41,0.6)] p-3 text-left hover:border-[var(--accent-cyan)]"
-              >
-                <p className="font-semibold">{season.name}</p>
-                <p className="panel-subtle">
-                  Week {season.current_week} | {season.status}
-                </p>
-              </button>
-            ))}
-            {recentSeasons.length === 0 && <p className="panel-subtle">No seasons yet. Start one now.</p>}
+            {recentLoading ? (
+              <LoadingState label="Loading seasons..." />
+            ) : (
+              <>
+                {recentSeasons.map((season) => (
+                  <button
+                    key={season.id}
+                    type="button"
+                    onClick={() => navigate(`/dashboard/${season.id}`)}
+                    className="w-full rounded-lg border border-[var(--line)] bg-[rgba(24,29,41,0.6)] p-3 text-left hover:border-[var(--accent-cyan)]"
+                  >
+                    <p className="font-semibold">{season.name}</p>
+                    <p className="panel-subtle">
+                      Week {season.current_week} | {season.status}
+                    </p>
+                  </button>
+                ))}
+                {recentSeasons.length === 0 && <p className="panel-subtle">No seasons yet. Start one now.</p>}
+              </>
+            )}
           </div>
         </section>
       </div>
