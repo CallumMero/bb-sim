@@ -27,6 +27,7 @@ class Alliance(BaseModel):
     strength: float
     secrecy: float
     status: AllianceStatus = AllianceStatus.ACTIVE
+    dissolved_week: int | None = Field(default=None, ge=1)
 
     @property
     def size(self) -> int:
@@ -37,6 +38,11 @@ class Alliance(BaseModel):
     def is_active(self) -> bool:
         """Return True when the alliance is active."""
         return self.status == AllianceStatus.ACTIVE
+
+    @property
+    def is_dissolved(self) -> bool:
+        """Return True when the alliance has been dissolved."""
+        return self.status == AllianceStatus.DISSOLVED
 
     @property
     def is_exposed(self) -> bool:

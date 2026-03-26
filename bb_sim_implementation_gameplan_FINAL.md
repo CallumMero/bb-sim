@@ -1194,35 +1194,37 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 10.1 Create backend/engine/alliances.py
 
-- [ ] 1. **check_alliance_formation_probability(houseguests, relationships, similarity_bonuses):** For each potential grouping of 2--5 houseguests where mutual Trust exceeds a threshold (e.g., 30) and at least one member has Game Awareness \> 55, calculate a formation probability using the alliance_formation context weights. Run the probability roll. If successful, form the alliance.
+- [x] 1. **check_alliance_formation_probability(houseguests, relationships, similarity_bonuses):** For each potential grouping of 2--5 houseguests where mutual Trust exceeds a threshold (e.g., 30) and at least one member has Game Awareness \> 55, calculate a formation probability using the alliance_formation context weights. Run the probability roll. If successful, form the alliance.
 
-- [ ] 2. **form_alliance(member_ids, season_id, week_number):** Create the alliance record with generated name, initial strength (average mutual Trust), initial secrecy (minimum Deceptiveness in the group). Insert into alliances and alliance_members tables. Create an ALLIANCE_FORMED event.
+- [x] 2. **form_alliance(member_ids, season_id, week_number):** Create the alliance record with generated name, initial strength (average mutual Trust), initial secrecy (minimum Deceptiveness in the group). Insert into alliances and alliance_members tables. Create an ALLIANCE_FORMED event.
 
-- [ ] 3. **update_alliance_strength(alliance, relationships):** Recalculate strength as the average Trust and Strategic Assessment across all member pairs.
+- [x] 3. **update_alliance_strength(alliance, relationships):** Recalculate strength as the average Trust and Strategic Assessment across all member pairs.
 
-- [ ] 4. **check_secrecy(alliance, all_houseguests, relationships):** Each week, check if the alliance is discovered. Probability of exposure = (1 - min_member_deceptiveness/100) \* (avg_house_perceptiveness/100). Run probability roll. If exposed, reduce secrecy to 0 and create an event.
+- [x] 4. **check_secrecy(alliance, all_houseguests, relationships):** Each week, check if the alliance is discovered. Probability of exposure = (1 - min_member_deceptiveness/100) \* (avg_house_perceptiveness/100). Run probability roll. If exposed, reduce secrecy to 0 and create an event.
 
-- [ ] 5. **check_fracture(alliance, relationships):** If any member's Trust in another member drops below a threshold, calculate a fracture probability. If the roll succeeds, flag the member as "wavering" which increases their betrayal probability.
+- [x] 5. **check_fracture(alliance, relationships):** If any member's Trust in another member drops below a threshold, calculate a fracture probability. If the roll succeeds, flag the member as "wavering" which increases their betrayal probability.
 
-- [ ] 6. **dissolve_alliance(alliance_id, week_number):** Set status to dissolved, record dissolved_week, create ALLIANCE_DISSOLVED event.
+- [x] 6. **dissolve_alliance(alliance_id, week_number):** Set status to dissolved, record dissolved_week, create ALLIANCE_DISSOLVED event.
 
 +---------------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                              |
 |                                                                                                                           |
 | *Do not proceed to the next section until ALL of the following pass:*                                                     |
 |                                                                                                                           |
-| > [ ] Alliance formation between 3 houseguests with Trust \> 30 and one with Game Awareness \> 55 has a nonzero probability |
+| > [x] Alliance formation between 3 houseguests with Trust \> 30 and one with Game Awareness \> 55 has a nonzero probability |
 | >                                                                                                                         |
-| > [ ] Formed alliance appears in database with correct member count and initial strength                                    |
+| > [x] Formed alliance appears in database with correct member count and initial strength                                    |
 | >                                                                                                                         |
-| > [ ] Alliance secrecy uses the minimum Deceptiveness of any member                                                         |
+| > [x] Alliance secrecy uses the minimum Deceptiveness of any member                                                         |
 | >                                                                                                                         |
-| > [ ] check_secrecy returns a probability that increases when alliance members have low Deceptiveness                       |
+| > [x] check_secrecy returns a probability that increases when alliance members have low Deceptiveness                       |
 | >                                                                                                                         |
-| > [ ] Dissolving an alliance creates an event and updates the database                                                      |
+| > [x] Dissolving an alliance creates an event and updates the database                                                      |
 | >                                                                                                                         |
-| > [ ] git commit this section                                                                                               |
+| > [x] git commit this section                                                                                               |
 +---------------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 10 STATUS:** [x] Complete - alliance engine, persistence, secrecy/fracture logic, and all Section 10 validation checks are complete.
 
 **SECTION 11 --- Competition System & Resolution**
 
