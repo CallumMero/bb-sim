@@ -1314,33 +1314,35 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 13.1 Create backend/engine/voting.py
 
-- [ ] 1. **calculate_vote_probability(voter, nominee_a, nominee_b, relationships, alliances, campaign_effectiveness):** Calculate the probability of voter voting to evict nominee_a vs. nominee_b using the vote_decision context weights. Factors: Alliance loyalty (is one nominee in voter's alliance?), Strategic Assessment (which nominee is a bigger threat?), Personal Affinity (who does voter like more?), Trust (who does voter trust more?), Campaign effectiveness (how well did each nominee campaign? --- based on Persuasion + Charisma), Self-preservation (which vote keeps voter safest?). Return (prob_evict_a, prob_evict_b) summing to 1.0.
+- [x] 1. **calculate_vote_probability(voter, nominee_a, nominee_b, relationships, alliances, campaign_effectiveness):** Calculate the probability of voter voting to evict nominee_a vs. nominee_b using the vote_decision context weights. Factors: Alliance loyalty (is one nominee in voter's alliance?), Strategic Assessment (which nominee is a bigger threat?), Personal Affinity (who does voter like more?), Trust (who does voter trust more?), Campaign effectiveness (how well did each nominee campaign? --- based on Persuasion + Charisma), Self-preservation (which vote keeps voter safest?). Return (prob_evict_a, prob_evict_b) summing to 1.0.
 
-- [ ] 2. **cast_vote(voter, nominee_a, nominee_b, \...):** Call calculate_vote_probability, then run a probability roll. Record the vote in the database with probabilities and roll value. Return the vote result.
+- [x] 2. **cast_vote(voter, nominee_a, nominee_b, \...):** Call calculate_vote_probability, then run a probability roll. Record the vote in the database with probabilities and roll value. Return the vote result.
 
-- [ ] 3. **run_eviction_vote(voters, nominee_a, nominee_b, \...):** Cast votes for all eligible voters. Tally results. Determine who is evicted (majority rules; HoH breaks ties). Return full vote breakdown.
+- [x] 3. **run_eviction_vote(voters, nominee_a, nominee_b, \...):** Cast votes for all eligible voters. Tally results. Determine who is evicted (majority rules; HoH breaks ties). Return full vote breakdown.
 
-- [ ] 4. **calculate_campaign_effectiveness(nominee, voters, relationships):** Based on nominee's Persuasion and Charisma, calculate how effectively they campaign. Higher Persuasion = higher probability of shifting votes. This runs during the Campaign Period and can modify voter probabilities.
+- [x] 4. **calculate_campaign_effectiveness(nominee, voters, relationships):** Based on nominee's Persuasion and Charisma, calculate how effectively they campaign. Higher Persuasion = higher probability of shifting votes. This runs during the Campaign Period and can modify voter probabilities.
 
 +---------------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                              |
 |                                                                                                                           |
 | *Do not proceed to the next section until ALL of the following pass:*                                                     |
 |                                                                                                                           |
-| > [ ] A voter in an alliance with nominee_a has a lower probability of evicting nominee_a                                   |
+| > [x] A voter in an alliance with nominee_a has a lower probability of evicting nominee_a                                   |
 | >                                                                                                                         |
-| > [ ] Vote probabilities for each voter sum to 1.0                                                                          |
+| > [x] Vote probabilities for each voter sum to 1.0                                                                          |
 | >                                                                                                                         |
-| > [ ] Run 10,000 votes for one voter with fixed inputs and verify vote percentages match calculated probabilities within 2% |
+| > [x] Run 10,000 votes for one voter with fixed inputs and verify vote percentages match calculated probabilities within 2% |
 | >                                                                                                                         |
-| > [ ] run_eviction_vote correctly tallies all votes and determines the evictee by majority                                  |
+| > [x] run_eviction_vote correctly tallies all votes and determines the evictee by majority                                  |
 | >                                                                                                                         |
-| > [ ] HoH tiebreaker works correctly when votes are tied                                                                    |
+| > [x] HoH tiebreaker works correctly when votes are tied                                                                    |
 | >                                                                                                                         |
-| > [ ] All votes are recorded in the database with probability breakdowns                                                    |
+| > [x] All votes are recorded in the database with probability breakdowns                                                    |
 | >                                                                                                                         |
-| > [ ] git commit this section                                                                                               |
+| > [x] git commit this section                                                                                               |
 +---------------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 13 STATUS:** [x] Complete - vote probability engine, campaign influence, vote persistence, tiebreak logic, and all Section 13 validation checks are complete.
 
 **SECTION 14 --- Temporary Modifier System**
 
