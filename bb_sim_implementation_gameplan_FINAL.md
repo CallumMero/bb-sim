@@ -1232,11 +1232,11 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 11.1 Create backend/engine/competitions.py
 
-- [ ] 1. **select_competition_category(season, week):** Randomly select a category with weighted probabilities, avoiding repeats of the same category in consecutive weeks. Return a CompetitionCategory.
+- [x] 1. **select_competition_category(season, week):** Randomly select a category with weighted probabilities, avoiding repeats of the same category in consecutive weeks. Return a CompetitionCategory.
 
-- [ ] 2. **get_eligible_competitors(houseguests, comp_type, week):** Filter active houseguests based on rules. For HOH: exclude outgoing HoH. For VETO: HoH + nominees + 3 random draws.
+- [x] 2. **get_eligible_competitors(houseguests, comp_type, week):** Filter active houseguests based on rules. For HOH: exclude outgoing HoH. For VETO: HoH + nominees + 3 random draws.
 
-- [ ] 3. **resolve_competition(competitors, category, modifier_map):** This is the main function. Steps:
+- [x] 3. **resolve_competition(competitors, category, modifier_map):** This is the main function. Steps:
 
     -   Call get_competition_scores() from the attributes module to get raw scores for each competitor.
 
@@ -1250,27 +1250,29 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
     -   Return the Competition object (which the UI will use to populate the spinning wheel).
 
-- [ ] 4. **generate_competition_event(competition):** Create a COMPETITION event with the full results as event data.
+- [x] 4. **generate_competition_event(competition):** Create a COMPETITION event with the full results as event data.
 
 +-------------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                            |
 |                                                                                                                         |
 | *Do not proceed to the next section until ALL of the following pass:*                                                   |
 |                                                                                                                         |
-| > [ ] resolve_competition with 6 competitors produces a probability distribution summing to 1.0                           |
+| > [x] resolve_competition with 6 competitors produces a probability distribution summing to 1.0                           |
 | >                                                                                                                       |
-| > [ ] Every competitor has a probability \>= 0.03 (the floor)                                                             |
+| > [x] Every competitor has a probability \>= 0.03 (the floor)                                                             |
 | >                                                                                                                       |
-| > [ ] The winner is one of the eligible competitors                                                                       |
+| > [x] The winner is one of the eligible competitors                                                                       |
 | >                                                                                                                       |
-| > [ ] Competition and CompetitionEntry records are persisted correctly                                                    |
+| > [x] Competition and CompetitionEntry records are persisted correctly                                                    |
 | >                                                                                                                       |
-| > [ ] select_competition_category never repeats the same category in consecutive weeks                                    |
+| > [x] select_competition_category never repeats the same category in consecutive weeks                                    |
 | >                                                                                                                       |
-| > [ ] Run 1000 competitions with fixed attributes and verify winner distribution matches expected probabilities within 3% |
+| > [x] Run 1000 competitions with fixed attributes and verify winner distribution matches expected probabilities within 3% |
 | >                                                                                                                       |
-| > [ ] git commit this section                                                                                             |
+| > [x] git commit this section                                                                                             |
 +-------------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 11 STATUS:** [x] Complete - competition category selection, eligibility logic, resolver persistence, and all Section 11 validation checks are complete.
 
 **SECTION 12 --- Nomination & Veto Logic**
 
