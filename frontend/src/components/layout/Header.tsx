@@ -1,0 +1,28 @@
+import { Link } from "react-router-dom";
+
+interface HeaderProps {
+  seasonName: string;
+  currentWeek: number;
+  remainingCount: number;
+  simulationStatus: string;
+}
+
+export function Header({ seasonName, currentWeek, remainingCount, simulationStatus }: HeaderProps) {
+  return (
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
+      <div>
+        <h1 className="brand-heading text-3xl text-[var(--text-main)]">{seasonName}</h1>
+        <p className="panel-subtle">Week {currentWeek} | {remainingCount} remaining</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="chip chip-safe">{simulationStatus}</span>
+        <Link
+          to="/"
+          className="rounded-md border border-[var(--line)] px-3 py-1 text-sm text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
+        >
+          New Season
+        </Link>
+      </div>
+    </header>
+  );
+}

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from random import Random
 import sqlite3
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 from backend.app.database import get_connection, transaction
 from backend.app.engine.probability import calculate_probability_distribution, weighted_random_select
@@ -25,6 +25,7 @@ from backend.db.migrations import init_database
 from backend.db.queries import get_season as get_season_row, insert_season
 
 DEFAULT_FINALE_THRESHOLD: int = 2
+EventCallback = Callable[[str, dict[str, Any]], None]
 
 
 def _load_houseguests(connection: sqlite3.Connection, season_id: int) -> list[Houseguest]:
@@ -238,6 +239,8 @@ def create_season(
     season_config.setdefault("animation_enabled", True)
     season_config.setdefault("llm_enabled", False)
     season_config.setdefault("finale_threshold", DEFAULT_FINALE_THRESHOLD)
+    season_config.setdefault("twist_schedule", [])
+    season_config.setdefault("forced_nominations", {})
 
     if db_path is None:
         from backend.app.database import get_db_path
@@ -289,6 +292,7 @@ def run_next_week(
     *,
     db_path: str | Path | None = None,
     rng: Random | None = None,
+    event_callback: EventCallback | None = None,
 ) -> Week:
     """Advance one week and return the completed Week model."""
     random_generator = rng or Random()
@@ -305,6 +309,7 @@ def run_next_week(
             connection=connection,
             rng=random_generator,
             similarity_bonuses=similarity_map,
+            event_callback=event_callback,
         )
         season.current_week = week_number
         season.houseguests = season_state.houseguests
@@ -344,6 +349,7 @@ def run_finale(
     *,
     db_path: str | Path | None = None,
     rng: Random | None = None,
+    event_callback: EventCallback | None = None,
 ) -> dict[str, Any]:
     """Resolve jury vote and declare winner."""
     random_generator = rng or Random()
@@ -461,12 +467,18 @@ def run_finale(
             (SeasonStatus.COMPLETE.value, season.id),
         )
 
-    return {
+    result = {
         "winner_id": winner_id,
         "runner_up_id": runner_up_id,
         "jury_tally": dict(jury_tally),
         "jury_votes": jury_vote_rows,
     }
+    if event_callback is not None:
+        event_callback(
+            "season_complete",
+            {"season_id": season.id, **result},
+        )
+    return result
 
 
 def run_full_season(
@@ -474,6 +486,7 @@ def run_full_season(
     *,
     db_path: str | Path | None = None,
     rng: Random | None = None,
+    event_callback: EventCallback | None = None,
 ) -> dict[str, Any]:
     """Run weeks until finale threshold is reached, then resolve finale."""
     random_generator = rng or Random()
@@ -487,9 +500,19 @@ def run_full_season(
             connection.close()
         if active_count <= finale_threshold:
             break
-        run_next_week(season, db_path=db_path, rng=random_generator)
+        run_next_week(
+            season,
+            db_path=db_path,
+            rng=random_generator,
+            event_callback=event_callback,
+        )
 
-    finale_result = run_finale(season, db_path=db_path, rng=random_generator)
+    finale_result = run_finale(
+        season,
+        db_path=db_path,
+        rng=random_generator,
+        event_callback=event_callback,
+    )
     return finale_result
 
 

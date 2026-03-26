@@ -1,0 +1,72 @@
+import { useMemo } from "react";
+
+import { AttributeBar } from "./AttributeBar";
+import type { Houseguest, Relationship } from "../../types/simulation";
+
+interface ProfileModalProps {
+  open: boolean;
+  houseguest: Houseguest | null;
+  relationships: Relationship[];
+  onClose: () => void;
+}
+
+export function ProfileModal({ open, houseguest, relationships, onClose }: ProfileModalProps) {
+  const relationshipRows = useMemo(() => {
+    if (houseguest === null) {
+      return [];
+    }
+    return relationships.filter((relationship) => relationship.houseguest_a_id === houseguest.id);
+  }, [houseguest, relationships]);
+
+  if (!open || houseguest === null) {
+    return null;
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+      <div className="card-shell soft-scrollbar max-h-[88vh] w-full max-w-3xl overflow-y-auto p-5">
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-2xl font-semibold">{houseguest.name}</h3>
+            <p className="panel-subtle">
+              {houseguest.archetype} | {houseguest.age} | {houseguest.hometown} | {houseguest.occupation}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="rounded border border-[var(--line)] px-2 py-1 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)]"
+            onClick={onClose}
+          >
+            Close
+          </button>
+        </div>
+
+        <section className="mb-5">
+          <h4 className="panel-title mb-2">Attributes</h4>
+          <div className="grid gap-2 md:grid-cols-2">
+            {Object.entries(houseguest.attributes).map(([name, value]) => (
+              <AttributeBar key={name} label={name} value={Number(value.effective_value)} />
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h4 className="panel-title mb-2">3-Scale Relationships</h4>
+          <div className="space-y-2">
+            {relationshipRows.map((relationship) => (
+              <div
+                key={`${relationship.houseguest_a_id}-${relationship.houseguest_b_id}`}
+                className="rounded-lg border border-[var(--line)] bg-[rgba(35,42,56,0.55)] p-2 text-sm"
+              >
+                <p className="panel-subtle">Target HG #{relationship.houseguest_b_id}</p>
+                <p>Personal: {relationship.personal_affinity.toFixed(1)}</p>
+                <p>Strategic: {relationship.strategic_assessment.toFixed(1)}</p>
+                <p>Trust: {relationship.trust.toFixed(1)}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

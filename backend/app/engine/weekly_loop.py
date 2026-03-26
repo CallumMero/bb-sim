@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from random import Random
 import sqlite3
-from typing import Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from backend.app.engine.competitions import (
     generate_competition_event,
@@ -14,7 +14,7 @@ from backend.app.engine.competitions import (
     select_competition_category,
 )
 from backend.app.engine.modifiers import apply_modifier, get_active_modifiers
-from backend.app.engine.narrative import generate_narrative
+from backend.app.engine.narrative import generate_confessional, generate_narrative
 from backend.app.engine.nominations import (
     calculate_veto_decision_probability,
     select_nominees,
@@ -23,6 +23,7 @@ from backend.app.engine.nominations import (
 from backend.app.engine.probability import weighted_random_select
 from backend.app.engine.relationships import apply_event_to_relationships, update_relationship
 from backend.app.engine.social import simulate_day
+from backend.app.engine.twists import create_twist, resolve_twist_schedule_entries
 from backend.app.engine.voting import (
     calculate_campaign_effectiveness,
     run_eviction_vote,
@@ -37,6 +38,8 @@ from backend.app.models.relationship import RelationshipNetwork
 from backend.app.models.season import Season
 from backend.app.models.week import Week, WeekStatus
 from backend.db.queries import insert_event
+
+EventCallback = Callable[[str, dict[str, Any]], None]
 
 
 def _load_active_alliances(connection: sqlite3.Connection, season_id: int) -> list[Alliance]:
@@ -258,6 +261,7 @@ def run_week(
     connection: sqlite3.Connection,
     rng: Random,
     similarity_bonuses: Mapping[tuple[int, int], float] | None = None,
+    event_callback: EventCallback | None = None,
 ) -> Week:
     """
     Execute the full 10-phase weekly loop and return completed Week state.
@@ -280,6 +284,38 @@ def run_week(
     events: list[Event] = []
     houseguest_lookup = {houseguest.id: houseguest for houseguest in season.houseguests}
     day_cursor = 1
+    scheduled_twist_entries = resolve_twist_schedule_entries(season.config, week_number)
+    active_twists: dict[str, tuple[object, dict[str, Any], dict[str, Any]]] = {}
+
+    for twist_entry in scheduled_twist_entries:
+        try:
+            twist = create_twist(twist_entry["type"])
+        except ValueError:
+            continue
+        activation_result = twist.activate(
+            season,
+            week,
+            connection=connection,
+            rng=rng,
+            params=twist_entry.get("params", {}),
+        )
+        active_twists[twist_entry["type"]] = (twist, twist_entry.get("params", {}), activation_result)
+        if event_callback is not None:
+            event_callback(
+                "twist_activated",
+                {
+                    "season_id": season.id,
+                    "week_number": week_number,
+                    "twist_type": twist_entry["type"],
+                    "activation": activation_result,
+                },
+            )
+
+    if event_callback is not None:
+        event_callback(
+            "week_started",
+            {"season_id": season.id, "week_number": week_number},
+        )
 
     # Phase 1: HoH competition.
     hoh_category = select_competition_category(season, week_number, rng=rng, connection=connection)
@@ -300,6 +336,20 @@ def run_week(
         connection=connection,
         rng=rng,
     )
+    if event_callback is not None:
+        event_callback(
+            "probability_distribution",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "competition_type": CompetitionType.HOH.value,
+                "category": hoh_category.value,
+                "distribution": [
+                    {"houseguest_id": houseguest_id, "probability": probability}
+                    for houseguest_id, probability in hoh_result.probability_distribution
+                ],
+            },
+        )
     week.hoh_id = hoh_result.competition.winner_id
     _persist_week_state(connection, week)
     hoh_event = generate_competition_event(
@@ -309,6 +359,35 @@ def run_week(
         connection=connection,
     )
     events.append(hoh_event)
+    if event_callback is not None:
+        event_callback(
+            "competition_result",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "event": hoh_event.model_dump(mode="json"),
+            },
+        )
+    if "pandoras_box" in active_twists:
+        pandoras_twist, params, _ = active_twists["pandoras_box"]
+        pandoras_result = pandoras_twist.resolve(
+            season,
+            week,
+            relationships=relationships,
+            connection=connection,
+            rng=rng,
+            params=params,
+        )
+        if event_callback is not None:
+            event_callback(
+                "twist_activated",
+                {
+                    "season_id": season.id,
+                    "week_number": week_number,
+                    "twist_type": "pandoras_box",
+                    "result": pandoras_result,
+                },
+            )
     apply_event_to_relationships(hoh_event, season.houseguests, relationships, rng=rng, connection=connection)
     generate_narrative(
         event=hoh_event,
@@ -316,6 +395,23 @@ def run_week(
         connection=connection,
         rng=rng,
     )
+    hoh_winner = _get_houseguest_by_id(season.houseguests, week.hoh_id)
+    confessional_text = generate_confessional(
+        houseguest=hoh_winner,
+        event=hoh_event,
+        connection=connection,
+        rng=rng,
+    )
+    if event_callback is not None:
+        event_callback(
+            "confessional",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "houseguest_id": hoh_winner.id,
+                "content": confessional_text,
+            },
+        )
 
     # Phase 2: pre-nomination social days (1-2 days).
     pre_nom_days = rng.randint(1, 2)
@@ -323,31 +419,53 @@ def run_week(
         day_cursor += 1
         alliances = _load_active_alliances(connection, season.id)
         modifiers = _load_all_active_modifiers(connection, season.houseguests)
-        events.extend(
-            simulate_day(
-                day_number=day_cursor,
-                houseguests=season.houseguests,
-                relationships=relationships,
-                similarity_bonuses=similarity_bonuses,
-                alliances=alliances,
-                modifiers=modifiers,
-                rng=rng,
-                connection=connection,
-                season_id=season.id,
-                week_id=week.id,
-            )
+        new_social_events = simulate_day(
+            day_number=day_cursor,
+            houseguests=season.houseguests,
+            relationships=relationships,
+            similarity_bonuses=similarity_bonuses,
+            alliances=alliances,
+            modifiers=modifiers,
+            rng=rng,
+            connection=connection,
+            season_id=season.id,
+            week_id=week.id,
         )
+        events.extend(new_social_events)
+        if event_callback is not None:
+            for social_event in new_social_events:
+                if social_event.event_type not in {EventType.DIARY_ROOM, EventType.ARGUMENT, EventType.BONDING}:
+                    continue
+                event_callback(
+                    "social_event",
+                    {
+                        "season_id": season.id,
+                        "week_number": week_number,
+                        "event": social_event.model_dump(mode="json"),
+                    },
+                )
 
     # Phase 3: nomination ceremony.
     hoh_houseguest = _get_houseguest_by_id(season.houseguests, week.hoh_id)
     alliances = _load_active_alliances(connection, season.id)
-    nominee_1_id, nominee_2_id = select_nominees(
-        hoh=hoh_houseguest,
-        houseguests=season.houseguests,
-        relationships=relationships,
-        alliances=alliances,
-        rng=rng,
-    )
+    forced_nominations = season.config.get("forced_nominations", {})
+    forced_for_week = forced_nominations.get(str(week_number))
+    if forced_for_week is not None:
+        forced_hoh_id = int(forced_for_week.get("hoh_id", week.hoh_id))
+        forced_nominee_1_id = int(forced_for_week["nominee_1_id"])
+        forced_nominee_2_id = int(forced_for_week["nominee_2_id"])
+        if forced_hoh_id != week.hoh_id:
+            week.hoh_id = forced_hoh_id
+            hoh_houseguest = _get_houseguest_by_id(season.houseguests, forced_hoh_id)
+        nominee_1_id, nominee_2_id = forced_nominee_1_id, forced_nominee_2_id
+    else:
+        nominee_1_id, nominee_2_id = select_nominees(
+            hoh=hoh_houseguest,
+            houseguests=season.houseguests,
+            relationships=relationships,
+            alliances=alliances,
+            rng=rng,
+        )
     week.nominee_1_id = nominee_1_id
     week.nominee_2_id = nominee_2_id
     _persist_week_state(connection, week)
@@ -362,6 +480,36 @@ def run_week(
         data={"hoh_id": week.hoh_id, "nominee_ids": [nominee_1_id, nominee_2_id]},
     )
     events.append(nomination_event)
+    if event_callback is not None:
+        event_callback(
+            "nomination",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "event": nomination_event.model_dump(mode="json"),
+            },
+        )
+    if "hacker" in active_twists:
+        hacker_twist, params, _ = active_twists["hacker"]
+        hacker_result = hacker_twist.resolve(
+            season,
+            week,
+            relationships=relationships,
+            connection=connection,
+            rng=rng,
+            params=params,
+        )
+        _persist_week_state(connection, week)
+        if event_callback is not None:
+            event_callback(
+                "twist_activated",
+                {
+                    "season_id": season.id,
+                    "week_number": week_number,
+                    "twist_type": "hacker",
+                    "result": hacker_result,
+                },
+            )
     apply_event_to_relationships(nomination_event, season.houseguests, relationships, rng=rng, connection=connection)
     generate_narrative(
         event=nomination_event,
@@ -397,6 +545,20 @@ def run_week(
         connection=connection,
         rng=rng,
     )
+    if event_callback is not None:
+        event_callback(
+            "probability_distribution",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "competition_type": CompetitionType.VETO.value,
+                "category": veto_category.value,
+                "distribution": [
+                    {"houseguest_id": houseguest_id, "probability": probability}
+                    for houseguest_id, probability in veto_result.probability_distribution
+                ],
+            },
+        )
     week.veto_winner_id = veto_result.competition.winner_id
     _persist_week_state(connection, week)
     veto_comp_event = generate_competition_event(
@@ -406,6 +568,15 @@ def run_week(
         connection=connection,
     )
     events.append(veto_comp_event)
+    if event_callback is not None:
+        event_callback(
+            "competition_result",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "event": veto_comp_event.model_dump(mode="json"),
+            },
+        )
     apply_event_to_relationships(veto_comp_event, season.houseguests, relationships, rng=rng, connection=connection)
     generate_narrative(
         event=veto_comp_event,
@@ -501,6 +672,15 @@ def run_week(
         },
     )
     events.append(veto_event)
+    if event_callback is not None:
+        event_callback(
+            "veto_ceremony",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "event": veto_event.model_dump(mode="json"),
+            },
+        )
     apply_event_to_relationships(veto_event, season.houseguests, relationships, rng=rng, connection=connection)
     generate_narrative(
         event=veto_event,
@@ -515,20 +695,31 @@ def run_week(
         day_cursor += 1
         alliances = _load_active_alliances(connection, season.id)
         modifiers = _load_all_active_modifiers(connection, season.houseguests)
-        events.extend(
-            simulate_day(
-                day_number=day_cursor,
-                houseguests=season.houseguests,
-                relationships=relationships,
-                similarity_bonuses=similarity_bonuses,
-                alliances=alliances,
-                modifiers=modifiers,
-                rng=rng,
-                connection=connection,
-                season_id=season.id,
-                week_id=week.id,
-            )
+        new_social_events = simulate_day(
+            day_number=day_cursor,
+            houseguests=season.houseguests,
+            relationships=relationships,
+            similarity_bonuses=similarity_bonuses,
+            alliances=alliances,
+            modifiers=modifiers,
+            rng=rng,
+            connection=connection,
+            season_id=season.id,
+            week_id=week.id,
         )
+        events.extend(new_social_events)
+        if event_callback is not None:
+            for social_event in new_social_events:
+                if social_event.event_type not in {EventType.DIARY_ROOM, EventType.ARGUMENT, EventType.BONDING}:
+                    continue
+                event_callback(
+                    "social_event",
+                    {
+                        "season_id": season.id,
+                        "week_number": week_number,
+                        "event": social_event.model_dump(mode="json"),
+                    },
+                )
 
     # Phase 9: live eviction vote.
     day_cursor += 1
@@ -550,6 +741,20 @@ def run_week(
         alliances=alliances,
         campaign_effectiveness=campaign_effectiveness,
     )
+    if event_callback is not None:
+        for cast_vote_result in vote_result.votes:
+            event_callback(
+                "vote_cast",
+                {
+                    "season_id": season.id,
+                    "week_number": week_number,
+                    "voter_id": cast_vote_result.voter_id,
+                    "voted_to_evict_id": cast_vote_result.voted_to_evict_id,
+                    "probability_evict_a": cast_vote_result.probability_evict_a,
+                    "probability_evict_b": cast_vote_result.probability_evict_b,
+                    "roll_value": cast_vote_result.roll_value,
+                },
+            )
     week.evicted_id = vote_result.evicted_id
     evicted_houseguest = _get_houseguest_by_id(season.houseguests, week.evicted_id)
     evicted_houseguest.eviction_week = week.week_number
@@ -586,6 +791,80 @@ def run_week(
         },
     )
     events.append(eviction_event)
+    if event_callback is not None:
+        event_callback(
+            "eviction",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "event": eviction_event.model_dump(mode="json"),
+            },
+        )
+
+    if "battle_back" in active_twists:
+        battle_back_twist, params, _ = active_twists["battle_back"]
+        battle_back_result = battle_back_twist.resolve(
+            season,
+            week,
+            relationships=relationships,
+            connection=connection,
+            rng=rng,
+            params=params,
+        )
+        if event_callback is not None:
+            event_callback(
+                "twist_activated",
+                {
+                    "season_id": season.id,
+                    "week_number": week_number,
+                    "twist_type": "battle_back",
+                    "result": battle_back_result,
+                },
+            )
+
+    if "double_eviction" in active_twists:
+        double_twist, params, _ = active_twists["double_eviction"]
+        double_result = double_twist.resolve(
+            season,
+            week,
+            relationships=relationships,
+            connection=connection,
+            rng=rng,
+            params=params,
+        )
+        if event_callback is not None:
+            event_callback(
+                "twist_activated",
+                {
+                    "season_id": season.id,
+                    "week_number": week_number,
+                    "twist_type": "double_eviction",
+                    "result": double_result,
+                },
+            )
+
+    if "secret_power" in active_twists or season.config.get("active_secret_power"):
+        secret_twist = active_twists.get("secret_power")
+        secret_power_impl = secret_twist[0] if secret_twist is not None else create_twist("secret_power")
+        secret_params = secret_twist[1] if secret_twist is not None else {}
+        secret_result = secret_power_impl.resolve(
+            season,
+            week,
+            relationships=relationships,
+            connection=connection,
+            rng=rng,
+            params=secret_params,
+        )
+        if event_callback is not None:
+            event_callback(
+                "twist_activated",
+                {
+                    "season_id": season.id,
+                    "week_number": week_number,
+                    "twist_type": "secret_power",
+                    "result": secret_result,
+                },
+            )
     apply_event_to_relationships(eviction_event, season.houseguests, relationships, rng=rng, connection=connection)
     generate_narrative(
         event=eviction_event,
@@ -627,10 +906,51 @@ def run_week(
                 connection=connection,
             )
 
-    check_double_eviction(season, week, connection=connection)
+    is_double = check_double_eviction(season, week, connection=connection)
+    if event_callback is not None:
+        event_callback(
+            "modifier_applied",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "reason": "weekly_modifier_resolution",
+                "double_eviction_bonus_applied": is_double,
+            },
+        )
+        if is_double:
+            event_callback(
+                "twist_activated",
+                {
+                    "season_id": season.id,
+                    "week_number": week_number,
+                    "twist_type": "double_eviction",
+                },
+            )
+
+    if event_callback is not None:
+        # This event category is emitted every week so frontend queues stay predictable.
+        event_callback(
+            "alliance_event",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "note": "Alliance checks completed for this week.",
+            },
+        )
+
     week.status = WeekStatus.COMPLETE
     _persist_week_state(connection, week)
     week.events = events
+    if event_callback is not None:
+        event_callback(
+            "week_complete",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "evicted_id": week.evicted_id,
+                "hoh_id": week.hoh_id,
+            },
+        )
     return week
 
 

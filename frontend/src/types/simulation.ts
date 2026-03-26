@@ -1,0 +1,158 @@
+export type ViewerMode = "tv_viewer" | "feedster" | "production";
+
+export interface AttributeValue {
+  base_value: number;
+  current_value: number;
+  effective_value: number;
+}
+
+export interface Houseguest {
+  id: number;
+  season_id: number;
+  name: string;
+  age: number;
+  hometown: string;
+  occupation: string;
+  archetype: string;
+  status: "active" | "evicted" | "jury";
+  eviction_week: number | null;
+  finish_position: number | null;
+  attributes: Record<string, AttributeValue>;
+}
+
+export interface Relationship {
+  id?: number;
+  season_id: number;
+  houseguest_a_id: number;
+  houseguest_b_id: number;
+  personal_affinity: number;
+  strategic_assessment: number;
+  trust: number;
+}
+
+export interface AllianceMember {
+  id: number;
+  alliance_id: number;
+  houseguest_id: number;
+  joined_week: number;
+  left_week: number | null;
+  role: "leader" | "member";
+  name?: string;
+}
+
+export interface Alliance {
+  id: number;
+  season_id: number;
+  name: string;
+  formation_week: number;
+  strength: number;
+  secrecy: number;
+  status: "active" | "dissolved";
+  dissolved_week: number | null;
+  members?: AllianceMember[];
+}
+
+export interface WeekSummary {
+  id: number;
+  season_id: number;
+  week_number: number;
+  hoh_id: number | null;
+  nominee_1_id: number | null;
+  nominee_2_id: number | null;
+  veto_winner_id: number | null;
+  veto_used: boolean;
+  replacement_nominee_id: number | null;
+  evicted_id: number | null;
+  is_double_eviction: boolean;
+  status: "pending" | "active" | "complete";
+}
+
+export interface CompetitionDistributionEntry {
+  houseguest_id: number;
+  probability: number;
+}
+
+export interface CompetitionEntry {
+  competition_id?: number;
+  houseguest_id: number;
+  name?: string;
+  raw_score: number;
+  probability: number;
+  final_rank: number;
+}
+
+export interface Competition {
+  id: number;
+  week_id: number;
+  week_number?: number;
+  comp_type: "hoh" | "veto" | "special";
+  category: "endurance" | "physical" | "mental" | "skill" | "social" | "crapshoot";
+  winner_id: number | null;
+  roll_value: number;
+  probability_distribution: CompetitionDistributionEntry[];
+  entries?: CompetitionEntry[];
+}
+
+export interface EventLog {
+  id: number;
+  season_id: number;
+  week_id: number | null;
+  day_number: number;
+  event_type: string;
+  description: string;
+  involved_houseguests_json?: string;
+  data_json?: string;
+}
+
+export interface NarrativeEntry {
+  id: number;
+  event_id: number | null;
+  week_id: number | null;
+  houseguest_id: number | null;
+  narrative_type: "confessional" | "speech" | "dialogue" | "commentary";
+  content: string;
+  source: "template" | "llm";
+  created_at: string;
+}
+
+export interface SeasonMeta {
+  id: number;
+  name: string;
+  status: "setup" | "active" | "complete";
+  houseguest_count: number;
+  current_week: number;
+  config: Record<string, unknown>;
+}
+
+export interface SeasonStateResponse {
+  season: SeasonMeta;
+  houseguests: Houseguest[];
+  relationships: Relationship[];
+  alliances: Alliance[];
+  weeks: WeekSummary[];
+  events: EventLog[];
+}
+
+export interface WeekDetailResponse {
+  week: WeekSummary;
+  competitions: Competition[];
+  votes: Record<string, unknown>[];
+  events: EventLog[];
+  narrative: NarrativeEntry[];
+}
+
+export interface WebSocketEnvelope {
+  type: string;
+  data: Record<string, unknown>;
+  timestamp: string;
+}
+
+export type DashboardPanel =
+  | "house"
+  | "competition"
+  | "timeline"
+  | "diary"
+  | "alliances"
+  | "stats"
+  | "web"
+  | "producer";

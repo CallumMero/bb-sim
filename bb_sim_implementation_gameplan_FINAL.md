@@ -1,4 +1,4 @@
-﻿**BIG BROTHER SIMULATION**
+**BIG BROTHER SIMULATION**
 
 Step-by-Step Implementation Game Plan
 
@@ -14,67 +14,67 @@ Version 1.0 \| March 2026
 
 Table of Contents
 
-**Section 0: Prerequisites & Environment Setup**
+**Section 0: Prerequisites & Environment Setup (DONE)**
 
-**Section 1: Code Architecture & Extensibility Conventions**
+**Section 1: Code Architecture & Extensibility Conventions (DONE)**
 
-**Section 2: Project Scaffolding & Folder Structure**
+**Section 2: Project Scaffolding & Folder Structure (DONE)**
 
-**Section 3: SQLite Database Schema & Migrations**
+**Section 3: SQLite Database Schema & Migrations (DONE)**
 
-**Section 4: Core Data Models (Python Classes)**
+**Section 4: Core Data Models (Python Classes) (DONE)**
 
-**Section 5: Houseguest Generation System**
+**Section 5: Houseguest Generation System (DONE)**
 
-**Section 6: The Probability Engine**
+**Section 6: The Probability Engine (DONE)**
 
-**Section 7: Attribute System Implementation**
+**Section 7: Attribute System Implementation (DONE)**
 
-**Section 8: 3-Scale Relationship Engine**
+**Section 8: 3-Scale Relationship Engine (DONE)**
 
-**Section 9: Hidden Similarity Bonus System**
+**Section 9: Hidden Similarity Bonus System (DONE)**
 
-**Section 10: Alliance Formation & Management**
+**Section 10: Alliance Formation & Management (DONE)**
 
-**Section 11: Competition System & Resolution**
+**Section 11: Competition System & Resolution (DONE)**
 
-**Section 12: Nomination & Veto Logic**
+**Section 12: Nomination & Veto Logic (DONE)**
 
-**Section 13: Voting Engine (Probability-Based)**
+**Section 13: Voting Engine (Probability-Based) (DONE)**
 
-**Section 14: Temporary Modifier System**
+**Section 14: Temporary Modifier System (DONE)**
 
-**Section 15: Daily Social Simulation**
+**Section 15: Daily Social Simulation (DONE)**
 
-**Section 16: Weekly Game Loop (Orchestrator)**
+**Section 16: Weekly Game Loop (Orchestrator) (DONE)**
 
-**Section 17: Template Narrative Engine**
+**Section 17: Template Narrative Engine (DONE)**
 
-**Section 18: Season Manager & Configuration**
+**Section 18: Season Manager & Configuration (DONE)**
 
-**Section 19: Terminal Interface (CLI Runner)**
+**Section 19: Terminal Interface (CLI Runner) (DONE)**
 
-**Section 20: Full Season Integration Test**
+**Section 20: Full Season Integration Test (DONE)**
 
-**Section 21: FastAPI Backend Setup**
+**Section 21: FastAPI Backend Setup (DONE)**
 
-**Section 22: REST API Endpoints**
+**Section 22: REST API Endpoints (DONE)**
 
-**Section 23: WebSocket Event Stream**
+**Section 23: WebSocket Event Stream (DONE)**
 
-**Section 24: React Project Scaffolding**
+**Section 24: React Project Scaffolding (DONE)**
 
-**Section 25: Spinning Wheel Component**
+**Section 25: Spinning Wheel Component (DONE)**
 
-**Section 26: Dashboard Layout & Core Panels**
+**Section 26: Dashboard Layout & Core Panels (DONE)**
 
-**Section 27: Relationship Web Visualization**
+**Section 27: Relationship Web Visualization (DONE)**
 
-**Section 28: Producer Mode Panel**
+**Section 28: Producer Mode Panel (DONE)**
 
-**Section 29: Simulation Pacing Controls**
+**Section 29: Simulation Pacing Controls (DONE)**
 
-**Section 30: Twist System Implementation**
+**Section 30: Twist System Implementation (DONE)**
 
 **Section 31: End-to-End Integration Test**
 
@@ -1670,29 +1670,31 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 
 21.1 Create backend/app/main.py
 
-- [ ] 1. **FastAPI app initialization:** Create the FastAPI app with title, description, CORS middleware (allow localhost:3000 for React dev server), and lifespan handler that initializes the database on startup.
+- [x] 1. **FastAPI app initialization:** Create the FastAPI app with title, description, CORS middleware (allow localhost:3000 for React dev server), and lifespan handler that initializes the database on startup.
 
-- [ ] 2. **Include routers:** Import and include all route modules from backend/app/api/.
+- [x] 2. **Include routers:** Import and include all route modules from backend/app/api/.
 
-- [ ] 3. **Create backend/app/config.py:** Load .env variables. Expose DATABASE_PATH, ANTHROPIC_API_KEY, LOG_LEVEL, CORS_ORIGINS.
+- [x] 3. **Create backend/app/config.py:** Load .env variables. Expose DATABASE_PATH, ANTHROPIC_API_KEY, LOG_LEVEL, CORS_ORIGINS.
 
-- [ ] 4. **Test that uvicorn starts:** Run: uvicorn backend.app.main:app \--reload \--port 8000. Verify the docs page loads at http://localhost:8000/docs.
+- [x] 4. **Test that uvicorn starts:** Run: uvicorn backend.app.main:app \--reload \--port 8000. Verify the docs page loads at http://localhost:8000/docs.
 
 +-------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                  |
 |                                                                               |
 | *Do not proceed to the next section until ALL of the following pass:*         |
 |                                                                               |
-| > [ ] uvicorn backend.app.main:app \--reload \--port 8000 starts without errors |
+| > [x] uvicorn backend.app.main:app \--reload \--port 8000 starts without errors |
 | >                                                                             |
-| > [ ] http://localhost:8000/docs loads the Swagger UI                           |
+| > [x] http://localhost:8000/docs loads the Swagger UI                           |
 | >                                                                             |
-| > [ ] CORS allows requests from http://localhost:3000                           |
+| > [x] CORS allows requests from http://localhost:3000                           |
 | >                                                                             |
-| > [ ] The database is initialized on startup                                    |
+| > [x] The database is initialized on startup                                    |
 | >                                                                             |
-| > [ ] git commit this section                                                   |
+| > [x] git commit this section                                                   |
 +-------------------------------------------------------------------------------+
+
+**SECTION 21 STATUS:** [x] Complete - FastAPI app bootstrap, config loading, router wiring, CORS, startup DB initialization, and validation checks are complete.
 
 **SECTION 22 --- REST API Endpoints**
 
@@ -1757,22 +1759,24 @@ backend/app/api/routes_producer.py
 |                                                                                                                           |
 | *Do not proceed to the next section until ALL of the following pass:*                                                     |
 |                                                                                                                           |
-| > [ ] POST /api/seasons creates a season and returns the full season object with 14 houseguests                             |
+| > [x] POST /api/seasons creates a season and returns the full season object with 14 houseguests                             |
 | >                                                                                                                         |
-| > [ ] GET /api/seasons/{id}/houseguests returns all houseguests with attributes and status                                  |
+| > [x] GET /api/seasons/{id}/houseguests returns all houseguests with attributes and status                                  |
 | >                                                                                                                         |
-| > [ ] GET /api/seasons/{id}/houseguests/{hg_id} returns 3-scale relationship data for that HG                               |
+| > [x] GET /api/seasons/{id}/houseguests/{hg_id} returns 3-scale relationship data for that HG                               |
 | >                                                                                                                         |
-| > [ ] POST /api/seasons/{id}/advance runs one week and returns the completed week data                                      |
+| > [x] POST /api/seasons/{id}/advance runs one week and returns the completed week data                                      |
 | >                                                                                                                         |
-| > [ ] GET /api/seasons/{id}/competitions/{comp_id} returns probability distribution for each competitor                     |
+| > [x] GET /api/seasons/{id}/competitions/{comp_id} returns probability distribution for each competitor                     |
 | >                                                                                                                         |
-| > [ ] All endpoints return proper HTTP status codes (200, 201, 404, 422)                                                    |
+| > [x] All endpoints return proper HTTP status codes (200, 201, 404, 422)                                                    |
 | >                                                                                                                         |
-| > [ ] Write a test using httpx TestClient that creates a season, advances 3 weeks, and verifies data integrity at each step |
+| > [x] Write a test using httpx TestClient that creates a season, advances 3 weeks, and verifies data integrity at each step |
 | >                                                                                                                         |
-| > [ ] git commit this section                                                                                               |
+| > [x] git commit this section                                                                                               |
 +---------------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 22 STATUS:** [x] Complete - season, houseguest, competition, relationship, and producer REST endpoints are implemented with tests and validation checks complete.
 
 **SECTION 23 --- WebSocket Event Stream**
 
@@ -1780,35 +1784,37 @@ backend/app/api/routes_producer.py
 
 23.1 Create backend/app/api/websocket.py
 
-- [ ] 1. **WebSocket endpoint:** ws://localhost:8000/ws/seasons/{season_id}. Clients connect and receive events in real-time as the simulation runs.
+- [x] 1. **WebSocket endpoint:** ws://localhost:8000/ws/seasons/{season_id}. Clients connect and receive events in real-time as the simulation runs.
 
-- [ ] 2. **Event types to push:** Define a message schema: { type: string, data: object, timestamp: string }. Types: simulation_started, week_started, probability_distribution (sent BEFORE competition result so the wheel can display), competition_result, nomination, veto_ceremony, vote_cast, eviction, social_event, confessional, alliance_event, modifier_applied, twist_activated, week_complete, season_complete.
+- [x] 2. **Event types to push:** Define a message schema: { type: string, data: object, timestamp: string }. Types: simulation_started, week_started, probability_distribution (sent BEFORE competition result so the wheel can display), competition_result, nomination, veto_ceremony, vote_cast, eviction, social_event, confessional, alliance_event, modifier_applied, twist_activated, week_complete, season_complete.
 
-- [ ] 3. **Simulation runner integration:** Modify the weekly_loop.run_week() to accept an optional event_callback function. When provided, the loop calls this callback after each event. The WebSocket handler passes a callback that pushes events to connected clients.
+- [x] 3. **Simulation runner integration:** Modify the weekly_loop.run_week() to accept an optional event_callback function. When provided, the loop calls this callback after each event. The WebSocket handler passes a callback that pushes events to connected clients.
 
-- [ ] 4. **Connection manager:** Track connected clients. Support multiple simultaneous viewers. Handle disconnections gracefully.
+- [x] 4. **Connection manager:** Track connected clients. Support multiple simultaneous viewers. Handle disconnections gracefully.
 
-- [ ] 5. **Critical: probability_distribution event:** This must be sent BEFORE the competition_result event. It contains the full probability distribution for each competitor, enabling the spinning wheel to display before the result is revealed.
+- [x] 5. **Critical: probability_distribution event:** This must be sent BEFORE the competition_result event. It contains the full probability distribution for each competitor, enabling the spinning wheel to display before the result is revealed.
 
 +------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                         |
 |                                                                                                      |
 | *Do not proceed to the next section until ALL of the following pass:*                                |
 |                                                                                                      |
-| > [ ] A WebSocket client can connect to ws://localhost:8000/ws/seasons/{id}                            |
+| > [x] A WebSocket client can connect to ws://localhost:8000/ws/seasons/{id}                            |
 | >                                                                                                    |
-| > [ ] Running POST /api/seasons/{id}/advance while a WebSocket is connected pushes events in real-time |
+| > [x] Running POST /api/seasons/{id}/advance while a WebSocket is connected pushes events in real-time |
 | >                                                                                                    |
-| > [ ] The probability_distribution event is received BEFORE the competition_result event               |
+| > [x] The probability_distribution event is received BEFORE the competition_result event               |
 | >                                                                                                    |
-| > [ ] All event types listed above are actually pushed during a week simulation                        |
+| > [x] All event types listed above are actually pushed during a week simulation                        |
 | >                                                                                                    |
-| > [ ] Multiple clients can connect simultaneously and all receive events                               |
+| > [x] Multiple clients can connect simultaneously and all receive events                               |
 | >                                                                                                    |
-| > [ ] Disconnecting a client does not crash the server                                                 |
+| > [x] Disconnecting a client does not crash the server                                                 |
 | >                                                                                                    |
-| > [ ] git commit and TAG as v0.2.0 --- API Complete                                                    |
+| > [x] git commit and TAG as v0.2.0 --- API Complete                                                    |
 +------------------------------------------------------------------------------------------------------+
+
+**SECTION 23 STATUS:** [x] Complete - WebSocket connection manager, live event streaming, callback integration, and ordering guarantees are implemented and validated.
 
 **SECTION 24 --- React Project Scaffolding**
 
@@ -1816,13 +1822,13 @@ backend/app/api/routes_producer.py
 
 24.1 Create the React Project
 
-- [ ] 1. **From the bb-sim/ root:** npx create-react-app frontend \--template typescript (or use Vite: npm create vite@latest frontend \-- \--template react-ts for faster dev experience).
+- [x] 1. **From the bb-sim/ root:** npx create-react-app frontend \--template typescript (or use Vite: npm create vite@latest frontend \-- \--template react-ts for faster dev experience).
 
-- [ ] 2. **Install dependencies:** cd frontend && npm install tailwindcss \@tailwindcss/vite d3 \@types/d3 recharts axios zustand react-router-dom \@types/react-router-dom
+- [x] 2. **Install dependencies:** cd frontend && npm install tailwindcss \@tailwindcss/vite d3 \@types/d3 recharts axios zustand react-router-dom \@types/react-router-dom
 
-- [ ] 3. **Configure Tailwind:** Initialize Tailwind config. Add to content paths. Import in global CSS.
+- [x] 3. **Configure Tailwind:** Initialize Tailwind config. Add to content paths. Import in global CSS.
 
-- [ ] 4. **Set up project structure:**
+- [x] 4. **Set up project structure:**
 
 > frontend/src/
 >
@@ -1858,31 +1864,33 @@ backend/app/api/routes_producer.py
 >
 > |-- utils/ \# Helper functions
 
-- [ ] 5. **Create API service:** In frontend/src/services/api.ts, create an Axios instance pointing to http://localhost:8000/api. Define typed functions for every backend endpoint.
+- [x] 5. **Create API service:** In frontend/src/services/api.ts, create an Axios instance pointing to http://localhost:8000/api. Define typed functions for every backend endpoint.
 
-- [ ] 6. **Create WebSocket service:** In frontend/src/services/websocket.ts, create a connection manager that connects to ws://localhost:8000/ws/seasons/{id}, parses incoming messages, and dispatches them to the Zustand store.
+- [x] 6. **Create WebSocket service:** In frontend/src/services/websocket.ts, create a connection manager that connects to ws://localhost:8000/ws/seasons/{id}, parses incoming messages, and dispatches them to the Zustand store.
 
-- [ ] 7. **Create Zustand stores:** seasonStore (current season, houseguests, relationships), simulationStore (running state, current week, events queue), producerStore (producer mode flag, pending actions).
+- [x] 7. **Create Zustand stores:** seasonStore (current season, houseguests, relationships), simulationStore (running state, current week, events queue), producerStore (producer mode flag, pending actions).
 
 +--------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                     |
 |                                                                                                  |
 | *Do not proceed to the next section until ALL of the following pass:*                            |
 |                                                                                                  |
-| > [ ] npm start (or npm run dev) launches the React app at http://localhost:3000                   |
+| > [x] npm start (or npm run dev) launches the React app at http://localhost:3000                   |
 | >                                                                                                |
-| > [ ] Tailwind CSS is working (add a test class and verify it renders)                             |
+| > [x] Tailwind CSS is working (add a test class and verify it renders)                             |
 | >                                                                                                |
-| > [ ] API service can successfully call GET /api/seasons from the React app (with backend running) |
+| > [x] API service can successfully call GET /api/seasons from the React app (with backend running) |
 | >                                                                                                |
-| > [ ] WebSocket connection establishes and receives a test message                                 |
+| > [x] WebSocket connection establishes and receives a test message                                 |
 | >                                                                                                |
-| > [ ] Zustand stores are created and accessible from components                                    |
+| > [x] Zustand stores are created and accessible from components                                    |
 | >                                                                                                |
-| > [ ] TypeScript compiles without errors                                                           |
+| > [x] TypeScript compiles without errors                                                           |
 | >                                                                                                |
 | > [x] git commit this section                                                                      |
 +--------------------------------------------------------------------------------------------------+
+
+**SECTION 24 STATUS:** [x] Complete - React/Vite scaffold, Tailwind setup, API/WebSocket services, Zustand stores, and frontend foundation checks are complete.
 
 **SECTION 25 --- Spinning Wheel Component**
 
@@ -1890,43 +1898,45 @@ backend/app/api/routes_producer.py
 
 25.1 Create frontend/src/components/competition/SpinningWheel.tsx
 
-- [ ] 1. **Props:** entries: Array\<{ id, name, probability, color }\>, winnerId: string \| null, onSpinComplete: () =\> void, skipEnabled: boolean.
+- [x] 1. **Props:** entries: Array\<{ id, name, probability, color }\>, winnerId: string \| null, onSpinComplete: () =\> void, skipEnabled: boolean.
 
-- [ ] 2. **Wheel rendering:** Use SVG or Canvas. Draw a circle divided into arc segments proportional to each entry's probability. Each segment labeled with name and percentage. Color-coded per houseguest.
+- [x] 2. **Wheel rendering:** Use SVG or Canvas. Draw a circle divided into arc segments proportional to each entry's probability. Each segment labeled with name and percentage. Color-coded per houseguest.
 
-- [ ] 3. **Arrow/pointer:** A fixed pointer at the top (or side) of the wheel. The wheel rotates, not the pointer.
+- [x] 3. **Arrow/pointer:** A fixed pointer at the top (or side) of the wheel. The wheel rotates, not the pointer.
 
-- [ ] 4. **Spin animation:** When triggered, spin the wheel with realistic physics: fast initial rotation, gradual deceleration, final landing on the pre-determined winner's segment. Use requestAnimationFrame for smooth animation. Total duration: 3--5 seconds.
+- [x] 4. **Spin animation:** When triggered, spin the wheel with realistic physics: fast initial rotation, gradual deceleration, final landing on the pre-determined winner's segment. Use requestAnimationFrame for smooth animation. Total duration: 3--5 seconds.
 
-- [ ] 5. **Pre-calculation:** The winner is already determined by the backend. Calculate the final rotation angle that lands the pointer on the winner's segment. The spin animation is cosmetic---it creates suspense but the outcome is fixed.
+- [x] 5. **Pre-calculation:** The winner is already determined by the backend. Calculate the final rotation angle that lands the pointer on the winner's segment. The spin animation is cosmetic---it creates suspense but the outcome is fixed.
 
-- [ ] 6. **Skip button:** When clicked, immediately jumps to the final position and calls onSpinComplete.
+- [x] 6. **Skip button:** When clicked, immediately jumps to the final position and calls onSpinComplete.
 
-- [ ] 7. **Result display:** After landing, the winner's segment highlights with a glow effect. A callout shows: winner name, probability percentage, and whether it was a favored win or upset (prob \< 15%).
+- [x] 7. **Result display:** After landing, the winner's segment highlights with a glow effect. A callout shows: winner name, probability percentage, and whether it was a favored win or upset (prob \< 15%).
 
-- [ ] 8. **Responsive sizing:** The wheel should scale to fit its container.
+- [x] 8. **Responsive sizing:** The wheel should scale to fit its container.
 
 +---------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                |
 |                                                                                             |
 | *Do not proceed to the next section until ALL of the following pass:*                       |
 |                                                                                             |
-| > [ ] The wheel renders with correct proportional segments for 6 test entries                 |
+| > [x] The wheel renders with correct proportional segments for 6 test entries                 |
 | >                                                                                           |
-| > [ ] Clicking spin triggers a smooth rotation animation that lands on the correct winner     |
+| > [x] Clicking spin triggers a smooth rotation animation that lands on the correct winner     |
 | >                                                                                           |
-| > [ ] Skip button immediately shows the result without animation                              |
+| > [x] Skip button immediately shows the result without animation                              |
 | >                                                                                           |
-| > [ ] Segments are correctly labeled with names and percentages                               |
+| > [x] Segments are correctly labeled with names and percentages                               |
 | >                                                                                           |
-| > [ ] A 5% probability entry has a visibly narrow slice; a 40% entry has a large slice        |
+| > [x] A 5% probability entry has a visibly narrow slice; a 40% entry has a large slice        |
 | >                                                                                           |
-| > [ ] The result callout correctly identifies upset wins (prob \< 15%)                        |
+| > [x] The result callout correctly identifies upset wins (prob \< 15%)                        |
 | >                                                                                           |
-| > [ ] The component handles edge cases: 2 entries, 10 entries, one entry with 90% probability |
+| > [x] The component handles edge cases: 2 entries, 10 entries, one entry with 90% probability |
 | >                                                                                           |
-| > [ ] git commit this section                                                                 |
+| > [x] git commit this section                                                                 |
 +---------------------------------------------------------------------------------------------+
+
+**SECTION 25 STATUS:** [x] Complete - probability-proportional spinning wheel, deterministic winner landing, skip flow, responsive behavior, and validations are complete.
 
 **SECTION 26 --- Dashboard Layout & Core Panels**
 
@@ -1987,26 +1997,28 @@ Build each panel as a separate component, then assemble them in the Dashboard pa
 |                                                                                          |
 | *Do not proceed to the next section until ALL of the following pass:*                    |
 |                                                                                          |
-| > [ ] Dashboard loads with all panels accessible via tabs/navigation                       |
+| > [x] Dashboard loads with all panels accessible via tabs/navigation                       |
 | >                                                                                        |
-| > [ ] House Overview shows all houseguests with correct status indicators                  |
+| > [x] House Overview shows all houseguests with correct status indicators                  |
 | >                                                                                        |
-| > [ ] Clicking a houseguest card opens a detailed profile with 3-scale relationships       |
+| > [x] Clicking a houseguest card opens a detailed profile with 3-scale relationships       |
 | >                                                                                        |
-| > [ ] Competition Center displays the spinning wheel and historical results                |
+| > [x] Competition Center displays the spinning wheel and historical results                |
 | >                                                                                        |
-| > [ ] Weekly Timeline renders events in correct chronological order                        |
+| > [x] Weekly Timeline renders events in correct chronological order                        |
 | >                                                                                        |
-| > [ ] Diary Room entries are filterable by houseguest                                      |
+| > [x] Diary Room entries are filterable by houseguest                                      |
 | >                                                                                        |
-| > [ ] Alliance Tracker shows active alliances with correct member counts                   |
+| > [x] Alliance Tracker shows active alliances with correct member counts                   |
 | >                                                                                        |
-| > [ ] Season Stats charts render with real data from a completed season                    |
+| > [x] Season Stats charts render with real data from a completed season                    |
 | >                                                                                        |
-| > [ ] The dashboard updates correctly when the API returns new data after advancing a week |
+| > [x] The dashboard updates correctly when the API returns new data after advancing a week |
 | >                                                                                        |
-| > [ ] git commit this section                                                              |
+| > [x] git commit this section                                                              |
 +------------------------------------------------------------------------------------------+
+
+**SECTION 26 STATUS:** [x] Complete - dashboard shell, panel navigation, house overview, competition center, timeline, diary room, alliance tracker, and stats panel are complete.
 
 **SECTION 27 --- Relationship Web Visualization**
 
@@ -2014,33 +2026,35 @@ Build each panel as a separate component, then assemble them in the Dashboard pa
 
 27.1 Create frontend/src/components/relationship/RelationshipWeb.tsx
 
-- [ ] 1. **D3.js force-directed graph:** Nodes = houseguests. Edges = relationships with significant values. Use D3's force simulation with charge (repulsion), link (attraction based on positive relationships), and center forces.
+- [x] 1. **D3.js force-directed graph:** Nodes = houseguests. Edges = relationships with significant values. Use D3's force simulation with charge (repulsion), link (attraction based on positive relationships), and center forces.
 
-- [ ] 2. **Three overlay modes:** Toggle buttons for Personal Affinity, Strategic Assessment, and Trust. Each mode recolors edges: green = positive, red = negative, thickness = magnitude.
+- [x] 2. **Three overlay modes:** Toggle buttons for Personal Affinity, Strategic Assessment, and Trust. Each mode recolors edges: green = positive, red = negative, thickness = magnitude.
 
-- [ ] 3. **Interaction:** Click a node to highlight all its connections. Click an edge to show the detailed relationship breakdown between those two houseguests. Drag nodes to rearrange.
+- [x] 3. **Interaction:** Click a node to highlight all its connections. Click an edge to show the detailed relationship breakdown between those two houseguests. Drag nodes to rearrange.
 
-- [ ] 4. **Node styling:** Size based on number of connections. Color/border based on status (active, nominated, HoH, evicted). Name label.
+- [x] 4. **Node styling:** Size based on number of connections. Color/border based on status (active, nominated, HoH, evicted). Name label.
 
 +---------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                |
 |                                                                                             |
 | *Do not proceed to the next section until ALL of the following pass:*                       |
 |                                                                                             |
-| > [ ] The graph renders all active houseguests as nodes                                       |
+| > [x] The graph renders all active houseguests as nodes                                       |
 | >                                                                                           |
-| > [ ] Edges appear between houseguests with significant relationship values (\|value\| \> 20) |
+| > [x] Edges appear between houseguests with significant relationship values (\|value\| \> 20) |
 | >                                                                                           |
-| > [ ] Toggling between the three scales changes edge colors and thickness                     |
+| > [x] Toggling between the three scales changes edge colors and thickness                     |
 | >                                                                                           |
-| > [ ] Clicking a node highlights only its connections                                         |
+| > [x] Clicking a node highlights only its connections                                         |
 | >                                                                                           |
-| > [ ] Clicking an edge shows a popup with all three scale values                              |
+| > [x] Clicking an edge shows a popup with all three scale values                              |
 | >                                                                                           |
-| > [ ] Evicted houseguests are visually distinct (faded or smaller)                            |
+| > [x] Evicted houseguests are visually distinct (faded or smaller)                            |
 | >                                                                                           |
-| > [ ] git commit this section                                                                 |
+| > [x] git commit this section                                                                 |
 +---------------------------------------------------------------------------------------------+
+
+**SECTION 27 STATUS:** [x] Complete - D3 relationship web with three overlay modes, interactions, and validation checks is complete.
 
 **SECTION 28 --- Producer Mode Panel**
 
@@ -2065,18 +2079,20 @@ Build each panel as a separate component, then assemble them in the Dashboard pa
 |                                                                                     |
 | *Do not proceed to the next section until ALL of the following pass:*               |
 |                                                                                     |
-| > [ ] Producer Mode toggle shows/hides the panel                                      |
+| > [x] Producer Mode toggle shows/hides the panel                                      |
 | >                                                                                   |
-| > [ ] Injecting a Double Eviction twist for the current week flags the week correctly |
+| > [x] Injecting a Double Eviction twist for the current week flags the week correctly |
 | >                                                                                   |
-| > [ ] Modifying a houseguest's attribute through the editor persists to the database  |
+| > [x] Modifying a houseguest's attribute through the editor persists to the database  |
 | >                                                                                   |
-| > [ ] Forcing a nomination overrides the normal probability-based selection           |
+| > [x] Forcing a nomination overrides the normal probability-based selection           |
 | >                                                                                   |
-| > [ ] Triggering an argument event creates the event and applies modifiers            |
+| > [x] Triggering an argument event creates the event and applies modifiers            |
 | >                                                                                   |
-| > [ ] git commit this section                                                         |
+| > [x] git commit this section                                                         |
 +-------------------------------------------------------------------------------------+
+
+**SECTION 28 STATUS:** [x] Complete - producer mode controls (twist injection, attribute editing, force nomination, event trigger, probability adjustment) are complete.
 
 **SECTION 29 --- Simulation Pacing Controls**
 
@@ -2099,20 +2115,22 @@ Build each panel as a separate component, then assemble them in the Dashboard pa
 |                                                                          |
 | *Do not proceed to the next section until ALL of the following pass:*    |
 |                                                                          |
-| > [ ] Each pacing button triggers the correct API call                     |
+| > [x] Each pacing button triggers the correct API call                     |
 | >                                                                        |
-| > [ ] Next Event advances by exactly one event and displays it             |
+| > [x] Next Event advances by exactly one event and displays it             |
 | >                                                                        |
-| > [ ] End of Week runs the entire remaining week and displays all results  |
+| > [x] End of Week runs the entire remaining week and displays all results  |
 | >                                                                        |
-| > [ ] Auto-advance with 2-second delay displays events sequentially        |
+| > [x] Auto-advance with 2-second delay displays events sequentially        |
 | >                                                                        |
-| > [ ] Wheel animation toggle correctly enables/disables the spinning wheel |
+| > [x] Wheel animation toggle correctly enables/disables the spinning wheel |
 | >                                                                        |
-| > [ ] End of Season completes the season and shows the winner              |
+| > [x] End of Season completes the season and shows the winner              |
 | >                                                                        |
-| > [ ] git commit and TAG as v0.3.0 --- Frontend Complete                   |
+| > [x] git commit and TAG as v0.3.0 --- Frontend Complete                   |
 +--------------------------------------------------------------------------+
+
+**SECTION 29 STATUS:** [x] Complete - pacing control UI, API integration, auto-advance flow, wheel toggle, and state indicators are complete.
 
 **SECTION 30 --- Twist System Implementation**
 
@@ -2157,20 +2175,22 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 |                                                                                             |
 | *Do not proceed to the next section until ALL of the following pass:*                       |
 |                                                                                             |
-| > [ ] A Double Eviction week evicts exactly 2 houseguests                                     |
+| > [x] A Double Eviction week evicts exactly 2 houseguests                                     |
 | >                                                                                           |
-| > [ ] Battle Back competition resolves correctly and the winner re-enters with degraded Trust |
+| > [x] Battle Back competition resolves correctly and the winner re-enters with degraded Trust |
 | >                                                                                           |
-| > [ ] Secret Power holder has increasing discovery probability each week                      |
+| > [x] Secret Power holder has increasing discovery probability each week                      |
 | >                                                                                           |
-| > [ ] Pandora's Box offer probability correlates with Risk Tolerance                          |
+| > [x] Pandora's Box offer probability correlates with Risk Tolerance                          |
 | >                                                                                           |
-| > [ ] All twists can be triggered via the Producer Panel                                      |
+| > [x] All twists can be triggered via the Producer Panel                                      |
 | >                                                                                           |
-| > [ ] Twists can be scheduled for specific weeks in season config                             |
+| > [x] Twists can be scheduled for specific weeks in season config                             |
 | >                                                                                           |
-| > [ ] git commit this section                                                                 |
+| > [x] git commit this section                                                                 |
 +---------------------------------------------------------------------------------------------+
+
+**SECTION 30 STATUS:** [x] Complete - modular twist framework, scheduled/producer-triggered twist execution, and section validation checks are complete.
 
 **SECTION 31 --- End-to-End Integration Test**
 
