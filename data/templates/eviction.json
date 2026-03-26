@@ -1,0 +1,42 @@
+[
+  {
+    "conditions": { "vote_style": "unanimous" },
+    "text": "By a unanimous vote of {vote_count_for} to {vote_count_against}, {evicted_name} has been evicted."
+  },
+  {
+    "conditions": { "vote_style": "unanimous" },
+    "text": "The house spoke with one voice: {evicted_name} is evicted {vote_count_for}-{vote_count_against}."
+  },
+  {
+    "conditions": { "vote_style": "landslide" },
+    "text": "It was a landslide. {evicted_name} was evicted by a {vote_count_for}-{vote_count_against} vote."
+  },
+  {
+    "conditions": { "vote_style": "landslide" },
+    "text": "Little suspense tonight: {evicted_name} exits on a {vote_count_for}-{vote_count_against} result."
+  },
+  {
+    "conditions": { "vote_style": "close" },
+    "text": "A tight decision sends {evicted_name} home by a {vote_count_for}-{vote_count_against} vote."
+  },
+  {
+    "conditions": { "vote_style": "close" },
+    "text": "Every vote mattered. {evicted_name} is out {vote_count_for}-{vote_count_against}."
+  },
+  {
+    "conditions": { "vote_style": "blindside" },
+    "text": "Blindside complete. By a {vote_count_for}-{vote_count_against} vote, {evicted_name} is evicted."
+  },
+  {
+    "conditions": { "vote_style": "blindside" },
+    "text": "The house gasped as {evicted_name} was blindsided and evicted {vote_count_for}-{vote_count_against}."
+  },
+  {
+    "conditions": {},
+    "text": "By a vote of {vote_count_for} to {vote_count_against}, {evicted_name} has been evicted from the house."
+  },
+  {
+    "conditions": {},
+    "text": "{evicted_name} exits after a {vote_count_for}-{vote_count_against} vote among {total_voters} voters."
+  }
+]

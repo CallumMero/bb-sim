@@ -1,0 +1,42 @@
+[
+  {
+    "conditions": { "event_subtype": "argument" },
+    "text": "{name_a} and {name_b} clashed hard, and the house took notice."
+  },
+  {
+    "conditions": { "event_subtype": "argument" },
+    "text": "Tension boiled over as {name_a} confronted {name_b} in a heated exchange."
+  },
+  {
+    "conditions": { "event_subtype": "bonding" },
+    "text": "{name_a} and {name_b} had a genuine bonding moment that strengthened trust."
+  },
+  {
+    "conditions": { "event_subtype": "bonding" },
+    "text": "A long talk brought {name_a} and {name_b} much closer."
+  },
+  {
+    "conditions": { "event_subtype": "alliance_talk" },
+    "text": "{name_a} and {name_b} discussed numbers, votes, and who to target next."
+  },
+  {
+    "conditions": { "event_subtype": "alliance_talk" },
+    "text": "Game talk between {name_a} and {name_b} hinted at a deeper strategic partnership."
+  },
+  {
+    "conditions": { "event_subtype": "neutral_chat" },
+    "text": "{name_a} and {name_b} shared a calm conversation with no immediate game fallout."
+  },
+  {
+    "conditions": { "event_subtype": "neutral_chat" },
+    "text": "{name_a} and {name_b} kept things light, avoiding strategy for now."
+  },
+  {
+    "conditions": {},
+    "text": "{name_a} and {name_b} had a social interaction that subtly shifted house dynamics."
+  },
+  {
+    "conditions": {},
+    "text": "Another day in the house: {name_a} and {name_b} crossed paths and the relationship meter moved."
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "conditions": { "archetype": "COMP_BEAST" },
+    "text": "{name} (DR): \"I came here to compete, and after {event_desc}, I know I can still dominate this game.\""
+  },
+  {
+    "conditions": { "archetype": "COMP_BEAST" },
+    "text": "{name} (DR): \"Pressure is fuel for me. {event_desc} just lit the fire.\""
+  },
+  {
+    "conditions": { "archetype": "MANIPULATOR" },
+    "text": "{name} (DR): \"People think {event_desc} happened by chance. I know better.\""
+  },
+  {
+    "conditions": { "archetype": "MANIPULATOR" },
+    "text": "{name} (DR): \"After {event_desc}, the board moved exactly where I wanted it.\""
+  },
+  {
+    "conditions": { "archetype": "FLOATER" },
+    "text": "{name} (DR): \"{event_desc} was intense, but staying flexible is how I survive.\""
+  },
+  {
+    "conditions": { "archetype": "STRATEGIST" },
+    "text": "{name} (DR): \"{event_desc} changes the endgame math, and I’m already recalculating.\""
+  },
+  {
+    "conditions": { "archetype": "SOCIAL_BUTTERFLY" },
+    "text": "{name} (DR): \"My relationships matter, and {event_desc} means I need to smooth things over fast.\""
+  },
+  {
+    "conditions": { "archetype": "WILDCARD" },
+    "text": "{name} (DR): \"Chaos is the plan. {event_desc} just opened ten new paths.\""
+  },
+  {
+    "conditions": {},
+    "text": "{name} (DR): \"{event_desc} puts me in a tough spot, but I’m not done fighting.\""
+  },
+  {
+    "conditions": {},
+    "text": "{name} (DR): \"After {event_desc}, every decision from here matters.\""
+  }
+]

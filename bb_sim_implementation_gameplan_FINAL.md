@@ -1488,27 +1488,27 @@ This is the orchestrator. It calls all the subsystems in the correct order.
 
 In data/templates/, create JSON files for each event type. Each file contains an array of template objects with conditions and text with variable placeholders.
 
-- [ ] 1. **data/templates/competition.json:** Templates for comp results. Variables: {winner_name}, {winner_prob}, {comp_type}, {category}, {runner_up_name}, {runner_up_prob}. Include variants for: dominant win (prob \> 50%), moderate win (25--50%), upset win (prob \< 15%), close finish.
+- [x] 1. **data/templates/competition.json:** Templates for comp results. Variables: {winner_name}, {winner_prob}, {comp_type}, {category}, {runner_up_name}, {runner_up_prob}. Include variants for: dominant win (prob \> 50%), moderate win (25--50%), upset win (prob \< 15%), close finish.
 
-- [ ] 2. **data/templates/nomination.json:** Variables: {hoh_name}, {nominee1_name}, {nominee2_name}. Variants for: strategic nomination, revenge nomination, alliance-driven nomination, pawn nomination.
+- [x] 2. **data/templates/nomination.json:** Variables: {hoh_name}, {nominee1_name}, {nominee2_name}. Variants for: strategic nomination, revenge nomination, alliance-driven nomination, pawn nomination.
 
-- [ ] 3. **data/templates/eviction.json:** Variables: {evicted_name}, {vote_count_for}, {vote_count_against}, {total_voters}. Variants for: unanimous, landslide, close vote, blindside.
+- [x] 3. **data/templates/eviction.json:** Variables: {evicted_name}, {vote_count_for}, {vote_count_against}, {total_voters}. Variants for: unanimous, landslide, close vote, blindside.
 
-- [ ] 4. **data/templates/diary_room.json:** Archetype-specific templates. Variables: {name}, {archetype}, {event_desc}. Different tone per archetype---Comp Beast is confident, Manipulator is scheming, Floater is relieved.
+- [x] 4. **data/templates/diary_room.json:** Archetype-specific templates. Variables: {name}, {archetype}, {event_desc}. Different tone per archetype---Comp Beast is confident, Manipulator is scheming, Floater is relieved.
 
-- [ ] 5. **data/templates/social.json:** Templates for arguments, bonding moments, and alliance conversations.
+- [x] 5. **data/templates/social.json:** Templates for arguments, bonding moments, and alliance conversations.
 
 17.2 Create backend/engine/narrative.py
 
-- [ ] 1. **load_templates():** Load all JSON template files into memory at startup.
+- [x] 1. **load_templates():** Load all JSON template files into memory at startup.
 
-- [ ] 2. **select_template(event_type, conditions):** Given an event type and conditions (e.g., is_upset=True, archetype="Manipulator"), select the most appropriate template. If multiple match, select randomly for variety.
+- [x] 2. **select_template(event_type, conditions):** Given an event type and conditions (e.g., is_upset=True, archetype="Manipulator"), select the most appropriate template. If multiple match, select randomly for variety.
 
-- [ ] 3. **render_template(template, variables):** Replace all {variable} placeholders with actual values. Return the final text string.
+- [x] 3. **render_template(template, variables):** Replace all {variable} placeholders with actual values. Return the final text string.
 
-- [ ] 4. **generate_narrative(event):** Main entry point. Given a game event, determine event_type, extract conditions and variables, select template, render, store in narrative_log table, return text.
+- [x] 4. **generate_narrative(event):** Main entry point. Given a game event, determine event_type, extract conditions and variables, select template, render, store in narrative_log table, return text.
 
-- [ ] 5. **generate_confessional(houseguest, event):** Generate a Diary Room confessional for a houseguest reacting to an event. Uses archetype-specific templates.
+- [x] 5. **generate_confessional(houseguest, event):** Generate a Diary Room confessional for a houseguest reacting to an event. Uses archetype-specific templates.
 
 Write at minimum 8--10 template variations per event type to avoid repetition across a full season.
 
@@ -1517,22 +1517,24 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > [ ] All 5 template JSON files load without parse errors                                                    |
+| > [x] All 5 template JSON files load without parse errors                                                    |
 | >                                                                                                          |
-| > [ ] select_template correctly returns upset-specific templates when is_upset=True                          |
+| > [x] select_template correctly returns upset-specific templates when is_upset=True                          |
 | >                                                                                                          |
-| > [ ] render_template correctly replaces all {variable} placeholders                                         |
+| > [x] render_template correctly replaces all {variable} placeholders                                         |
 | >                                                                                                          |
-| > [ ] generate_narrative for a COMPETITION event produces readable text with correct names and probabilities |
+| > [x] generate_narrative for a COMPETITION event produces readable text with correct names and probabilities |
 | >                                                                                                          |
-| > [ ] generate_confessional for a COMP_BEAST archetype sounds different from a MANIPULATOR archetype         |
+| > [x] generate_confessional for a COMP_BEAST archetype sounds different from a MANIPULATOR archetype         |
 | >                                                                                                          |
-| > [ ] Narrative text is persisted in the narrative_log table with correct event linkage                      |
+| > [x] Narrative text is persisted in the narrative_log table with correct event linkage                      |
 | >                                                                                                          |
-| > [ ] Running a full week generates narrative for every major event (comp, nomination, veto, eviction)       |
+| > [x] Running a full week generates narrative for every major event (comp, nomination, veto, eviction)       |
 | >                                                                                                          |
-| > [ ] git commit this section                                                                                |
+| > [x] git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
+
+**SECTION 17 STATUS:** [x] Complete - template packs, selection/render pipeline, event/confessional narrative generation, persistence, and all Section 17 validation checks are complete.
 
 **SECTION 18 --- Season Manager & Configuration**
 

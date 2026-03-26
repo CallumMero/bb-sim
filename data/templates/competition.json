@@ -1,0 +1,42 @@
+[
+  {
+    "conditions": { "is_dominant": true },
+    "text": "{winner_name} steamrolled the {comp_type} {category} comp at {winner_prob}%, leaving {runner_up_name} far behind at {runner_up_prob}%."
+  },
+  {
+    "conditions": { "is_dominant": true },
+    "text": "It was a clinic. {winner_name} owned the {category} battle with a massive {winner_prob}% win chance."
+  },
+  {
+    "conditions": { "is_moderate": true },
+    "text": "{winner_name} converted solid odds ({winner_prob}%) into a {comp_type} victory over {runner_up_name} ({runner_up_prob}%)."
+  },
+  {
+    "conditions": { "is_moderate": true },
+    "text": "A steady favorite delivered: {winner_name} took the {category} comp at {winner_prob}% probability."
+  },
+  {
+    "conditions": { "is_upset": true },
+    "text": "Upset alert. {winner_name} shocked the house, winning with only {winner_prob}% odds while {runner_up_name} sat at {runner_up_prob}%."
+  },
+  {
+    "conditions": { "is_upset": true },
+    "text": "{winner_name} pulled off a low-probability miracle in the {comp_type} comp ({winner_prob}%)."
+  },
+  {
+    "conditions": { "is_close_finish": true },
+    "text": "Photo finish in the {category} comp: {winner_name} ({winner_prob}%) barely edged {runner_up_name} ({runner_up_prob}%)."
+  },
+  {
+    "conditions": { "is_close_finish": true },
+    "text": "A razor-thin result gave {winner_name} the win over {runner_up_name} in one of the closest contests yet."
+  },
+  {
+    "conditions": {},
+    "text": "{winner_name} won the {comp_type} {category} competition with {winner_prob}% odds."
+  },
+  {
+    "conditions": {},
+    "text": "The {comp_type} comp is complete: {winner_name} came out on top over {runner_up_name}."
+  }
+]

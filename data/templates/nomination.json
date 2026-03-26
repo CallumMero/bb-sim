@@ -1,0 +1,42 @@
+[
+  {
+    "conditions": { "nomination_style": "strategic" },
+    "text": "{hoh_name} made a pure game move, nominating {nominee1_name} and {nominee2_name} as strategic threats."
+  },
+  {
+    "conditions": { "nomination_style": "strategic" },
+    "text": "With strategy first, {hoh_name} put up {nominee1_name} and {nominee2_name}."
+  },
+  {
+    "conditions": { "nomination_style": "revenge" },
+    "text": "This one was personal. {hoh_name} targeted {nominee1_name} and {nominee2_name} in a revenge nomination."
+  },
+  {
+    "conditions": { "nomination_style": "revenge" },
+    "text": "{hoh_name} sent a message by nominating {nominee1_name} alongside {nominee2_name}."
+  },
+  {
+    "conditions": { "nomination_style": "alliance_driven" },
+    "text": "Alliance pressure showed. {hoh_name} followed the numbers and nominated {nominee1_name} and {nominee2_name}."
+  },
+  {
+    "conditions": { "nomination_style": "alliance_driven" },
+    "text": "{hoh_name} protected allies and placed {nominee1_name} with {nominee2_name} on the block."
+  },
+  {
+    "conditions": { "nomination_style": "pawn" },
+    "text": "A pawn plan emerged: {hoh_name} nominated {nominee1_name} next to target {nominee2_name}."
+  },
+  {
+    "conditions": { "nomination_style": "pawn" },
+    "text": "{hoh_name} called one nominee a pawn and paired {nominee1_name} with {nominee2_name}."
+  },
+  {
+    "conditions": {},
+    "text": "Nomination ceremony complete: {hoh_name} nominated {nominee1_name} and {nominee2_name}."
+  },
+  {
+    "conditions": {},
+    "text": "{hoh_name} put {nominee1_name} and {nominee2_name} on the block."
+  }
+]

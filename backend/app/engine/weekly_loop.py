@@ -14,6 +14,7 @@ from backend.app.engine.competitions import (
     select_competition_category,
 )
 from backend.app.engine.modifiers import apply_modifier, get_active_modifiers
+from backend.app.engine.narrative import generate_narrative
 from backend.app.engine.nominations import (
     calculate_veto_decision_probability,
     select_nominees,
@@ -277,6 +278,7 @@ def run_week(
         status=WeekStatus.ACTIVE,
     )
     events: list[Event] = []
+    houseguest_lookup = {houseguest.id: houseguest for houseguest in season.houseguests}
     day_cursor = 1
 
     # Phase 1: HoH competition.
@@ -308,6 +310,12 @@ def run_week(
     )
     events.append(hoh_event)
     apply_event_to_relationships(hoh_event, season.houseguests, relationships, rng=rng, connection=connection)
+    generate_narrative(
+        event=hoh_event,
+        houseguest_lookup=houseguest_lookup,
+        connection=connection,
+        rng=rng,
+    )
 
     # Phase 2: pre-nomination social days (1-2 days).
     pre_nom_days = rng.randint(1, 2)
@@ -355,6 +363,12 @@ def run_week(
     )
     events.append(nomination_event)
     apply_event_to_relationships(nomination_event, season.houseguests, relationships, rng=rng, connection=connection)
+    generate_narrative(
+        event=nomination_event,
+        houseguest_lookup=houseguest_lookup,
+        connection=connection,
+        rng=rng,
+    )
 
     # Phase 4 + 5: veto player draw and veto competition.
     day_cursor += 1
@@ -393,6 +407,12 @@ def run_week(
     )
     events.append(veto_comp_event)
     apply_event_to_relationships(veto_comp_event, season.houseguests, relationships, rng=rng, connection=connection)
+    generate_narrative(
+        event=veto_comp_event,
+        houseguest_lookup=houseguest_lookup,
+        connection=connection,
+        rng=rng,
+    )
 
     # Phase 6: one social day post-veto, pre-ceremony.
     day_cursor += 1
@@ -476,6 +496,12 @@ def run_week(
     )
     events.append(veto_event)
     apply_event_to_relationships(veto_event, season.houseguests, relationships, rng=rng, connection=connection)
+    generate_narrative(
+        event=veto_event,
+        houseguest_lookup=houseguest_lookup,
+        connection=connection,
+        rng=rng,
+    )
 
     # Phase 8: campaign period (1-2 social days).
     campaign_days = rng.randint(1, 2)
@@ -555,6 +581,12 @@ def run_week(
     )
     events.append(eviction_event)
     apply_event_to_relationships(eviction_event, season.houseguests, relationships, rng=rng, connection=connection)
+    generate_narrative(
+        event=eviction_event,
+        houseguest_lookup=houseguest_lookup,
+        connection=connection,
+        rng=rng,
+    )
     for cast_vote_result in vote_result.votes:
         if cast_vote_result.voted_to_evict_id != week.evicted_id:
             continue
