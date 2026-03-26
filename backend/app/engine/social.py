@@ -584,16 +584,33 @@ def simulate_day(
             (week_id,),
         ).fetchone()
         if week_row is not None:
-            check_alliance_formation_probability(
+            week_number = int(week_row["week_number"])
+            # Keep alliance formation trust-gated per roadmap while allowing
+            # late-season flexibility as relationships evolve.
+            formation_trust_threshold = max(18.0, 30.0 - ((week_number - 1) * 1.5))
+            formation_attempts = check_alliance_formation_probability(
                 houseguests=houseguests,
                 relationships=relationships,
                 similarity_bonuses=similarity_bonuses,
                 connection=connection,
                 season_id=season_id or houseguests[0].season_id,
-                week_number=int(week_row["week_number"]),
+                week_number=week_number,
                 rng=rng,
-                trust_threshold=-10.0,
+                trust_threshold=formation_trust_threshold,
             )
+            if not any(attempt.formed_alliance_id is not None for attempt in formation_attempts):
+                relaxed_threshold = max(12.0, formation_trust_threshold - 10.0)
+                if relaxed_threshold < formation_trust_threshold:
+                    check_alliance_formation_probability(
+                        houseguests=houseguests,
+                        relationships=relationships,
+                        similarity_bonuses=similarity_bonuses,
+                        connection=connection,
+                        season_id=season_id or houseguests[0].season_id,
+                        week_number=week_number,
+                        rng=rng,
+                        trust_threshold=relaxed_threshold,
+                    )
 
     return events
 

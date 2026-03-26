@@ -313,7 +313,12 @@ def main() -> None:
         print(f"Created Season {season.id}: {season.name}")
         print("Cast:")
         for houseguest in season.houseguests:
-            print(f"  {houseguest.id:>2} | {houseguest.name} | {houseguest.archetype}")
+            visible_attributes = get_visible_attributes(houseguest, viewer_mode="tv_viewer")
+            attribute_summary = ", ".join(
+                f"{attribute_name.value}:{visible_attributes[attribute_name].effective_value:.0f}"
+                for attribute_name in sorted(visible_attributes.keys(), key=lambda value: value.value)
+            )
+            print(f"  {houseguest.id:>2} | {houseguest.name} | {houseguest.archetype} | {attribute_summary}")
         return
 
     if args.command in {"run-week", "run-season", "status", "show-houseguests", "show-relationships", "show-week"}:

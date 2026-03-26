@@ -359,9 +359,16 @@ def run_finale(
         jurors = [
             houseguest
             for houseguest in season_state.houseguests
-            if houseguest.id not in {finalist.id for finalist in finalists}
-            and houseguest.eviction_week is not None
+            if houseguest.status == HouseguestStatus.JURY
         ]
+        if not jurors:
+            # Fallback protects custom configs that never toggle jury status.
+            jurors = [
+                houseguest
+                for houseguest in season_state.houseguests
+                if houseguest.id not in {finalist.id for finalist in finalists}
+                and houseguest.eviction_week is not None
+            ]
         comp_win_rows = connection.execute(
             """
             SELECT winner_id, COUNT(*) AS wins
