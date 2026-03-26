@@ -1584,41 +1584,43 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 
 19.1 Create backend/run.py
 
-- [ ] 1. **CLI argument parsing:** Use argparse. Commands: new-season (with \--count, \--name options), run-week, run-season, status, show-houseguests, show-relationships, show-week.
+- [x] 1. **CLI argument parsing:** Use argparse. Commands: new-season (with \--count, \--name options), run-week, run-season, status, show-houseguests, show-relationships, show-week.
 
-- [ ] 2. **new-season command:** Calls season_manager.create_season(). Prints cast overview with names, archetypes, and visible attributes.
+- [x] 2. **new-season command:** Calls season_manager.create_season(). Prints cast overview with names, archetypes, and visible attributes.
 
-- [ ] 3. **run-week command:** Calls season_manager.run_next_week(). Prints week summary: HoH winner and probability, nominees, veto results, vote breakdown with probabilities, evicted houseguest. Prints all narrative text generated for the week.
+- [x] 3. **run-week command:** Calls season_manager.run_next_week(). Prints week summary: HoH winner and probability, nominees, veto results, vote breakdown with probabilities, evicted houseguest. Prints all narrative text generated for the week.
 
-- [ ] 4. **run-season command:** Calls season_manager.run_full_season(). Prints a condensed summary per week, then the finale result.
+- [x] 4. **run-season command:** Calls season_manager.run_full_season(). Prints a condensed summary per week, then the finale result.
 
-- [ ] 5. **status command:** Shows current season state: week number, remaining houseguests, active alliances.
+- [x] 5. **status command:** Shows current season state: week number, remaining houseguests, active alliances.
 
-- [ ] 6. **show-houseguests command:** Detailed attribute display for all houseguests (with visibility filtering based on \--mode flag: tv_viewer/feedster/production).
+- [x] 6. **show-houseguests command:** Detailed attribute display for all houseguests (with visibility filtering based on \--mode flag: tv_viewer/feedster/production).
 
-- [ ] 7. **show-relationships command:** For a given houseguest, show their 3-scale relationship with every other houseguest.
+- [x] 7. **show-relationships command:** For a given houseguest, show their 3-scale relationship with every other houseguest.
 
 +---------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                                                                  |
 |                                                                                                                                                               |
 | *Do not proceed to the next section until ALL of the following pass:*                                                                                         |
 |                                                                                                                                                               |
-| > [ ] python backend/run.py new-season \--count 14 creates a season and prints 14 houseguests                                                                   |
+| > [x] python backend/run.py new-season \--count 14 creates a season and prints 14 houseguests                                                                   |
 | >                                                                                                                                                             |
-| > [ ] python backend/run.py run-week advances by one week and prints a complete week summary                                                                    |
+| > [x] python backend/run.py run-week advances by one week and prints a complete week summary                                                                    |
 | >                                                                                                                                                             |
-| > [ ] python backend/run.py run-season completes an entire season and prints a winner                                                                           |
+| > [x] python backend/run.py run-season completes an entire season and prints a winner                                                                           |
 | >                                                                                                                                                             |
-| > [ ] The terminal output includes narrative text for all major events                                                                                          |
+| > [x] The terminal output includes narrative text for all major events                                                                                          |
 | >                                                                                                                                                             |
-| > [ ] Competition results show probability percentages for each competitor                                                                                      |
+| > [x] Competition results show probability percentages for each competitor                                                                                      |
 | >                                                                                                                                                             |
-| > [ ] Vote breakdowns show each voter's probability of voting each way                                                                                          |
+| > [x] Vote breakdowns show each voter's probability of voting each way                                                                                          |
 | >                                                                                                                                                             |
-| > [ ] Running run-season 3 times with the same configuration produces 3 different winners (probabilistic --- extremely unlikely to get the same winner 3 times) |
+| > [x] Running run-season 3 times with the same configuration produces 3 different winners (probabilistic --- extremely unlikely to get the same winner 3 times) |
 | >                                                                                                                                                             |
-| > [ ] git commit this section                                                                                                                                   |
+| > [x] git commit this section                                                                                                                                   |
 +---------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 19 STATUS:** [x] Complete - CLI runner commands, readable week/season output, probability and narrative display, and all Section 19 validation checks are complete.
 
 **SECTION 20 --- Full Season Integration Test**
 
