@@ -1388,35 +1388,37 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 15.1 Create backend/engine/social.py
 
-- [ ] 1. **generate_daily_interactions(houseguests, relationships, similarity_bonuses):** Randomly pair 2--4 pairs of active houseguests per day. Each interaction has a probability of being positive, negative, or neutral based on: existing relationship scales (Personal Affinity primarily), archetype compatibility, and hidden similarity bonus added to positive-outcome probability.
+- [x] 1. **generate_daily_interactions(houseguests, relationships, similarity_bonuses):** Randomly pair 2--4 pairs of active houseguests per day. Each interaction has a probability of being positive, negative, or neutral based on: existing relationship scales (Personal Affinity primarily), archetype compatibility, and hidden similarity bonus added to positive-outcome probability.
 
-- [ ] 2. **resolve_interaction(hg_a, hg_b, relationships, similarity_bonus):** Calculate probability of positive vs. negative vs. neutral outcome. Base: 40% positive, 30% neutral, 30% negative. Adjust by existing Personal Affinity (high affinity boosts positive probability), similarity bonus (added to positive), and archetype compatibility. Roll. Apply small relationship shifts (typically 1--5 points on Personal Affinity, 0--2 on Trust).
+- [x] 2. **resolve_interaction(hg_a, hg_b, relationships, similarity_bonus):** Calculate probability of positive vs. negative vs. neutral outcome. Base: 40% positive, 30% neutral, 30% negative. Adjust by existing Personal Affinity (high affinity boosts positive probability), similarity bonus (added to positive), and archetype compatibility. Roll. Apply small relationship shifts (typically 1--5 points on Personal Affinity, 0--2 on Trust).
 
-- [ ] 3. **check_argument_probability(hg_a, hg_b, relationships):** If both have high Resentment (Trust \< -30) and low Composure, elevated argument probability. If argument triggers, apply negative modifiers and relationship hits.
+- [x] 3. **check_argument_probability(hg_a, hg_b, relationships):** If both have high Resentment (Trust \< -30) and low Composure, elevated argument probability. If argument triggers, apply negative modifiers and relationship hits.
 
-- [ ] 4. **check_bonding_probability(hg_a, hg_b, relationships):** If both have high Empathy and positive Personal Affinity, elevated bonding probability. Deep bonding events give +10 to +20 Personal Affinity and +5 to +10 Trust.
+- [x] 4. **check_bonding_probability(hg_a, hg_b, relationships):** If both have high Empathy and positive Personal Affinity, elevated bonding probability. Deep bonding events give +10 to +20 Personal Affinity and +5 to +10 Trust.
 
-- [ ] 5. **simulate_day(day_number, houseguests, relationships, similarity_bonuses, alliances, modifiers):** Run all daily interactions, check for arguments and bonding, tick modifiers, check alliance secrecy, check alliance fractures. Return list of generated events.
+- [x] 5. **simulate_day(day_number, houseguests, relationships, similarity_bonuses, alliances, modifiers):** Run all daily interactions, check for arguments and bonding, tick modifiers, check alliance secrecy, check alliance fractures. Return list of generated events.
 
 +----------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                         |
 |                                                                                                                      |
 | *Do not proceed to the next section until ALL of the following pass:*                                                |
 |                                                                                                                      |
-| > [ ] generate_daily_interactions produces 2--4 pairs with no houseguest appearing in more than 2 interactions per day |
+| > [x] generate_daily_interactions produces 2--4 pairs with no houseguest appearing in more than 2 interactions per day |
 | >                                                                                                                    |
-| > [ ] Houseguests with high Personal Affinity have a higher positive interaction probability                           |
+| > [x] Houseguests with high Personal Affinity have a higher positive interaction probability                           |
 | >                                                                                                                    |
-| > [ ] The similarity bonus is correctly added to positive interaction probability (verify by controlling inputs)       |
+| > [x] The similarity bonus is correctly added to positive interaction probability (verify by controlling inputs)       |
 | >                                                                                                                    |
-| > [ ] Arguments can trigger between low-Trust, low-Composure pairs                                                     |
+| > [x] Arguments can trigger between low-Trust, low-Composure pairs                                                     |
 | >                                                                                                                    |
-| > [ ] Bonding events can trigger between high-Empathy pairs                                                            |
+| > [x] Bonding events can trigger between high-Empathy pairs                                                            |
 | >                                                                                                                    |
-| > [ ] simulate_day produces a list of events and applies all modifiers/relationship changes                            |
+| > [x] simulate_day produces a list of events and applies all modifiers/relationship changes                            |
 | >                                                                                                                    |
-| > [ ] git commit this section                                                                                          |
+| > [x] git commit this section                                                                                          |
 +----------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 15 STATUS:** [x] Complete - daily interaction generation, argument/bonding systems, day simulation orchestration, and all Section 15 validation checks are complete.
 
 **SECTION 16 --- Weekly Game Loop (Orchestrator)**
 
