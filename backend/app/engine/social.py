@@ -9,7 +9,12 @@ from random import Random
 import sqlite3
 from typing import Mapping, Sequence
 
-from backend.app.engine.alliances import check_fracture, check_secrecy
+from backend.app.engine.alliances import (
+    check_alliance_formation_probability,
+    check_fracture,
+    check_secrecy,
+    dissolve_alliance,
+)
 from backend.app.engine.modifiers import apply_modifier, tick_modifiers
 from backend.app.engine.relationships import get_archetype_compatibility, update_relationship
 from backend.app.engine.similarity import get_similarity_bonus
@@ -554,7 +559,41 @@ def simulate_day(
             rng=rng,
             day_number=day_number,
         )
-        check_fracture(alliance=alliance, relationships=relationships, rng=rng)
+        fracture_result = check_fracture(
+            alliance=alliance,
+            relationships=relationships,
+            rng=rng,
+            trust_threshold=45.0,
+        )
+        if fracture_result.fractured and week_id is not None:
+            week_row = connection.execute(
+                "SELECT week_number FROM weeks WHERE id = ?;",
+                (week_id,),
+            ).fetchone()
+            if week_row is not None:
+                dissolve_alliance(
+                    alliance_id=alliance.id,
+                    week_number=int(week_row["week_number"]),
+                    connection=connection,
+                    day_number=day_number,
+                )
+
+    if connection is not None and week_id is not None:
+        week_row = connection.execute(
+            "SELECT week_number FROM weeks WHERE id = ?;",
+            (week_id,),
+        ).fetchone()
+        if week_row is not None:
+            check_alliance_formation_probability(
+                houseguests=houseguests,
+                relationships=relationships,
+                similarity_bonuses=similarity_bonuses,
+                connection=connection,
+                season_id=season_id or houseguests[0].season_id,
+                week_number=int(week_row["week_number"]),
+                rng=rng,
+                trust_threshold=-10.0,
+            )
 
     return events
 

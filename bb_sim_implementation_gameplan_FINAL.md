@@ -1630,37 +1630,39 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 
 20.1 Create backend/tests/test_season.py
 
-- [ ] 1. **test_full_season_14_houseguests:** Create a season with 14 houseguests. Run the entire season. Assert: exactly 1 winner with finish_position=1, exactly 1 runner-up, all other houseguests have eviction weeks set, correct number of weeks completed, every week has HoH/nominees/veto/evictee populated.
+- [x] 1. **test_full_season_14_houseguests:** Create a season with 14 houseguests. Run the entire season. Assert: exactly 1 winner with finish_position=1, exactly 1 runner-up, all other houseguests have eviction weeks set, correct number of weeks completed, every week has HoH/nominees/veto/evictee populated.
 
-- [ ] 2. **test_probability_distribution_integrity:** For every competition in the season, verify the probability distribution sums to 1.0 and every competitor's probability is \>= minimum floor.
+- [x] 2. **test_probability_distribution_integrity:** For every competition in the season, verify the probability distribution sums to 1.0 and every competitor's probability is \>= minimum floor.
 
-- [ ] 3. **test_relationship_evolution:** After a full season, verify that relationships have changed from their initial values. At least some Trust values should be negative. At least some alliances should have formed and dissolved.
+- [x] 3. **test_relationship_evolution:** After a full season, verify that relationships have changed from their initial values. At least some Trust values should be negative. At least some alliances should have formed and dissolved.
 
-- [ ] 4. **test_modifier_lifecycle:** Verify that modifiers are created by events, decay over time, and are cleaned up when expired.
+- [x] 4. **test_modifier_lifecycle:** Verify that modifiers are created by events, decay over time, and are cleaned up when expired.
 
-- [ ] 5. **test_narrative_coverage:** Every major event in every week should have at least one narrative_log entry.
+- [x] 5. **test_narrative_coverage:** Every major event in every week should have at least one narrative_log entry.
 
-- [ ] 6. **test_jury_vote:** The finale produces jury votes with probability distributions that are logged.
+- [x] 6. **test_jury_vote:** The finale produces jury votes with probability distributions that are logged.
 
-- [ ] 7. **test_configurable_size:** Run seasons with 10, 14, and 18 houseguests. All complete successfully.
+- [x] 7. **test_configurable_size:** Run seasons with 10, 14, and 18 houseguests. All complete successfully.
 
 +-------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                                                                                |
 |                                                                                                                                                             |
 | *Do not proceed to the next section until ALL of the following pass:*                                                                                       |
 |                                                                                                                                                             |
-| > [ ] ALL tests in test_season.py pass: pytest backend/tests/test_season.py -v                                                                                |
+| > [x] ALL tests in test_season.py pass: pytest backend/tests/test_season.py -v                                                                                |
 | >                                                                                                                                                           |
-| > [ ] A full season with 14 houseguests completes in under 30 seconds                                                                                         |
+| > [x] A full season with 14 houseguests completes in under 30 seconds                                                                                         |
 | >                                                                                                                                                           |
-| > [ ] The database after a full season contains: 14 houseguests, \~12 weeks, \~12 competitions, \~12 eviction vote sets, narrative text for every major event |
+| > [x] The database after a full season contains: 14 houseguests, \~12 weeks, \~12 competitions, \~12 eviction vote sets, narrative text for every major event |
 | >                                                                                                                                                           |
-| > [ ] Running the full CLI workflow (new-season -> run-season) produces readable, coherent output                                                              |
+| > [x] Running the full CLI workflow (new-season -> run-season) produces readable, coherent output                                                              |
 | >                                                                                                                                                           |
-| > [ ] The simulation has been run 5+ times with different random seeds and produces varied outcomes                                                           |
+| > [x] The simulation has been run 5+ times with different random seeds and produces varied outcomes                                                           |
 | >                                                                                                                                                           |
-| > [ ] git commit and TAG this as v0.1.0 --- Core Simulation Complete                                                                                          |
+| > [x] git commit and TAG this as v0.1.0 --- Core Simulation Complete                                                                                          |
 +-------------------------------------------------------------------------------------------------------------------------------------------------------------+
+
+**SECTION 20 STATUS:** [x] Complete - full integration coverage, end-to-end season validation, and all Section 20 validation checks are complete.
 
 **SECTION 21 --- FastAPI Backend Setup**
 
