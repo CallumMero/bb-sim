@@ -8,7 +8,7 @@ Python Backend - SQLite Persistence - FastAPI + React Frontend
 
 Probability-Driven Outcomes - Hybrid AI: Weighted Math + LLM Key Decisions
 
-Version 2.0 \| March 2026
+Version 2.0 | March 2026
 
 Table of Contents
 
@@ -50,7 +50,7 @@ Table of Contents
 
 **19. Future Expansion Possibilities**
 
-1\. Project Overview & Vision
+1. Project Overview & Vision
 
 1.1 What We Are Building
 
@@ -92,7 +92,7 @@ The simulation runs in Python with all persistent state stored in SQLite. Key st
 
 -   RNG seed (optional -- provide a seed for exact reproducibility, or let the system generate one; persisted in the database for replay)
 
-2\. Core Design Principle: Probability-Driven Outcomes
+2. Core Design Principle: Probability-Driven Outcomes
 
 > *FUNDAMENTAL RULE: Attributes determine the probability of an outcome, never the outcome itself. Every resolution in the simulation is a weighted random roll.*
 
@@ -148,7 +148,7 @@ Example with 4 houseguests in a Strength competition:
 
 The wheel spins. Mark is the favorite at 42.5%, but Lisa's 19% is real. Derek's 7.5% means roughly 1 in 13 times, he pulls off the upset. Over a full season with dozens of competitions, these upsets accumulate into genuinely dramatic storylines.
 
-3\. Technology Stack & Architecture
+3. Technology Stack & Architecture
 
 3.1 Stack Overview
 
@@ -165,7 +165,7 @@ The wheel spins. Mark is the favorite at 42.5%, but Lisa's 19% is real. Derek's 
 
   **AI Decisions**         Hybrid: weighted probability (base) + OpenAI API (key moments, post-MVP)
 
-  **Narrative Engine**     Phase 1: Coded templates \| Phase 2+: OpenAI API for reactive dialogue
+  **Narrative Engine**     Phase 1: Coded templates | Phase 2+: OpenAI API for reactive dialogue
 
   **Probability Engine**   Custom Python module: attribute-to-probability conversion, weighted random selection
   ------------------------ --------------------------------------------------------------------------------------
@@ -204,7 +204,7 @@ The wheel spins. Mark is the favorite at 42.5%, but Lisa's 19% is real. Derek's 
 
 -   **jury_votes:** Jury member, finalist voted for, probability breakdown, final roll result
 
-4\. The Attribute System (Deep Dive)
+4. The Attribute System (Deep Dive)
 
 Every probability calculation in the simulation traces back to this attribute system. Attributes are the inputs; probabilities are the outputs. Each houseguest has scores across four major attribute families, each containing granular sub-stats rated on a 1--100 scale.
 
@@ -294,7 +294,7 @@ Houseguests are generated using archetype templates that set base attribute prob
 
 Attributes within ranges are randomized with normal distribution, ensuring no two instances of the same archetype play identically.
 
-5\. The Probability Engine
+5. The Probability Engine
 
 The Probability Engine is a dedicated Python module that converts attribute scores into probability distributions and resolves outcomes. It is the mathematical core of the entire simulation.
 
@@ -346,7 +346,7 @@ Different contexts pull different attributes with different weights. Examples:
 
 Every participant in any probability roll has a guaranteed minimum probability floor. For competitions, this is approximately 2--5% depending on the number of competitors. This means that even the worst physical performer in the house always has a nonzero chance of winning a wall comp. Over a 12-week season, these floor-level upsets happen roughly 2--3 times---enough to create dramatic moments without undermining the attribute system.
 
-6\. Relationship & Alliance Engine (3-Scale Model)
+6. Relationship & Alliance Engine (3-Scale Model)
 
 > *Every houseguest pair is tracked across THREE independent scales. These scales can move in opposite directions simultaneously, creating the kind of complex, contradictory relationships that drive great Big Brother drama.*
 
@@ -424,7 +424,7 @@ All three scales shift over time based on:
 
 -   **Dissolution:** Triggered by Trust dropping below threshold or a betrayal event.
 
-7\. Similarity Bonuses & Hidden Modifiers
+7. Similarity Bonuses & Hidden Modifiers
 
 > *Similarity bonuses are NEVER displayed to the observer. They operate entirely under the hood, silently influencing relationship formation probabilities. The observer only sees the outcomes.*
 
@@ -452,11 +452,11 @@ Example: Two houseguests have a base 45% chance of a positive interaction. They 
 
 Similarity bonuses do not affect Strategic Assessment or Trust. You might personally bond with someone from your hometown but still view them as a strategic threat and not trust their gameplay.
 
-7.3 Why Hidden?
+7.3 Why Hidden
 
-Keeping similarity bonuses hidden serves two purposes. First, it mirrors real life---people naturally gravitate toward others with shared backgrounds without consciously tracking the math. Second, it creates observational mystery for the user: why do these two houseguests keep bonding despite having clashing archetypes? The answer is a hidden similarity the observer can only infer from behavioral patterns. Producer Mode does not reveal these bonuses either---they are truly under the hood.
+Keeping similarity bonuses hidden serves two purposes. First, it mirrors real life---people naturally gravitate toward others with shared backgrounds without consciously tracking the math. Second, it creates observational mystery for the user: why do these two houseguests keep bonding despite having clashing archetypes The answer is a hidden similarity the observer can only infer from behavioral patterns. Producer Mode does not reveal these bonuses either---they are truly under the hood.
 
-8\. Competition Mechanics & Spinning Wheel
+8. Competition Mechanics & Spinning Wheel
 
 8.1 Competition Resolution (Probability-Based)
 
@@ -524,7 +524,7 @@ The spinning wheel is an animated React component that visualizes competition pr
 
 4.  **Veto Ceremony:** Veto winner's decision to use or not is a probability roll based on alliance obligations, personal safety, and strategic positioning.
 
-9\. Weekly Game Loop & Event System
+9. Weekly Game Loop & Event System
 
 9.1 Week Structure
 
@@ -554,7 +554,7 @@ The spinning wheel is an animated React component that visualizes competition pr
 
 -   **Bonding events:** High-Empathy pairings have elevated probability of deep bonding moments that boost Personal Affinity significantly.
 
-10\. Voting, Eviction & Jury Mechanics
+10. Voting, Eviction & Jury Mechanics
 
 10.1 Vote Calculation (Probability-Based)
 
@@ -563,17 +563,17 @@ Each eligible voter has a probability of voting to evict each nominee. The vote 
   ---------------------------- -------------------------------------------------------- ----------------
   **Factor**                   **Description**                                          **Weight**
 
-  **Alliance Loyalty**         Does my alliance want this person out?                   30%
+  **Alliance Loyalty**         Does my alliance want this person out                   30%
 
-  **Strategic Assessment**     Which nominee is more dangerous to my game?              25%
+  **Strategic Assessment**     Which nominee is more dangerous to my game              25%
 
-  **Personal Affinity**        How much do I genuinely like each nominee?               20%
+  **Personal Affinity**        How much do I genuinely like each nominee               20%
 
-  **Trust**                    Which nominee do I trust more?                           10%
+  **Trust**                    Which nominee do I trust more                           10%
 
-  **Campaign Effectiveness**   How well did each nominee campaign? (Persuasion-based)   10%
+  **Campaign Effectiveness**   How well did each nominee campaign (Persuasion-based)   10%
 
-  **Self-Preservation**        Which vote keeps me safest next week?                    5%
+  **Self-Preservation**        Which vote keeps me safest next week                    5%
   ---------------------------- -------------------------------------------------------- ----------------
 
 Each voter's weighted score produces a probability of evicting Nominee A vs. Nominee B. The vote is a probability roll. This means unanimous votes are rare, and swing voters can surprise the house and the observer.
@@ -596,7 +596,7 @@ Jury members vote at finale via probability rolls weighted by:
 
 -   **Finalist speeches:** Quality of the finale speech (Persuasion + Charisma) adds a probability modifier to each juror's vote.
 
-11\. Narrative & Dialogue Generation Engine (Phased)
+11. Narrative & Dialogue Generation Engine (Phased)
 
 > *PHASED APPROACH: The narrative engine starts with coded templates and graduates to LLM-powered generation once the core simulation is stable and proven.*
 
@@ -654,7 +654,7 @@ LLM Context Management
 
 -   Fallback to templates if API calls fail or are rate-limited
 
-12\. Temporary Modifiers & Event Feedback
+12. Temporary Modifiers & Event Feedback
 
 Events create temporary stat modifiers that shift probabilities week to week. This is how the game stays dynamic---a houseguest's effective odds change based on what they've experienced.
 
@@ -688,7 +688,7 @@ Events create temporary stat modifiers that shift probabilities week to week. Th
 
 Most modifiers decay linearly over their duration. High-Adaptability houseguests have faster decay rates---they recover from setbacks more quickly, meaning their competition probabilities bounce back sooner. Low-Adaptability houseguests carry penalties longer, compounding their vulnerability in subsequent probability rolls.
 
-13\. Twists & Special Powers System
+13. Twists & Special Powers System
 
 13.1 Implemented Twists (Initial Set)
 
@@ -706,7 +706,7 @@ Most modifiers decay linearly over their duration. High-Adaptability houseguests
 
 In Producer Mode, twists can be injected at any point. In Observer Mode, twists fire on configurable schedules or random probability tables. The twist system is modular---new twists are added as Python classes implementing a standard interface.
 
-14\. Observer & Producer Mode
+14. Observer & Producer Mode
 
 14.1 Observer Mode
 
@@ -744,7 +744,7 @@ In Producer Mode, twists can be injected at any point. In Observer Mode, twists 
 
 -   **Add/Remove Houseguests:** Mid-season roster changes.
 
-15\. Browser UI Design (React Dashboard)
+15. Browser UI Design (React Dashboard)
 
 15.1 Dashboard Panels
 
@@ -780,13 +780,13 @@ The spinning wheel is the centerpiece of competition resolution in the UI. When 
 
 FastAPI pushes events via WebSockets. In step mode, each event renders as it resolves. In fast-sim, the UI updates in batch after completion. A per-season concurrency lock prevents race conditions when multiple advance requests arrive simultaneously (e.g., double-clicking a pacing button or triggering advance while a WebSocket-driven simulation is in progress). Duplicate advance attempts receive HTTP 409 Conflict.
 
-16\. Development Phases (6-Phase Roadmap)
+16. Development Phases (6-Phase Roadmap)
 
 Six phases, each producing a functional, testable increment. The phased narrative approach means templates are built in Phase 1--2 and LLM integration is deferred to Phase 6.
 
 **PHASE 1 --- Foundation, Probability Engine & Core Loop**
 
-*Estimated: 3--4 weeks \| The skeleton + the mathematical heart*
+*Estimated: 3--4 weeks | The skeleton + the mathematical heart*
 
 Build the Python simulation core, probability engine, SQLite schema, and basic game loop with template narrative.
 
@@ -812,7 +812,7 @@ Build the Python simulation core, probability engine, SQLite schema, and basic g
 
 **PHASE 2 --- Relationships, Alliances & Modifiers**
 
-*Estimated: 2--3 weeks \| The social layer that makes the simulation breathe*
+*Estimated: 2--3 weeks | The social layer that makes the simulation breathe*
 
 1.  **Alliance formation logic:** Probability-based proposals. Trust and Strategic Assessment thresholds with Game Awareness gating.
 
@@ -832,7 +832,7 @@ Build the Python simulation core, probability engine, SQLite schema, and basic g
 
 **PHASE 3 --- FastAPI Backend & WebSocket Layer**
 
-*Estimated: 2--3 weeks \| Building the bridge to the browser*
+*Estimated: 2--3 weeks | Building the bridge to the browser*
 
 1.  **FastAPI project setup:** Async application with dependency injection and error handling.
 
@@ -850,7 +850,7 @@ Build the Python simulation core, probability engine, SQLite schema, and basic g
 
 **PHASE 4 --- React Frontend Dashboard**
 
-*Estimated: 4--6 weeks \| The window into the Big Brother house*
+*Estimated: 4--6 weeks | The window into the Big Brother house*
 
 1.  **Project scaffolding:** React 18 + TypeScript + Tailwind CSS + state management.
 
@@ -878,7 +878,7 @@ Build the Python simulation core, probability engine, SQLite schema, and basic g
 
 **PHASE 5 --- Twists, Double Eviction & Polish**
 
-*Estimated: 2--3 weeks \| The finishing touches on the core simulation*
+*Estimated: 2--3 weeks | The finishing touches on the core simulation*
 
 -   **All twist implementations:** Double Eviction, Battle Back, Secret Powers, Hacker, Pandora's Box as modular Python classes.
 
@@ -898,7 +898,7 @@ Build the Python simulation core, probability engine, SQLite schema, and basic g
 
 **PHASE 6 --- LLM Narrative Integration**
 
-*Estimated: 3--4 weeks \| Teaching the simulation to tell stories*
+*Estimated: 3--4 weeks | Teaching the simulation to tell stories*
 
 With the core simulation proven and stable, integrate OpenAI API for rich, personality-driven narrative generation.
 
@@ -920,7 +920,7 @@ With the core simulation proven and stable, integrate OpenAI API for rich, perso
 
 **Deliverable:** Full LLM-powered narrative layer replacing templates. The simulation now tells rich, personality-driven stories.
 
-17\. Risk Assessment & Mitigations
+17. Risk Assessment & Mitigations
 
   ---------------------------------------------- ---------------- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   **Risk**                                       **Severity**     **Mitigation**
@@ -940,7 +940,7 @@ With the core simulation proven and stable, integrate OpenAI API for rich, perso
   **SQLite performance**                         Low              Proper indexing. Weekly snapshots. Probability logging is append-only. Migration path to PostgreSQL if needed.
   ---------------------------------------------- ---------------- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-18\. Persistent Universe: Season Archive, Aging & Mortality
+18. Persistent Universe: Season Archive, Aging & Mortality
 
 > CORE FEATURE: The simulation does not exist in isolation. All seasons share a single persistent universe. Houseguests age between seasons, can return as veterans, carry reputations, form off-season relationships, and eventually pass away. Past seasons are permanently archived and browsable.
 
@@ -1065,7 +1065,7 @@ When creating a new season, the user flow is now:
 5.  **System applies veteran modifiers** -- age-based physical decline, reputation modifiers, between-season relationship decay (for veterans who shared past seasons), showmance resolution
 6.  **Confirm and launch** -- the season begins with the full cast, properly aged and modified
 
-19\. Future Expansion Possibilities
+19. Future Expansion Possibilities
 
 -   **Player Mode:** Play as a houseguest making strategic decisions. Your attributes determine your probabilities just like AI houseguests.
 
@@ -1083,8 +1083,79 @@ When creating a new season, the user flow is now:
 
 -   **Dynasty Mode:** Track family trees -- showmance children could eventually enter the game as second-generation houseguests with inherited attribute tendencies.
 
+---
+
+# CHAPTER 2: Advanced Mathematical Systems & Narrative Engine
+
+*This chapter extends Chapter 1 by upgrading core probability internals and narrative systems while keeping the existing architecture, API, database, and UI foundations intact.*
+
+*Companion specs: Attribute Correlation & Ticket System Specification v2, Rule-Based Event Engine Specification v2.*
+
+## 20. The Ticket System (Replaces Percentage-Based Probability)
+
+### 20.1 Why replace the original model
+The original percentage approach works but can drift across scales (especially blended competitions) and can produce invalid edge cases in additive/subtractive flows.
+
+### 20.2 Core concept
+All outcome resolution uses ticket pools. More tickets means higher probability. Competitions, nominations, votes, and veto decisions all use tickets as the shared probability primitive.
+
+### 20.3 Minimum floor guarantee
+No participant reaches zero probability. Use a proportional floor (for example 2%) or absolute minimum tickets, then rebalance from high-ticket participants.
+
+### 20.4 Blended competition normalization
+Blended competitions use weighted averages on a 1-100 scale, not raw attribute sums, to keep consistency across competition types.
+
+## 21. Attribute Correlation System (Replaces Independent Generation)
+
+### 21.1 Why correlate
+Independent generation can produce unrealistic profiles. Correlations produce more believable archetypes while preserving variety.
+
+### 21.2 Correlation types
+- Type 1: Standard linear pull (positive or negative).
+- Type 2: Bell-curve pull that can invert at extremes.
+- Type 3: Weighted coin-flip direction based on already-generated stats.
+
+### 21.3 Generation pipeline
+Generate anchors first, then process correlations in passes (within-cluster, cross-cluster, then coin-flip). Use seeded RNG and final clamping to 1-100.
+
+## 22. Competition Ticket Calculation
+
+Each competition maps to weighted attributes. Base tickets come from blended scores, then situational modifiers stack multiplicatively (confidence, distress, throw behavior, etc.).
+
+## 23. Nomination Ticket System (Multiplier-Based)
+
+All eligible nominees start from equal base tickets. Threat factors raise tickets; protection factors reduce tickets. HoH personality and alliance maturity modify final pools.
+
+## 24. Voting and Veto Ticket Systems
+
+Voting uses two-bucket ticket pools (evict A vs evict B). Veto decisions use three-bucket pools (use on A, use on B, do not use). Campaign and social pressure modify buckets via multipliers.
+
+## 25. Lobbying and Campaign Mechanics
+
+Both self-protection and offensive lobbying are modeled with backfire risk, personality gates, and stacking limits for coordinated pressure.
+
+## 26. Threat Heat System
+
+A 0-100 cumulative public-threat score tracks visible strategic danger (wins, big moves, exposure). Heat affects nominations, votes, and alliance behavior, and decays during quiet stretches.
+
+## 27. Alliance Integrity and Dynamic Fracturing
+
+Alliances track integrity using trust structure (including variance), not just mean trust. Low-integrity alliances can fracture via departures, subgroup splits, dissolutions, or confrontations.
+
+## 28. Personality Drift Over Time
+
+Attributes can drift weekly based on lived in-game events. Drift is capped per week and per season, persists into the global pool, and carries into future returnee seasons.
+
+## 29. Jury Perception Evolution
+
+Jurors track finalist-specific respect and bitterness over time. Groupthink and personality-driven decay influence those values, which then feed ticket-based finale voting.
+
+## 30. Rule-Based Event Engine
+
+Narrative output is produced by a condition-driven event engine with template prerequisites, tiered priorities, cooldown control, continuity references, and state-change/ripple mechanics.
+
+*End of Chapter 2: Advanced Mathematical Systems & Narrative Engine*
+
 *End of Roadmap Document*
 
-Big Brother Simulation - Version 2.0 - March 2026
-
-
+Big Brother Simulation - Version 3.0 - March 2026

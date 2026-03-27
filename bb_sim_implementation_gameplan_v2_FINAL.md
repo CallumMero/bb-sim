@@ -10,7 +10,7 @@ For use with VSCode + Codex
 
 Every file. Every command. Every validation.
 
-Version 1.0 \| March 2026
+Version 1.0 | March 2026
 
 Table of Contents
 
@@ -78,6 +78,8 @@ Table of Contents
 
 **Section 31: End-to-End Integration Test (DONE)**
 
+**Section 32: LLM Narrative Integration — Intentionally Omitted** *(AI-driven narration was evaluated and removed from scope. Template-based narrative in Section 17 is the final approach.)*
+
 **Section 33: Final Polish & Deployment (DONE)**
 
 **Section 34: Global Houseguest Pool & Persistent Roster (DONE)**
@@ -100,17 +102,17 @@ Before touching the bb-sim/ folder, ensure your development environment has all 
 
 0.1 Required Software
 
-- [x] 1. **Python 3.11 or higher:** The simulation engine runs on Python. Verify with: python \--version or python3 \--version. If not installed, download from python.org or use pyenv.
+- [x] 1. **Python 3.11 or higher:** The simulation engine runs on Python. Verify with: python --version or python3 --version. If not installed, download from python.org or use pyenv.
 
-- [x] 2. **Node.js 18+ and npm:** Required for the React frontend. Verify with: node \--version and npm \--version. Install via nvm (recommended) or nodejs.org.
+- [x] 2. **Node.js 18+ and npm:** Required for the React frontend. Verify with: node --version and npm --version. Install via nvm (recommended) or nodejs.org.
 
-- [x] 3. **SQLite3:** Usually pre-installed on macOS/Linux. Verify with: sqlite3 \--version. On Windows, download from sqlite.org.
+- [x] 3. **SQLite3:** Usually pre-installed on macOS/Linux. Verify with: sqlite3 --version. On Windows, download from sqlite.org.
 
 - [x] 4. **VSCode:** Your primary IDE. Install the Python extension, ESLint, Prettier, and Tailwind CSS IntelliSense.
 
 - [x] 5. **Codex CLI:** Install Codex per OpenAI's documentation. This will be your AI pair programmer for implementation.
 
-- [x] 6. **Git:** Version control. Verify with: git \--version.
+- [x] 6. **Git:** Version control. Verify with: git --version.
 
 0.2 Python Package Manager
 
@@ -125,15 +127,15 @@ We will use pip with a virtual environment. Alternatively, you can use Poetry or
 |                                                                       |
 | *Do not proceed to the next section until ALL of the following pass:* |
 |                                                                       |
-| > [x] python \--version returns 3.11+                                   |
+| > [x] python --version returns 3.11+                                   |
 | >                                                                     |
-| > [x] node \--version returns 18+                                       |
+| > [x] node --version returns 18+                                       |
 | >                                                                     |
-| > [x] npm \--version returns a valid version                            |
+| > [x] npm --version returns a valid version                            |
 | >                                                                     |
-| > [x] sqlite3 \--version returns a valid version                        |
+| > [x] sqlite3 --version returns a valid version                        |
 | >                                                                     |
-| > [x] git \--version returns a valid version                            |
+| > [x] git --version returns a valid version                            |
 | >                                                                     |
 | > [x] VSCode opens with Python extension installed                      |
 | >                                                                     |
@@ -201,7 +203,7 @@ Every probability roll, every relationship change, every modifier application, e
 -   Every relationship change stores the delta and the source event that caused it
 -   Every modifier stores the event that created it
 
-This is not just for debugging -- it's what powers the Season Archive, the key moments detector, and the "why did this happen?" explanations in the UI. It also makes it easy to add new analytics features later, because the data is already captured.
+This is not just for debugging -- it's what powers the Season Archive, the key moments detector, and the "why did this happen" explanations in the UI. It also makes it easy to add new analytics features later, because the data is already captured.
 
 1.6 Pattern: Enums and Constants Over Magic Strings
 
@@ -315,7 +317,7 @@ Naming is not cosmetic -- it is the primary documentation layer. Code should rea
 Rules:
 -   **Functions:** verb_noun pattern. `calculate_vote_probability`, `resolve_competition`, `apply_modifier`, `check_alliance_secrecy`. Never vague names like `process`, `handle`, `do_stuff`, `run`.
 -   **Variables:** descriptive nouns. `nominee_a_threat_score`, not `x` or `score1`. `active_houseguests`, not `hgs`. Avoid abbreviations except universally understood ones (id, url, db).
--   **Booleans:** always phrased as a yes/no question. `is_active`, `has_veto`, `was_blindsided`, `can_compete`. Never `active` (ambiguous -- is it a flag or a count?).
+-   **Booleans:** always phrased as a yes/no question. `is_active`, `has_veto`, `was_blindsided`, `can_compete`. Never `active` (ambiguous -- is it a flag or a count).
 -   **Constants:** UPPER_SNAKE_CASE. `MIN_PROBABILITY_FLOOR`, `MAX_ATTRIBUTE_VALUE`, `DEFAULT_HOUSEGUEST_COUNT`.
 -   **Enums:** PascalCase class, UPPER_SNAKE_CASE members. `CompetitionCategory.ENDURANCE`.
 -   **Files:** snake_case. `probability.py`, `weekly_loop.py`, `routes_season.py`.
@@ -397,7 +399,7 @@ Rules:
 -   Use Python's built-in `logging` module. Create a logger per module: `logger = logging.getLogger(__name__)`.
 -   **Log levels:** DEBUG for detailed calculation traces (probability distributions, relationship deltas). INFO for major game events (competition resolved, houseguest evicted, alliance formed). WARNING for recoverable issues (LLM API timeout, falling back to template). ERROR for failures that affect correctness.
 -   **Never use print() for debugging.** Always use the logger. Print statements get left in; log statements can be filtered by level.
--   **Log the probability context for every major decision.** When an HoH makes nominations, log the probability distribution over all possible nominees. When a vote is cast, log the voter's probability of each option. This is invaluable for debugging "why did the simulation do that?" questions.
+-   **Log the probability context for every major decision.** When an HoH makes nominations, log the probability distribution over all possible nominees. When a vote is cast, log the voter's probability of each option. This is invaluable for debugging "why did the simulation do that" questions.
 -   **On the frontend:** Use `console.error` for actual errors, `console.warn` for unexpected states. Remove or guard `console.log` before committing.
 
 1.24 Environment-Specific Configuration
@@ -1282,7 +1284,7 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 - [x] 2. **select_nominees(hoh, houseguests, relationships, alliances):** Use the probability engine to select the first nominee from the distribution. Recalculate distribution for the second nominee (excluding the first). Select second nominee. Return both nominee IDs.
 
-- [x] 3. **calculate_veto_decision_probability(veto_winner, nominees, hoh, relationships, alliances):** Calculate probability of using the veto on each nominee vs. not using it. Factors: Is a nominee an alliance member of the veto winner? Is the veto winner themselves nominated? (Always use if self-nominated.) Does using it risk angering the HoH? Return probabilities for (use_on_nominee_1, use_on_nominee_2, dont_use).
+- [x] 3. **calculate_veto_decision_probability(veto_winner, nominees, hoh, relationships, alliances):** Calculate probability of using the veto on each nominee vs. not using it. Factors: Is a nominee an alliance member of the veto winner Is the veto winner themselves nominated (Always use if self-nominated.) Does using it risk angering the HoH Return probabilities for (use_on_nominee_1, use_on_nominee_2, dont_use).
 
 - [x] 4. **select_replacement_nominee(hoh, original_nominees, saved_nominee, houseguests, relationships, alliances):** Same logic as calculate_nomination_probabilities but excluding the saved nominee and the veto winner. HoH selects via probability roll.
 
@@ -1312,7 +1314,7 @@ Implement these specific relationship shifts in apply_event_to_relationships:
 
 13.1 Create backend/engine/voting.py
 
-- [x] 1. **calculate_vote_probability(voter, nominee_a, nominee_b, relationships, alliances, campaign_effectiveness):** Calculate the probability of voter voting to evict nominee_a vs. nominee_b using the vote_decision context weights. Factors: Alliance loyalty (is one nominee in voter's alliance?), Strategic Assessment (which nominee is a bigger threat?), Personal Affinity (who does voter like more?), Trust (who does voter trust more?), Campaign effectiveness (how well did each nominee campaign? --- based on Persuasion + Charisma), Self-preservation (which vote keeps voter safest?). Return (prob_evict_a, prob_evict_b) summing to 1.0.
+- [x] 1. **calculate_vote_probability(voter, nominee_a, nominee_b, relationships, alliances, campaign_effectiveness):** Calculate the probability of voter voting to evict nominee_a vs. nominee_b using the vote_decision context weights. Factors: Alliance loyalty (is one nominee in voter's alliance), Strategic Assessment (which nominee is a bigger threat), Personal Affinity (who does voter like more), Trust (who does voter trust more), Campaign effectiveness (how well did each nominee campaign --- based on Persuasion + Charisma), Self-preservation (which vote keeps voter safest). Return (prob_evict_a, prob_evict_b) summing to 1.0.
 
 - [x] 2. **cast_vote(voter, nominee_a, nominee_b, \...):** Call calculate_vote_probability, then run a probability roll. Record the vote in the database with probabilities and roll value. Return the vote result.
 
@@ -1582,7 +1584,7 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 
 19.1 Create backend/run.py
 
-- [x] 1. **CLI argument parsing:** Use argparse. Commands: new-season (with \--count, \--name options), run-week, run-season, status, show-houseguests, show-relationships, show-week.
+- [x] 1. **CLI argument parsing:** Use argparse. Commands: new-season (with --count, --name options), run-week, run-season, status, show-houseguests, show-relationships, show-week.
 
 - [x] 2. **new-season command:** Calls season_manager.create_season(). Prints cast overview with names, archetypes, and visible attributes.
 
@@ -1592,7 +1594,7 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 
 - [x] 5. **status command:** Shows current season state: week number, remaining houseguests, active alliances.
 
-- [x] 6. **show-houseguests command:** Detailed attribute display for all houseguests (with visibility filtering based on \--mode flag: tv_viewer/feedster/production).
+- [x] 6. **show-houseguests command:** Detailed attribute display for all houseguests (with visibility filtering based on --mode flag: tv_viewer/feedster/production).
 
 - [x] 7. **show-relationships command:** For a given houseguest, show their 3-scale relationship with every other houseguest.
 
@@ -1601,7 +1603,7 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 |                                                                                                                                                               |
 | *Do not proceed to the next section until ALL of the following pass:*                                                                                         |
 |                                                                                                                                                               |
-| > [x] python backend/run.py new-season \--count 14 creates a season and prints 14 houseguests                                                                   |
+| > [x] python backend/run.py new-season --count 14 creates a season and prints 14 houseguests                                                                   |
 | >                                                                                                                                                             |
 | > [x] python backend/run.py run-week advances by one week and prints a complete week summary                                                                    |
 | >                                                                                                                                                             |
@@ -1674,14 +1676,14 @@ Write at minimum 8--10 template variations per event type to avoid repetition ac
 
 - [x] 3. **Create backend/app/config.py:** Load .env variables. Expose DATABASE_PATH, ANTHROPIC_API_KEY, LOG_LEVEL, CORS_ORIGINS.
 
-- [x] 4. **Test that uvicorn starts:** Run: uvicorn backend.app.main:app \--reload \--port 8000. Verify the docs page loads at http://localhost:8000/docs.
+- [x] 4. **Test that uvicorn starts:** Run: uvicorn backend.app.main:app --reload --port 8000. Verify the docs page loads at http://localhost:8000/docs.
 
 +-------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                  |
 |                                                                               |
 | *Do not proceed to the next section until ALL of the following pass:*         |
 |                                                                               |
-| > [x] uvicorn backend.app.main:app \--reload \--port 8000 starts without errors |
+| > [x] uvicorn backend.app.main:app --reload --port 8000 starts without errors |
 | >                                                                             |
 | > [x] http://localhost:8000/docs loads the Swagger UI                           |
 | >                                                                             |
@@ -1724,7 +1726,7 @@ backend/app/api/routes_houseguest.py
 
 -   GET /api/seasons/{id}/houseguests/{hg_id} --- Full HG profile with all 3-scale relationships
 
--   GET /api/seasons/{id}/houseguests/{hg_id}/attributes?mode=production --- Attributes filtered by visibility mode
+-   GET /api/seasons/{id}/houseguests/{hg_id}/attributesmode=production --- Attributes filtered by visibility mode
 
 backend/app/api/routes_competition.py
 
@@ -1820,7 +1822,7 @@ backend/app/api/routes_producer.py
 
 24.1 Create the React Project
 
-- [x] 1. **From the bb-sim/ root:** npx create-react-app frontend \--template typescript (or use Vite: npm create vite@latest frontend \-- \--template react-ts for faster dev experience).
+- [x] 1. **From the bb-sim/ root:** npx create-react-app frontend --template typescript (or use Vite: npm create vite@latest frontend -- --template react-ts for faster dev experience).
 
 - [x] 2. **Install dependencies:** cd frontend && npm install tailwindcss \@tailwindcss/vite d3 \@types/d3 recharts axios zustand react-router-dom \@types/react-router-dom
 
@@ -1896,7 +1898,7 @@ backend/app/api/routes_producer.py
 
 25.1 Create frontend/src/components/competition/SpinningWheel.tsx
 
-- [x] 1. **Props:** entries: Array\<{ id, name, probability, color }\>, winnerId: string \| null, onSpinComplete: () =\> void, skipEnabled: boolean.
+- [x] 1. **Props:** entries: Array\<{ id, name, probability, color }\>, winnerId: string | null, onSpinComplete: () =\> void, skipEnabled: boolean.
 
 - [x] 2. **Wheel rendering:** Use SVG or Canvas. Draw a circle divided into arc segments proportional to each entry's probability. Each segment labeled with name and percentage. Color-coded per houseguest.
 
@@ -2039,7 +2041,7 @@ Build each panel as a separate component, then assemble them in the Dashboard pa
 |                                                                                             |
 | > [x] The graph renders all active houseguests as nodes                                       |
 | >                                                                                           |
-| > [x] Edges appear between houseguests with significant relationship values (\|value\| \> 20) |
+| > [x] Edges appear between houseguests with significant relationship values (|value| \> 20) |
 | >                                                                                           |
 | > [x] Toggling between the three scales changes edge colors and thickness                     |
 | >                                                                                           |
@@ -2198,7 +2200,7 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 
 31.1 Full Stack Test Procedure
 
-- [x] 1. **Start the backend:** uvicorn backend.app.main:app \--port 8000
+- [x] 1. **Start the backend:** uvicorn backend.app.main:app --port 8000
 
 - [x] 2. **Start the frontend:** cd frontend && npm start
 
@@ -2337,7 +2339,13 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 - [x] 4. **update_post_season(season_id):** After a season completes, update every participant's global record: increment seasons_played, update best_finish, record comp_wins, snapshot final relationships and key moments into season_appearances.
 - [x] 5. **get_deceased():** Return all houseguests with status = deceased, for the memorial/archive view.
 
-34.3 Create backend/engine/aging.py
+34.3 Create backend/app/api/routes_roster.py
+
+- [x] 1. **GET /api/roster** — Returns the full Global Houseguest Pool. Supports query filters: age range, archetype, season count, finish history, status (available/deceased). Supports pagination.
+- [x] 2. **GET /api/roster/{global_id}** — Full cross-season profile for one houseguest: all season_appearances, attribute history, relationship snapshots, key moments.
+- [x] 3. Register the router in `backend/app/main.py`.
+
+34.4 Create backend/engine/aging.py
 
 - [x] 1. **age_all_houseguests():** Called after each completed season. Increment the effective age of every houseguest in the global pool by 1 year.
 - [x] 2. **calculate_age_decline(global_houseguest):** Based on current age, calculate physical stat decline. Apply decline to current_base in global_attributes while preserving prime_value. Decline rates: under 30 = none; 30-39 = -1 to -3/year on physical stats; 40-49 = -2 to -4/year; 50-59 = -3 to -5/year (Game Awareness +1 to +2/decade); 60+ = -4 to -6/year (Social/Strategic stable or slight increase).
@@ -2481,7 +2489,13 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 - [x] 7. **Frontend: Archive panel:** New top-level navigation tab. Browse past seasons as cards showing winner, season number, and year. Click to explore full history. Browse the Global Roster separately -- see all houseguests across all seasons with their cumulative profiles.
 - [x] 8. **Frontend: Memorial section:** Within the roster browser, a "Memorial" filter shows all deceased houseguests with their greyed-out profiles.
 
-38.2 Post-Season Processing Pipeline
+38.2 Create backend/app/api/routes_archive.py
+
+- [x] 1. **GET /api/archive** — List all completed seasons with summary data: winner, houseguest count, season number, notable moments.
+- [x] 2. **GET /api/archive/{season_id}** — Full season history: key moments, final standings, alliance history, final relationship states.
+- [x] 3. Register the router in `backend/app/main.py`.
+
+38.3 Post-Season Processing Pipeline
 
 After every season completes, the following pipeline runs automatically:
 
@@ -2628,31 +2642,247 @@ After every season completes, the following pipeline runs automatically:
 
 **SECTION 39 STATUS:** [x] Complete - concurrency locking, snapshot rewind workflow, persisted RNG seed replay, producer API key guard, forward migration strategy, and CI quality gate are fully implemented and validated.
 
+---
 
+# CHAPTER 2: Advanced Mathematical Systems & Narrative Engine Implementation
+
+*Chapter 1 (Sections 0-39) built the core simulation from an empty folder to a production-ready application. Chapter 2 upgrades the mathematical internals and narrative layer with the Ticket System, Attribute Correlations, and four new dynamic systems, plus the Rule-Based Event Engine.*
+
+*Reference documents for this chapter: Attribute Correlation & Ticket System Specification v2, Rule-Based Event Engine Specification v2.*
 
 ---
 
-**IMPLEMENTATION GAME PLAN COMPLETE**
+### CHAPTER 2 RECONCILIATION LIST (ACTUAL CODEBASE AUTHORITY)
 
-38 sections - 180+ implementation steps - 38 validation checkpoints
+The following discrepancies were identified by reading the real codebase. These adjustments are now the source of truth for Chapter 2 implementation:
 
-*From an empty bb-sim/ folder to a complete Big Brother simulation with a persistent living universe.*
+- [x] 1. Probability math already lives in `backend/app/engine/probability.py`, not `probability_engine.py`.
+- [x] 2. Competition scoring input currently comes from `backend/app/engine/attributes.py:get_competition_scores`, then resolved in `backend/app/engine/competitions.py:resolve_competition`.
+- [x] 3. Nomination logic is in `backend/app/engine/nominations.py` (`calculate_nomination_probabilities`, `select_nominees`, `calculate_veto_decision_probability`, `select_replacement_nominee`).
+- [x] 4. Voting logic is in `backend/app/engine/voting.py` (`calculate_vote_probability`, `run_eviction_vote`).
+- [x] 5. Alliance fracture/secrecy logic already exists in `backend/app/engine/alliances.py` (`check_fracture`, `check_secrecy`), with calls from `backend/app/engine/social.py`.
+- [x] 6. Weekly orchestration is centralized in `backend/app/engine/weekly_loop.py:run_week`.
+- [x] 7. Finale jury resolution is centralized in `backend/app/engine/season_manager.py:run_finale` using helper `_jury_vote_scores`.
+- [x] 8. Narrative currently uses `backend/app/engine/narrative.py` and `data/templates/*.json`, not `data/events/*`.
+- [x] 9. Database migration system is numbered SQL files in `backend/db/migrations/` and applied by `backend/db/migrations.py:init_database`.
+- [x] 10. Current schema already includes `jury_votes` and `snapshots`, but does not include `threat_heat`, `winning_streak`, `streak_last_win_week`, `integrity`, `jury_respect`, or `jury_bitterness` tables.
+- [x] 11. Alliance model (`backend/app/models/alliance.py`) has `strength` and `secrecy`; no integrity field yet.
+- [x] 12. Import style is absolute package imports (`from backend.app...`), not relative package-local imports.
+- [x] 13. Engine modules currently mix computation + DB persistence; Chapter 2 must integrate with this existing pattern unless explicitly refactored.
+- [x] 14. No central `constants.py` exists; constants are currently module-local. Chapter 2 constants should be introduced in a way that matches this codebase.
+- [x] 15. Existing frontend alliance UI/types are `frontend/src/components/alliance/AllianceTracker.tsx`, `AllianceCard.tsx`, and `frontend/src/types/simulation.ts`; no integrity fields yet.
+- [x] 16. Existing profile UI is `frontend/src/components/houseguest/ProfileModal.tsx`; no drift indicator fields yet.
+- [x] 17. Existing producer probability adjustment maps categories to attributes in `backend/app/api/routes_producer.py:_adjustment_stat_for_category`.
+- [x] 18. Existing cast generation is in `backend/app/generation/generator.py:generate_attributes`; this is where correlation logic must be integrated.
 
-**Git Tags (Milestones)**
+---
 
-v0.1.0 --- Core Simulation Complete (Section 20)
+### CHAPTER 2 COMPLIANCE PROTOCOL (RECONCILED)
 
-v0.2.0 --- API Complete (Section 23)
+**PHASE 1: Codebase Reconciliation (before every section)**
+- [ ] 1. Read target files/functions listed in this section before editing.
+- [ ] 2. Record any new assumption mismatch in a short note under this chapter.
+- [ ] 3. Update section steps to real filenames/signatures first, then code.
 
-v0.3.0 --- Frontend Complete (Section 29)
+**PHASE 2: Architecture Compliance (before every file)**
+- [ ] 1. Keep absolute imports (`backend.app...`) and existing Pydantic/dataclass conventions.
+- [ ] 2. Keep deterministic RNG threading (`rng: Random`) at orchestration boundaries.
+- [ ] 3. Keep schema changes in numbered SQL migrations + schema.sql sync.
+- [ ] 4. Preserve existing API response contracts unless explicitly versioned.
+- [ ] 5. Keep backward compatibility for existing tests where possible.
 
-v0.4.0 --- Full Stack Complete (Section 31)
+**PHASE 3: Post-Implementation Verification (after every section)**
+- [ ] 1. Run all backend tests: `pytest backend/tests -v --tb=short`.
+- [ ] 2. Run targeted section tests and add new tests when behavior changes.
+- [ ] 3. Verify no regressions in `routes_season.py` week serialization and frontend payload assumptions.
+- [ ] 4. Verify migrations apply cleanly on a fresh DB and existing DB.
 
-v0.5.0 --- Persistent Universe Complete (Section 38)
+---
 
-v1.0.0 --- Production Release (Sections 33 + 39)
+**SECTION 40 --- Attribute Correlation Engine (Reconciled Targets)**
 
+40.1 New files
+- [ ] 1. Create `backend/app/engine/correlations.py` with `StandardCorrelation`, `BellCurveCorrelation`, and `CoinFlipCorrelation`.
+- [ ] 2. Create `backend/app/engine/correlation_matrix.py` with:
+- [ ] 3. Correlation definitions keyed by `AttributeName` pairs.
+- [ ] 4. Archetype anchor definitions keyed by existing archetype names from `backend/app/generation/archetypes.py`.
 
+40.2 Integrations to real code
+- [ ] 1. Update `backend/app/generation/generator.py:generate_attributes` to use a correlated generation pipeline.
+- [ ] 2. Keep return type `AttributeSet` unchanged.
+- [ ] 3. Preserve existing DB insertion flow in `_generate_houseguest_with_connection`.
+- [ ] 4. Keep global bounds clamp behavior (`1..100`) intact.
 
+40.3 Tests
+- [ ] 1. Add/expand tests in `backend/tests/test_generation.py` for correlations and seed determinism.
+- [ ] 2. Add a dedicated test module (for example `backend/tests/test_section40_correlations.py`) for correlation math behaviors.
 
+Validation checkpoint:
+- [ ] Correlated attributes produce expected directionality for defined pairs.
+- [ ] Seeded generation remains deterministic for identical seeds.
+- [ ] No generated stat escapes `1..100`.
 
+---
+
+**SECTION 41 --- Ticket Calculation Engine (Reconciled Targets)**
+
+41.1 New files
+- [ ] 1. Create `backend/app/engine/ticket_calculations.py` for ticket primitives.
+- [ ] 2. Create `backend/app/engine/ticket_contexts.py` for competition, nomination, vote, and veto tables.
+
+41.2 Integrations to real code
+- [ ] 1. Update `backend/app/engine/attributes.py:get_competition_scores` to produce ticket-friendly blended values (or add new helper and keep compatibility wrapper).
+- [ ] 2. Update `backend/app/engine/competitions.py:resolve_competition` to resolve outcomes through ticket pools while preserving persisted `probability_distribution_json` contract.
+- [ ] 3. Update `backend/app/engine/nominations.py` to use multiplier-based nomination tickets.
+- [ ] 4. Update `backend/app/engine/voting.py` to use two-bucket ticket decisions (still returning `(prob_a, prob_b)`).
+- [ ] 5. Update veto decision path in `backend/app/engine/nominations.py:calculate_veto_decision_probability` to three-bucket tickets.
+- [ ] 6. Keep `backend/app/engine/probability.py:weighted_random_select` as the weighted chooser unless replacement is fully backward compatible.
+
+41.3 Tests
+- [ ] 1. Update `backend/tests/test_competitions.py` for ticket-based expectations.
+- [ ] 2. Update `backend/tests/test_nominations.py` for nomination ticket behavior.
+- [ ] 3. Update `backend/tests/test_voting.py` for vote-ticket behavior.
+
+Validation checkpoint:
+- [ ] Competition, nomination, voting, and veto all use ticket math with deterministic seeded outcomes.
+- [ ] Existing endpoint payload shapes remain intact.
+
+---
+
+**SECTION 42 --- Threat Heat System (Reconciled Targets)**
+
+42.1 Schema changes
+- [ ] 1. Add migration `backend/db/migrations/004_threat_heat.sql`.
+- [ ] 2. Add columns to `houseguests`: `threat_heat` REAL default `0`, `winning_streak` INTEGER default `0`, `streak_last_win_week` INTEGER null.
+- [ ] 3. Mirror schema updates in `backend/db/schema.sql`.
+
+42.2 New file
+- [ ] 1. Create `backend/app/engine/threat_heat.py` with update/decay/multiplier helpers.
+
+42.3 Integrations to real code
+- [ ] 1. Integrate into `backend/app/engine/nominations.py` scoring path.
+- [ ] 2. Integrate into `backend/app/engine/voting.py` score adjustments.
+- [ ] 3. Integrate into `backend/app/engine/alliances.py` formation probability.
+- [ ] 4. Integrate updates/decay calls into `backend/app/engine/weekly_loop.py:run_week`.
+
+42.4 Tests
+- [ ] 1. Add new tests for heat accumulation, streak growth, and decay behavior.
+- [ ] 2. Confirm heat bounds `0..100` and deterministic updates.
+
+---
+
+**SECTION 43 --- Alliance Integrity & Dynamic Fracturing (Reconciled Targets)**
+
+43.1 Schema/model changes
+- [ ] 1. Add migration `backend/db/migrations/005_alliance_integrity.sql` to add `integrity` (and any needed fracture metadata) to `alliances`.
+- [ ] 2. Update `backend/app/models/alliance.py` to include new integrity fields.
+
+43.2 Engine integration
+- [ ] 1. Create `backend/app/engine/alliance_integrity.py` for integrity math and fracture outcomes.
+- [ ] 2. Wire `backend/app/engine/alliances.py:update_alliance_strength` and `check_fracture` to integrity-first logic.
+- [ ] 3. Keep compatibility with existing calls in `backend/app/engine/social.py`.
+
+43.3 API/frontend integration
+- [ ] 1. Update `/api/seasons/{season_id}/alliances` payload fields as needed.
+- [ ] 2. Update `frontend/src/types/simulation.ts` alliance type.
+- [ ] 3. Update `frontend/src/components/alliance/AllianceCard.tsx` and `AllianceTracker.tsx` to display integrity/risk.
+
+Validation checkpoint:
+- [ ] Integrity values persist and display correctly.
+- [ ] Fracture outcomes occur with configured weighted distribution.
+
+---
+
+**SECTION 44 --- Personality Drift System (Reconciled Targets)**
+
+44.1 Schema changes
+- [ ] 1. Add migration `backend/db/migrations/006_personality_drift.sql` for drift tracking table(s) (for example per-week drift ledger).
+
+44.2 New file
+- [ ] 1. Create `backend/app/engine/personality_drift.py` with weekly drift calculation/application/summary helpers.
+
+44.3 Integrations to real code
+- [ ] 1. Call drift processing near end of `backend/app/engine/weekly_loop.py:run_week`.
+- [ ] 2. Integrate persistence into post-season flow (`backend/app/engine/roster.py:update_post_season` and/or season finale flow in `season_manager.py`).
+
+44.4 API/frontend integration
+- [ ] 1. Expose drift summary in season/houseguest payloads where appropriate.
+- [ ] 2. Update `frontend/src/types/simulation.ts` and `frontend/src/components/houseguest/ProfileModal.tsx` for drift indicators.
+
+Validation checkpoint:
+- [ ] Weekly and seasonal drift caps enforced.
+- [ ] Drift persists into global roster history.
+
+---
+
+**SECTION 45 --- Jury Perception Evolution (Reconciled Targets)**
+
+45.1 Schema changes
+- [ ] 1. Add migration `backend/db/migrations/007_jury_perception.sql` creating `jury_respect` and `jury_bitterness` tables.
+- [ ] 2. Keep existing `jury_votes` table for final vote logging.
+
+45.2 New file
+- [ ] 1. Create `backend/app/engine/jury_perception.py` for initialization, weekly evolution, and ticket vote building.
+
+45.3 Integrations to real code
+- [ ] 1. Update `backend/app/engine/season_manager.py:run_finale` to replace `_jury_vote_scores` path with jury perception ticket logic.
+- [ ] 2. Add weekly jury evolution hook during post-eviction weeks in `backend/app/engine/weekly_loop.py` or a season-manager orchestration layer.
+
+45.4 Tests
+- [ ] 1. Add tests for respect/bitterness initialization and decay.
+- [ ] 2. Add finale vote tests validating new jury-ticket behavior and logging.
+
+---
+
+**SECTION 46 --- Rule-Based Event Engine Core (Reconciled Targets)**
+
+46.1 New data layout
+- [ ] 1. Add `data/events/_schema.json`.
+- [ ] 2. Add category folders under `data/events/` for v2 templates.
+- [ ] 3. Keep existing `data/templates/` during transition until weekly loop fully migrates.
+
+46.2 New engine files
+- [ ] 1. Create `backend/app/engine/event_conditions.py`.
+- [ ] 2. Create `backend/app/engine/event_state_changes.py`.
+- [ ] 3. Create `backend/app/engine/event_engine.py`.
+- [ ] 4. Create `backend/app/engine/narrative_continuity.py`.
+- [ ] 5. Create `backend/app/engine/emotional_state.py`.
+
+46.3 Integration strategy with existing narrative module
+- [ ] 1. Keep public narrative entrypoints (`generate_narrative`, `generate_confessional`) in `backend/app/engine/narrative.py` as compatibility wrappers.
+- [ ] 2. Gradually route weekly narrative generation from `weekly_loop.py` to the new rule-based event engine.
+- [ ] 3. Preserve `narrative_log` persistence contract.
+
+Validation checkpoint:
+- [ ] Event templates validate against schema.
+- [ ] Weekly loop emits coherent narrative with continuity placeholders resolved.
+
+---
+
+**SECTION 47 --- Event Template Library (Initial Content) (Reconciled Targets)**
+
+47.1 Template content rollout
+- [ ] 1. Build tiered template inventory in `data/events/` (fallback, standard, specific).
+- [ ] 2. Ensure mandatory narrative moments always have fallback coverage.
+
+47.2 Cooldown/freshness
+- [ ] 1. Add per-template and tag-level cooldown controls in `event_engine.py`.
+- [ ] 2. Add season freshness weighting.
+
+47.3 Weekly loop integration
+- [ ] 1. Replace direct template selection calls in `backend/app/engine/weekly_loop.py` with rule-based event firing at competition, nomination, veto, eviction, and social beats.
+- [ ] 2. Maintain backward-compatible API payloads consumed by frontend timeline/diary components.
+
+47.4 Validation
+- [ ] 1. Full season produces narrative output for all major moments.
+- [ ] 2. No unresolved placeholders appear.
+- [ ] 3. Cross-season runs show reduced repetition.
+
+---
+
+**CHAPTER 2 IMPLEMENTATION COMPLETE**
+
+- [ ] Sections 40-47 complete
+- [ ] Reconciled targets implemented against real codebase
+- [ ] All regression + section tests passing
+- [ ] Milestone tag `v2.0.0` ready
