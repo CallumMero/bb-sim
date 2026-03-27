@@ -80,7 +80,7 @@ Table of Contents
 
 **Section 33: Final Polish & Deployment (DONE)**
 
-**Section 34: Global Houseguest Pool & Persistent Roster**
+**Section 34: Global Houseguest Pool & Persistent Roster (DONE)**
 
 **Section 35: Veteran Returnee Reputation & Threat System**
 
@@ -2324,47 +2324,49 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 
 34.1 Database Schema Additions
 
-- [ ] 1. **Add `global_houseguests` table:** id (INTEGER PK), name (TEXT), original_season_id (FK), birth_age (INTEGER -- age when first generated), archetype (TEXT), hometown (TEXT), occupation (TEXT), status (TEXT: available/active_in_season/deceased), deceased_at_season (INTEGER NULL), deceased_at_age (INTEGER NULL), seasons_played (INTEGER DEFAULT 0), best_finish (INTEGER NULL), total_comp_wins (INTEGER DEFAULT 0), showmance_partner_id (FK NULL), showmance_status (TEXT: NULL/dating/married/broken_up_amicable/broken_up_badly), interests_json (TEXT), created_at (TIMESTAMP).
-- [ ] 2. **Add `global_attributes` table:** id (INTEGER PK), global_houseguest_id (FK), stat_name (TEXT), prime_value (INTEGER -- their peak base value), current_base (INTEGER -- after age decline), UNIQUE on (global_houseguest_id, stat_name).
-- [ ] 3. **Add `season_appearances` table:** id (INTEGER PK), global_houseguest_id (FK), season_id (FK), age_at_entry (INTEGER), finish_position (INTEGER), comp_wins (INTEGER), was_jury (BOOLEAN), was_winner (BOOLEAN), key_moments_json (TEXT), final_relationships_json (TEXT for snapshot of 3-scale relationships at season end).
-- [ ] 4. **Add `reputation_scores` table:** id (INTEGER PK), global_houseguest_id (FK), threat_base (REAL), strategic_reputation (REAL), social_reputation (REAL), comp_reputation (REAL), updated_after_season_id (FK).
-- [ ] 5. **Modify existing `houseguests` table:** Add `global_houseguest_id` (FK NULL -> global_houseguests). This links a season-specific HG instance to their persistent identity. NULL for houseguests created before this system existed.
-- [ ] 6. **Run migration:** Create migration file `003_persistent_universe.sql` with all new tables and the ALTER TABLE on houseguests.
+- [x] 1. **Add `global_houseguests` table:** id (INTEGER PK), name (TEXT), original_season_id (FK), birth_age (INTEGER -- age when first generated), archetype (TEXT), hometown (TEXT), occupation (TEXT), status (TEXT: available/active_in_season/deceased), deceased_at_season (INTEGER NULL), deceased_at_age (INTEGER NULL), seasons_played (INTEGER DEFAULT 0), best_finish (INTEGER NULL), total_comp_wins (INTEGER DEFAULT 0), showmance_partner_id (FK NULL), showmance_status (TEXT: NULL/dating/married/broken_up_amicable/broken_up_badly), interests_json (TEXT), created_at (TIMESTAMP).
+- [x] 2. **Add `global_attributes` table:** id (INTEGER PK), global_houseguest_id (FK), stat_name (TEXT), prime_value (INTEGER -- their peak base value), current_base (INTEGER -- after age decline), UNIQUE on (global_houseguest_id, stat_name).
+- [x] 3. **Add `season_appearances` table:** id (INTEGER PK), global_houseguest_id (FK), season_id (FK), age_at_entry (INTEGER), finish_position (INTEGER), comp_wins (INTEGER), was_jury (BOOLEAN), was_winner (BOOLEAN), key_moments_json (TEXT), final_relationships_json (TEXT for snapshot of 3-scale relationships at season end).
+- [x] 4. **Add `reputation_scores` table:** id (INTEGER PK), global_houseguest_id (FK), threat_base (REAL), strategic_reputation (REAL), social_reputation (REAL), comp_reputation (REAL), updated_after_season_id (FK).
+- [x] 5. **Modify existing `houseguests` table:** Add `global_houseguest_id` (FK NULL -> global_houseguests). This links a season-specific HG instance to their persistent identity. NULL for houseguests created before this system existed.
+- [x] 6. **Run migration:** Create migration file `003_persistent_universe.sql` with all new tables and the ALTER TABLE on houseguests.
 
 34.2 Create backend/engine/roster.py
 
-- [ ] 1. **register_houseguest(houseguest, season_id):** After a season's houseguest is generated (new rookie) or drafted (veteran), create or update their global_houseguests record and link it via global_houseguest_id.
-- [ ] 2. **get_available_pool(filters):** Query all living, non-active-in-season houseguests. Supports filtering by: age range, archetype, season count, finish history, status.
-- [ ] 3. **get_houseguest_history(global_id):** Return full cross-season profile: all season_appearances, attribute evolution over time, relationship history, key moments.
-- [ ] 4. **update_post_season(season_id):** After a season completes, update every participant's global record: increment seasons_played, update best_finish, record comp_wins, snapshot final relationships and key moments into season_appearances.
-- [ ] 5. **get_deceased():** Return all houseguests with status = deceased, for the memorial/archive view.
+- [x] 1. **register_houseguest(houseguest, season_id):** After a season's houseguest is generated (new rookie) or drafted (veteran), create or update their global_houseguests record and link it via global_houseguest_id.
+- [x] 2. **get_available_pool(filters):** Query all living, non-active-in-season houseguests. Supports filtering by: age range, archetype, season count, finish history, status.
+- [x] 3. **get_houseguest_history(global_id):** Return full cross-season profile: all season_appearances, attribute evolution over time, relationship history, key moments.
+- [x] 4. **update_post_season(season_id):** After a season completes, update every participant's global record: increment seasons_played, update best_finish, record comp_wins, snapshot final relationships and key moments into season_appearances.
+- [x] 5. **get_deceased():** Return all houseguests with status = deceased, for the memorial/archive view.
 
 34.3 Create backend/engine/aging.py
 
-- [ ] 1. **age_all_houseguests():** Called after each completed season. Increment the effective age of every houseguest in the global pool by 1 year.
-- [ ] 2. **calculate_age_decline(global_houseguest):** Based on current age, calculate physical stat decline. Apply decline to current_base in global_attributes while preserving prime_value. Decline rates: under 30 = none; 30-39 = -1 to -3/year on physical stats; 40-49 = -2 to -4/year; 50-59 = -3 to -5/year (Game Awareness +1 to +2/decade); 60+ = -4 to -6/year (Social/Strategic stable or slight increase).
-- [ ] 3. **get_current_age(global_houseguest, current_season_number):** Calculate: birth_age + (current_season_number - original_season_number).
-- [ ] 4. **get_effective_attributes(global_houseguest):** Return attributes with age decline applied. Physical stats use current_base (declined), mental/social/strategic use prime_value adjusted for experience gains.
+- [x] 1. **age_all_houseguests():** Called after each completed season. Increment the effective age of every houseguest in the global pool by 1 year.
+- [x] 2. **calculate_age_decline(global_houseguest):** Based on current age, calculate physical stat decline. Apply decline to current_base in global_attributes while preserving prime_value. Decline rates: under 30 = none; 30-39 = -1 to -3/year on physical stats; 40-49 = -2 to -4/year; 50-59 = -3 to -5/year (Game Awareness +1 to +2/decade); 60+ = -4 to -6/year (Social/Strategic stable or slight increase).
+- [x] 3. **get_current_age(global_houseguest, current_season_number):** Calculate: birth_age + (current_season_number - original_season_number).
+- [x] 4. **get_effective_attributes(global_houseguest):** Return attributes with age decline applied. Physical stats use current_base (declined), mental/social/strategic use prime_value adjusted for experience gains.
 
 +------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > [ ] All new tables exist in the database after running migration                                           |
+| > [x] All new tables exist in the database after running migration                                           |
 | >                                                                                                          |
-| > [ ] A completed season registers all participants in global_houseguests with correct season_appearances     |
+| > [x] A completed season registers all participants in global_houseguests with correct season_appearances     |
 | >                                                                                                          |
-| > [ ] get_available_pool returns only living, non-active houseguests                                         |
+| > [x] get_available_pool returns only living, non-active houseguests                                         |
 | >                                                                                                          |
-| > [ ] After 10 completed seasons, a HG originally aged 25 now shows age 35                                  |
+| > [x] After 10 completed seasons, a HG originally aged 25 now shows age 35                                  |
 | >                                                                                                          |
-| > [ ] A 45-year-old returnee has measurably lower physical stats than their prime_value                      |
+| > [x] A 45-year-old returnee has measurably lower physical stats than their prime_value                      |
 | >                                                                                                          |
-| > [ ] A 45-year-old's Game Awareness is equal to or slightly higher than their prime_value                   |
+| > [x] A 45-year-old's Game Awareness is equal to or slightly higher than their prime_value                   |
 | >                                                                                                          |
 | > [ ] git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
+
+**SECTION 34 STATUS:** [x] Complete - persistent universe schema/migrations, roster lifecycle integration, cross-season history APIs, and age/decline mechanics are fully implemented and validated.
 
 **SECTION 35 --- Veteran Returnee Reputation & Threat System**
 

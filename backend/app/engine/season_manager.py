@@ -10,8 +10,10 @@ import sqlite3
 from typing import Any, Callable, Mapping, Sequence
 
 from backend.app.database import get_connection, transaction
+from backend.app.engine.aging import age_all_houseguests
 from backend.app.engine.probability import calculate_probability_distribution, weighted_random_select
 from backend.app.engine.relationships import initialize_relationships
+from backend.app.engine.roster import register_houseguest, update_post_season
 from backend.app.engine.similarity import initialize_similarity_bonuses
 from backend.app.engine.weekly_loop import run_week
 from backend.app.generation.generator import generate_cast
@@ -275,6 +277,12 @@ def create_season(
             season_id=season_id,
         )
         initialize_similarity_bonuses(cast, connection=connection)
+        for houseguest in cast:
+            register_houseguest(
+                houseguest=houseguest,
+                season_id=season_id,
+                connection=connection,
+            )
 
     return Season(
         id=season_id,
@@ -465,6 +473,11 @@ def run_finale(
             WHERE id = ?;
             """,
             (SeasonStatus.COMPLETE.value, season.id),
+        )
+        update_post_season(season.id, connection=connection)
+        age_all_houseguests(
+            connection=connection,
+            current_season_number=season.id + 1,
         )
 
     result = {

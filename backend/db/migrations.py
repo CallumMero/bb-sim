@@ -23,6 +23,11 @@ INDEX_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_narrative_log_week_id ON narrative_log (week_id);",
     "CREATE INDEX IF NOT EXISTS idx_alliances_season_status ON alliances (season_id, status);",
     "CREATE INDEX IF NOT EXISTS idx_alliance_members_alliance_left_week ON alliance_members (alliance_id, left_week);",
+    "CREATE INDEX IF NOT EXISTS idx_global_houseguests_status ON global_houseguests (status);",
+    "CREATE INDEX IF NOT EXISTS idx_global_houseguests_original_season ON global_houseguests (original_season_id);",
+    "CREATE INDEX IF NOT EXISTS idx_global_attributes_global_houseguest_id ON global_attributes (global_houseguest_id);",
+    "CREATE INDEX IF NOT EXISTS idx_season_appearances_season_id ON season_appearances (season_id);",
+    "CREATE INDEX IF NOT EXISTS idx_reputation_scores_updated_after_season ON reputation_scores (updated_after_season_id);",
 )
 
 
@@ -43,6 +48,24 @@ def _create_required_indexes(connection: sqlite3.Connection) -> None:
     """Create required indexes defined by the game plan."""
     for statement in INDEX_STATEMENTS:
         connection.execute(statement)
+
+
+def _apply_optional_sql_migration(connection: sqlite3.Connection, migration_filename: str) -> None:
+    """Apply one SQL migration script when present.
+
+    Re-running migrations is supported; duplicate-column errors are safely ignored.
+    """
+    migration_path = Path(__file__).resolve().parent / migration_filename
+    if not migration_path.exists():
+        return
+
+    sql_script = migration_path.read_text(encoding="utf-8")
+    try:
+        connection.executescript(sql_script)
+    except sqlite3.OperationalError as error:
+        if "duplicate column name" in str(error).lower():
+            return
+        raise
 
 
 def _quote_identifier(identifier: str) -> str:
@@ -70,6 +93,7 @@ def init_database(db_path: str) -> None:
         connection.execute("PRAGMA foreign_keys = ON;")
         connection.execute("PRAGMA journal_mode = WAL;")
         connection.executescript(schema_sql)
+        _apply_optional_sql_migration(connection, "003_persistent_universe.sql")
         _create_required_indexes(connection)
         connection.commit()
 
