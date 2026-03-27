@@ -1,44 +1,65 @@
-# Big Brother Simulation (bb-sim)
+# Big Brother Simulation (`bb-sim`)
 
-A full-stack Big Brother season simulator with a probability-driven Python engine, SQLite persistence, FastAPI + WebSocket backend, and a React dashboard for live observation and producer controls.
+A full-stack Big Brother season simulator with:
 
-## What This Project Does
+- A probability-driven Python engine
+- SQLite persistence
+- FastAPI + WebSocket backend
+- React + TypeScript frontend for live observer and producer controls
 
-- Simulates complete Big Brother seasons from cast generation through finale.
-- Resolves outcomes using weighted probability math instead of hard scripts.
-- Tracks social dynamics with **3 relationship scales**:
-  - Personal Affinity
-  - Strategic Assessment
-  - Trust
-- Supports alliances, modifiers, nominations, veto, voting, jury, and narrative logs.
-- Streams live simulation events (including pre-result probability distributions) over WebSockets.
-- Includes producer tools to inject twists, edit attributes, force nominations, and trigger events.
+## Project Status
 
-## Current Milestone Status
+Core roadmap and implementation are complete through **Sections 0-39** of the gameplan, including the Persistent Universe and hardening tracks.
 
-Implemented and validated through **Section 33** of the implementation gameplan:
+- Completed: Sections 0-39
+- Deferred: Section 32 (LLM narrative integration), by design
 
-- Core simulation engine (Sections 0-20)
-- FastAPI + REST + WebSocket backend (Sections 21-23)
-- React dashboard + wheel + relationship web + producer + pacing controls (Sections 24-29)
-- Modular twist system (Section 30)
-- End-to-end full-stack validation pass (Section 31)
-- Production polish foundations: structured logging, error boundaries, reconnect/loading UX, deployment scaffolding (Section 33)
+See:
+- [bb_simulation_roadmap_v2_FINAL.md](./bb_simulation_roadmap_v2_FINAL.md)
+- [bb_sim_implementation_gameplan_FINAL.md](./bb_sim_implementation_gameplan_FINAL.md)
 
-Still upcoming: persistent-universe phases and reliability hardening (Sections 34+), plus deferred AI narrative integration (Section 32).
+## What It Can Do
+
+- Simulate full seasons from cast creation to finale
+- Resolve outcomes with weighted probabilities (not scripted winners)
+- Track social dynamics across 3 scales:
+  - `personal_affinity`
+  - `strategic_assessment`
+  - `trust`
+- Run competitions, nominations, veto, voting, alliances, twists, and narrative logs
+- Stream live updates over WebSocket to the dashboard
+- Support producer interventions (twists, attribute edits, forced nominations, event triggers, hidden probability adjustments)
+
+### Persistent Universe Features
+
+- Global houseguest pool across seasons
+- Veteran drafting + rookie generation in one season setup flow
+- Cross-season history and archive browsing
+- Aging + age-based attribute decline
+- Mortality system with memorial handling
+- Reputation and veteran threat modifiers
+- Between-season relationship decay and showmance resolution
+
+### Reliability and Reproducibility Features
+
+- Per-season concurrency locks (`409` conflict on double-advance)
+- Weekly snapshots + rewind endpoint and UI workflow
+- Persisted `rng_seed` for deterministic replay
+- Lightweight producer API key guard
+- Forward-only numbered SQL migration system
+- CI checks for backend + frontend
 
 ## Architecture
 
-The codebase follows the roadmap's layered architecture:
+- `backend/app/models/` - canonical domain models and enums
+- `backend/app/engine/` - simulation logic
+- `backend/db/` - schema, migrations, and SQL helpers
+- `backend/app/api/` - FastAPI routes + WebSocket handling
+- `frontend/` - React UI (dashboard, setup, archive/roster views)
+- `data/` - generated data, templates, and SQLite DB file
+- `docs/` - reference docs and implementation notes
 
-- `backend/app/models/` -> canonical domain models and enums
-- `backend/app/engine/` -> simulation logic (probability, weekly loop, twists, etc.)
-- `backend/db/` -> schema + migrations + query helpers
-- `backend/app/api/` -> FastAPI routes and WebSocket stream
-- `frontend/` -> React + TypeScript observer/producer dashboard
-- `data/` -> names, hometowns, occupations, template narrative content
-
-## Quick Start
+## Quick Start (Local)
 
 ## 1) Prerequisites
 
@@ -46,7 +67,7 @@ The codebase follows the roadmap's layered architecture:
 - Node.js 18+
 - npm
 
-## 2) Clone and Enter Project
+## 2) Clone
 
 ```powershell
 git clone https://github.com/CallumMero/bb-sim.git
@@ -64,27 +85,36 @@ venv\Scripts\python backend/run.py init-db
 
 ## 4) Environment Variables
 
-Create/update `.env` in project root (you can start from `.env.example`):
+Copy `.env.example` to `.env` and set values as needed.
+
+Required and commonly used:
 
 ```env
 DATABASE_PATH=data/bb_sim.db
-OPENAI_API_KEY=your-key-here
 LOG_LEVEL=INFO
-# Optional:
+
+# Producer guard key (backend)
+PRODUCER_API_KEY=dev-producer-key
+
+# Same key used by frontend producer/rewind calls
+VITE_PRODUCER_API_KEY=dev-producer-key
+
+# Optional CORS override
 # CORS_ORIGINS=http://localhost:3000,http://localhost:5173,https://bb-sim.example.com
-# ANTHROPIC_API_KEY=your-key-here
+
+# Deferred AI track (Section 32)
+# OPENAI_API_KEY=
+# ANTHROPIC_API_KEY=
 ```
 
-## 5) Run Backend API
+## 5) Run Backend
 
 ```powershell
 venv\Scripts\python -m uvicorn backend.app.main:app --reload --port 8000
 ```
 
-Docs:
-
-- Swagger UI: `http://localhost:8000/docs`
-- WebSocket: `ws://localhost:8000/ws/seasons/{season_id}`
+- Swagger: `http://localhost:8000/docs`
+- Health: `http://localhost:8000/health`
 
 ## 6) Run Frontend
 
@@ -94,34 +124,38 @@ npm install
 npm run dev
 ```
 
-Frontend runs at `http://localhost:3000`.
+Vite dev default is typically `http://localhost:5173`.
 
-## CLI Runner (Backend)
+## CLI Runner
 
-You can drive seasons from terminal via `backend/run.py`.
-
-Examples:
+You can also control seasons from terminal using `backend/run.py`.
 
 ```powershell
 venv\Scripts\python backend/run.py new-season --count 14 --name "Season 1"
 venv\Scripts\python backend/run.py run-week --season-id 1
 venv\Scripts\python backend/run.py run-season --season-id 1
 venv\Scripts\python backend/run.py status --season-id 1
-venv\Scripts\python backend/run.py show-houseguests --season-id 1 --mode production
-venv\Scripts\python backend/run.py show-relationships --season-id 1 --houseguest-id 3
-venv\Scripts\python backend/run.py show-week --season-id 1 --week 2
 ```
 
-## API Overview
+## API Surface (High-Level)
 
-Primary route groups:
+- `/api/seasons/*` - season lifecycle, pacing, rewind
+- `/api/seasons/{id}/houseguests/*` - cast and profile views
+- `/api/seasons/{id}/competitions/*` - competition history + probabilities
+- `/api/seasons/{id}/relationships/*` - social graph data
+- `/api/seasons/{id}/producer/*` - producer controls (requires `X-Producer-Key`)
+- `/api/roster*` - global roster and cross-season profiles
+- `/api/archive*` - completed season archive
+- `/ws/seasons/{season_id}` - real-time simulation event stream
 
-- `/api/seasons/*` -> season lifecycle + pacing
-- `/api/seasons/{id}/houseguests/*` -> roster and profile views
-- `/api/seasons/{id}/competitions/*` -> comp history + distributions
-- `/api/seasons/{id}/relationships/*` -> relationship graph data
-- `/api/seasons/{id}/producer/*` -> producer mutation controls
-- `/ws/seasons/{season_id}` -> live simulation stream
+See [docs/api_reference.md](./docs/api_reference.md) for endpoint details.
+
+## Frontend Views
+
+- `/` - season setup (veteran draft + rookie generation + optional seed)
+- `/dashboard/:seasonId` - live season dashboard and controls
+- `/stats/:seasonId` - season stats
+- `/universe` - archive + global roster + memorial filtering
 
 ## Testing and Quality
 
@@ -131,7 +165,14 @@ Primary route groups:
 venv\Scripts\python -m pytest backend/tests -q
 ```
 
-## Frontend lint/build
+## Backend lint/type checks
+
+```powershell
+venv\Scripts\python -m ruff check backend/
+venv\Scripts\python -m mypy backend/app/ --ignore-missing-imports
+```
+
+## Frontend checks
 
 ```powershell
 cd frontend
@@ -139,19 +180,14 @@ npm run lint
 npm run build
 ```
 
-Or run the helper script from repo root:
+## Optional pre-commit
 
 ```powershell
-.\scripts\build_frontend.ps1
-```
-
-```bash
-./scripts/build_frontend.sh
+venv\Scripts\python -m pip install pre-commit
+venv\Scripts\pre-commit install
 ```
 
 ## Docker Compose
-
-One-command startup (backend + frontend):
 
 ```powershell
 docker compose up --build
@@ -162,15 +198,7 @@ Services:
 - Backend: `http://localhost:8000`
 - Frontend: `http://localhost:3000`
 
-## Project Docs
-
-- Roadmap (architecture + product direction): [bb_simulation_roadmap_v2_FINAL.md](./bb_simulation_roadmap_v2_FINAL.md)
-- Implementation checklist (section-by-section execution): [bb_sim_implementation_gameplan_FINAL.md](./bb_sim_implementation_gameplan_FINAL.md)
-- API endpoint reference: [docs/api_reference.md](./docs/api_reference.md)
-- Section 33 profiling notes: [docs/performance_profile.md](./docs/performance_profile.md)
-
 ## Notes
 
-- The simulation is intentionally probabilistic; outcomes differ run-to-run unless deterministic seeding is introduced in later hardening sections.
-- Narrative is currently template-driven with optional OpenAI hooks prepared for later Phase 6 integration.
-- Backend logs are emitted as structured JSON to make debugging and deployment log ingestion easier.
+- The simulation is probabilistic by default, but now supports deterministic replay through season seed persistence.
+- LLM integration is intentionally deferred to Section 32; template narrative is active and stable now.
