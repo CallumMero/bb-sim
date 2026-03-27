@@ -69,6 +69,9 @@ def _normalize_houseguest_payload(houseguest: Houseguest | Mapping[str, Any]) ->
             "archetype": houseguest.archetype,
             "global_houseguest_id": None,
         }
+    global_houseguest_id = None
+    if "global_houseguest_id" in houseguest and houseguest["global_houseguest_id"] is not None:
+        global_houseguest_id = int(houseguest["global_houseguest_id"])
     return {
         "id": int(houseguest["id"]),
         "name": str(houseguest["name"]),
@@ -76,9 +79,7 @@ def _normalize_houseguest_payload(houseguest: Houseguest | Mapping[str, Any]) ->
         "hometown": str(houseguest["hometown"]),
         "occupation": str(houseguest["occupation"]),
         "archetype": str(houseguest["archetype"]),
-        "global_houseguest_id": (
-            int(houseguest["global_houseguest_id"]) if houseguest.get("global_houseguest_id") is not None else None
-        ),
+        "global_houseguest_id": global_houseguest_id,
     }
 
 
