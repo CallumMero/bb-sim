@@ -92,8 +92,6 @@ Table of Contents
 
 **Section 39: Reliability, Reproducibility & Hardening (DONE)**
 
-**Section 32: LLM Narrative Integration (Phase 6) - Deferred (AI Track)**
-
 **SECTION 0 --- Prerequisites & Environment Setup**
 
 *Install everything before writing a single line of code*
@@ -2272,7 +2270,7 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 
 - [x] Add database indexes for any slow queries
 
-- [x] If LLM mode is enabled (Section 32): batch narrative generation to reduce API calls
+- [x] If optional narrative mode is enabled: batch narrative generation to reduce API calls
 
 - [x] Lazy-load Season Stats charts
 
@@ -2631,59 +2629,12 @@ After every season completes, the following pipeline runs automatically:
 **SECTION 39 STATUS:** [x] Complete - concurrency locking, snapshot rewind workflow, persisted RNG seed replay, producer API key guard, forward migration strategy, and CI quality gate are fully implemented and validated.
 
 
-**SECTION 32 --- LLM Narrative Integration (Phase 6, Deferred AI Track)**
-
-*Teaching the simulation to tell stories*
-
-> *This section is optional for the core product. The template narrative from Section 16 provides a fully functional experience. This section upgrades it.*
-
-32.1 Create backend/app/llm/client.py
-
-- [ ] 1. **OpenAIClient class:** Wraps the OpenAI Python SDK. Configurable model (default: gpt-5-mini). Handles API key from .env. Includes retry logic with exponential backoff.
-
-- [ ] 2. **generate_narrative(prompt, max_tokens=500):** Sends a prompt and returns the text response. Caches results in narrative_log table keyed by (event_id, houseguest_id).
-
-- [ ] 3. **Fallback:** If API call fails (rate limit, timeout, error), fall back to template narrative. Log the failure but do not crash.
-
-32.2 Create backend/app/llm/prompts.py
-
-- [ ] 1. **build_confessional_prompt(houseguest, event, relationships):** Constructs a system prompt defining the houseguest's personality (archetype, key attributes, speech style) and a user prompt describing the event. Returns a first-person Diary Room confessional.
-
-- [ ] 2. **build_speech_prompt(houseguest, context):** For eviction speeches and finale speeches.
-
-- [ ] 3. **build_dialogue_prompt(houseguest_a, houseguest_b, context):** For strategic conversations and arguments between two houseguests.
-
-- [ ] 4. **build_jury_question_prompt(juror, finalist, relationship_history):** For jury questioning at the finale.
-
-32.3 Integration
-
-Modify backend/engine/narrative.py to accept a use_llm flag. When True and the API client is configured, route narrative generation through the LLM client instead of templates. The weekly loop passes this flag based on season configuration.
-
-+------------------------------------------------------------------------------+
-| **[OK] VALIDATION CHECKPOINT**                                                 |
-|                                                                              |
-| *Do not proceed to the next section until ALL of the following pass:*        |
-|                                                                              |
-| > [ ] LLM client successfully connects to the OpenAI API and generates text |
-| >                                                                            |
-| > [ ] Generated confessionals reflect the houseguest's archetype personality   |
-| >                                                                            |
-| > [ ] Template fallback works when API is unavailable                          |
-| >                                                                            |
-| > [ ] LLM-generated narrative is cached and not re-generated on page refresh   |
-| >                                                                            |
-| > [ ] Full season with LLM enabled completes without hanging on API calls      |
-| >                                                                            |
-| > [ ] Toggle between template and LLM narrative via season config              |
-| >                                                                            |
-| > [ ] git commit this section                                                  |
-+------------------------------------------------------------------------------+
 
 ---
 
 **IMPLEMENTATION GAME PLAN COMPLETE**
 
-39 sections - 180+ implementation steps - 39 validation checkpoints
+38 sections - 180+ implementation steps - 38 validation checkpoints
 
 *From an empty bb-sim/ folder to a complete Big Brother simulation with a persistent living universe.*
 
@@ -2700,6 +2651,7 @@ v0.4.0 --- Full Stack Complete (Section 31)
 v0.5.0 --- Persistent Universe Complete (Section 38)
 
 v1.0.0 --- Production Release (Sections 33 + 39)
+
 
 
 
