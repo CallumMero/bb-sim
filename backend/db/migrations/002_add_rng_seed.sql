@@ -1,0 +1,1 @@
+ALTER TABLE seasons ADD COLUMN rng_seed INTEGER NULL;

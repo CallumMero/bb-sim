@@ -166,9 +166,11 @@ def _print_week_summary(db_path: Path, season_id: int, week_number: int | None =
         if competition_rows:
             print("  Competitions:")
             for competition_row in competition_rows:
+                winner_id = competition_row["winner_id"]
+                winner_label = name_by_id.get(winner_id, f"HG {winner_id}")
                 print(
                     f"    - {competition_row['comp_type'].upper()} {competition_row['category']} "
-                    f"(winner: {name_by_id.get(competition_row['winner_id'], f'HG {competition_row['winner_id']}')})"
+                    f"(winner: {winner_label})"
                 )
                 entry_rows = connection.execute(
                     """
@@ -180,8 +182,10 @@ def _print_week_summary(db_path: Path, season_id: int, week_number: int | None =
                     (competition_row["id"],),
                 ).fetchall()
                 for entry_row in entry_rows:
+                    entry_houseguest_id = entry_row["houseguest_id"]
+                    entry_label = name_by_id.get(entry_houseguest_id, f"HG {entry_houseguest_id}")
                     print(
-                        f"       {name_by_id.get(entry_row['houseguest_id'], f'HG {entry_row['houseguest_id']}')}: "
+                        f"       {entry_label}: "
                         f"{float(entry_row['probability']) * 100:.1f}%"
                     )
 
@@ -197,10 +201,14 @@ def _print_week_summary(db_path: Path, season_id: int, week_number: int | None =
         if vote_rows:
             print("  Vote Breakdown:")
             for vote_row in vote_rows:
+                voter_id = vote_row["voter_id"]
+                target_id = vote_row["voted_to_evict_id"]
+                voter_label = name_by_id.get(voter_id, f"HG {voter_id}")
+                target_label = name_by_id.get(target_id, f"HG {target_id}")
                 print(
                     "    - "
-                    f"{name_by_id.get(vote_row['voter_id'], f'HG {vote_row['voter_id']}')} -> "
-                    f"{name_by_id.get(vote_row['voted_to_evict_id'], f'HG {vote_row['voted_to_evict_id']}')} "
+                    f"{voter_label} -> "
+                    f"{target_label} "
                     f"(A:{float(vote_row['probability_evict_a']) * 100:.1f}% | "
                     f"B:{float(vote_row['probability_evict_b']) * 100:.1f}%)"
                 )

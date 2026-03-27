@@ -16,6 +16,7 @@ def _build_client(tmp_path: Path) -> TestClient:
     """Create a TestClient bound to an isolated temporary SQLite path."""
     db_path = tmp_path / "section31_test.db"
     os.environ["DATABASE_PATH"] = str(db_path)
+    os.environ["PRODUCER_API_KEY"] = "dev-producer-key"
     get_settings.cache_clear()
     app = create_app()
     return TestClient(app)
@@ -48,6 +49,7 @@ def _relationship_snapshot(items: list[dict[str, object]]) -> dict[tuple[int, in
 def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
     """Validate Section 31 flow: pacing, producer injection, websocket stream, replay, and finale."""
     client = _build_client(tmp_path)
+    producer_headers = {"X-Producer-Key": "dev-producer-key"}
     with client:
         create_response = client.post(
             "/api/seasons",
@@ -115,6 +117,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
             inject_response = client.post(
                 f"/api/seasons/{season_id}/producer/inject-twist",
                 json={"twist_type": "double_eviction", "target_week": target_week, "params": {}},
+                headers=producer_headers,
             )
             assert inject_response.status_code == 200
 

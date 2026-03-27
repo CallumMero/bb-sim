@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import random
 
-from backend.app.database import get_connection, transaction
+from backend.app.database import transaction
 from backend.app.engine.relationships import initialize_relationships
 from backend.app.engine.similarity import initialize_similarity_bonuses
 from backend.app.engine.weekly_loop import run_week

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from pathlib import Path
 
@@ -20,6 +21,7 @@ INDEX_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_competition_entries_competition_rank ON competition_entries (competition_id, final_rank);",
     "CREATE INDEX IF NOT EXISTS idx_votes_week_id ON votes (week_id);",
     "CREATE INDEX IF NOT EXISTS idx_weeks_season_week_number ON weeks (season_id, week_number);",
+    "CREATE INDEX IF NOT EXISTS idx_seasons_rng_seed ON seasons (rng_seed);",
     "CREATE INDEX IF NOT EXISTS idx_narrative_log_week_id ON narrative_log (week_id);",
     "CREATE INDEX IF NOT EXISTS idx_alliances_season_status ON alliances (season_id, status);",
     "CREATE INDEX IF NOT EXISTS idx_alliance_members_alliance_left_week ON alliance_members (alliance_id, left_week);",
@@ -29,6 +31,8 @@ INDEX_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_season_appearances_season_id ON season_appearances (season_id);",
     "CREATE INDEX IF NOT EXISTS idx_reputation_scores_updated_after_season ON reputation_scores (updated_after_season_id);",
 )
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+MIGRATION_FILE_PATTERN = re.compile(r"^(?P<version>\d+)_.*\.sql$")
 
 
 def _resolve_path(db_path: str) -> Path:
@@ -50,12 +54,21 @@ def _create_required_indexes(connection: sqlite3.Connection) -> None:
         connection.execute(statement)
 
 
-def _apply_optional_sql_migration(connection: sqlite3.Connection, migration_filename: str) -> None:
+def _is_duplicate_safe_migration_error(error: sqlite3.OperationalError) -> bool:
+    """Return True when an OperationalError is safe to ignore for idempotent migrations."""
+    message = str(error).lower()
+    return (
+        "duplicate column name" in message
+        or "already exists" in message
+        or "no such table" in message
+    )
+
+
+def _apply_sql_migration_script(connection: sqlite3.Connection, migration_path: Path) -> None:
     """Apply one SQL migration script when present.
 
     Re-running migrations is supported; duplicate-column errors are safely ignored.
     """
-    migration_path = Path(__file__).resolve().parent / migration_filename
     if not migration_path.exists():
         return
 
@@ -63,9 +76,64 @@ def _apply_optional_sql_migration(connection: sqlite3.Connection, migration_file
     try:
         connection.executescript(sql_script)
     except sqlite3.OperationalError as error:
-        if "duplicate column name" in str(error).lower():
+        if _is_duplicate_safe_migration_error(error):
             return
         raise
+
+
+def _ensure_schema_version_table(connection: sqlite3.Connection) -> None:
+    """Ensure schema_version table exists with an initialized singleton row."""
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS schema_version (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            version INTEGER NOT NULL CHECK (version >= 0),
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        """
+    )
+    connection.execute(
+        """
+        INSERT INTO schema_version (id, version)
+        VALUES (1, 0)
+        ON CONFLICT(id) DO NOTHING;
+        """
+    )
+
+
+def _get_current_schema_version(connection: sqlite3.Connection) -> int:
+    """Fetch the current schema version number."""
+    row = connection.execute("SELECT version FROM schema_version WHERE id = 1;").fetchone()
+    if row is None:
+        return 0
+    return int(row["version"]) if isinstance(row, sqlite3.Row) else int(row[0])
+
+
+def _set_schema_version(connection: sqlite3.Connection, version: int) -> None:
+    """Persist schema version after a successful migration."""
+    connection.execute(
+        """
+        UPDATE schema_version
+        SET version = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = 1;
+        """,
+        (int(version),),
+    )
+
+
+def _load_migration_files() -> list[tuple[int, Path]]:
+    """Return sorted (version, path) tuples for SQL migration files."""
+    if not MIGRATIONS_DIR.exists():
+        return []
+
+    migrations: list[tuple[int, Path]] = []
+    for path in MIGRATIONS_DIR.glob("*.sql"):
+        match = MIGRATION_FILE_PATTERN.match(path.name)
+        if match is None:
+            continue
+        migrations.append((int(match.group("version")), path))
+    migrations.sort(key=lambda item: item[0])
+    return migrations
 
 
 def _quote_identifier(identifier: str) -> str:
@@ -90,10 +158,19 @@ def init_database(db_path: str) -> None:
     schema_sql = _load_schema_sql()
 
     with sqlite3.connect(resolved_path) as connection:
+        connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON;")
         connection.execute("PRAGMA journal_mode = WAL;")
         connection.executescript(schema_sql)
-        _apply_optional_sql_migration(connection, "003_persistent_universe.sql")
+        _ensure_schema_version_table(connection)
+
+        current_version = _get_current_schema_version(connection)
+        for version, migration_path in _load_migration_files():
+            if version <= current_version:
+                continue
+            _apply_sql_migration_script(connection, migration_path)
+            _set_schema_version(connection, version)
+
         _create_required_indexes(connection)
         connection.commit()
 

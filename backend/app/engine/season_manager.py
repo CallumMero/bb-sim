@@ -11,7 +11,17 @@ from typing import Any, Callable, Mapping, Sequence
 
 from backend.app.database import get_connection, transaction
 from backend.app.engine.aging import age_all_houseguests
+from backend.app.engine.aging import get_current_age, get_effective_attributes
+from backend.app.engine.between_seasons import process_all_between_season, resolve_all_active_showmances_after_season
+from backend.app.engine.mortality import run_mortality_check_for_universe
 from backend.app.engine.probability import calculate_probability_distribution, weighted_random_select
+from backend.app.engine.reputation import (
+    apply_alliance_magnet_effect,
+    apply_confidence_modifier,
+    apply_reputation_to_initial_relationships,
+    load_reputation_for_global_houseguest,
+    update_reputation_scores_for_season,
+)
 from backend.app.engine.relationships import initialize_relationships
 from backend.app.engine.roster import register_houseguest, update_post_season
 from backend.app.engine.similarity import initialize_similarity_bonuses
@@ -24,7 +34,12 @@ from backend.app.models.relationship import Relationship, RelationshipNetwork
 from backend.app.models.season import Season, SeasonStatus
 from backend.app.models.week import Week
 from backend.db.migrations import init_database
-from backend.db.queries import get_season as get_season_row, insert_season
+from backend.db.queries import (
+    get_season as get_season_row,
+    insert_attribute,
+    insert_houseguest,
+    insert_season,
+)
 
 DEFAULT_FINALE_THRESHOLD: int = 2
 EventCallback = Callable[[str, dict[str, Any]], None]
@@ -211,6 +226,9 @@ def _load_season_model(connection: sqlite3.Connection, season_id: int) -> Season
     if row is None:
         raise ValueError(f"Season id {season_id} not found.")
     config = json.loads(row["config_json"]) if row["config_json"] else {}
+    if row["rng_seed"] is not None:
+        config.setdefault("seed", int(row["rng_seed"]))
+        config.setdefault("rng_seed", int(row["rng_seed"]))
     houseguests = _load_houseguests(connection, season_id)
     return Season(
         id=int(row["id"]),
@@ -223,6 +241,231 @@ def _load_season_model(connection: sqlite3.Connection, season_id: int) -> Season
     )
 
 
+def _resolve_master_seed(config: Mapping[str, Any], fallback_rng: Random) -> int:
+    """Resolve deterministic season RNG seed from config or generate one."""
+    if "seed" in config and config["seed"] is not None:
+        return int(config["seed"])
+    if "rng_seed" in config and config["rng_seed"] is not None:
+        return int(config["rng_seed"])
+    return int(fallback_rng.randint(1, 2_147_483_647))
+
+
+def _resolve_season_seed(season: Season) -> int:
+    """Resolve the persisted deterministic seed for an existing season."""
+    if season.config.get("seed") is not None:
+        return int(season.config["seed"])
+    if season.config.get("rng_seed") is not None:
+        return int(season.config["rng_seed"])
+    return int(season.id)
+
+
+def _derive_week_rng(season: Season, week_number: int) -> Random:
+    """Return deterministic RNG for a given season/week."""
+    seed = _resolve_season_seed(season)
+    return Random((seed * 1_000_003) + int(week_number))
+
+
+def _derive_finale_rng(season: Season) -> Random:
+    """Return deterministic RNG stream for finale resolution."""
+    seed = _resolve_season_seed(season)
+    return Random((seed * 1_000_003) + 999_983 + int(season.current_week))
+
+
+def _extract_draft_global_ids(config: Mapping[str, Any]) -> list[int]:
+    """Extract unique draft global ids from season config."""
+    draft_entries = config.get("draft", [])
+    if not isinstance(draft_entries, list):
+        return []
+    seen: set[int] = set()
+    ordered_ids: list[int] = []
+    for entry in draft_entries:
+        if not isinstance(entry, Mapping):
+            continue
+        if entry.get("global_houseguest_id") is None:
+            continue
+        global_id = int(entry["global_houseguest_id"])
+        if global_id in seen:
+            continue
+        seen.add(global_id)
+        ordered_ids.append(global_id)
+    return ordered_ids
+
+
+def _resolve_rookie_count(config: Mapping[str, Any], cast_count: int, draft_count: int) -> int:
+    """Resolve rookie generation count from config while respecting total cast count."""
+    generate_config = config.get("generate")
+    default_count = max(0, cast_count - draft_count)
+    if not isinstance(generate_config, Mapping):
+        return default_count
+    if not bool(generate_config.get("generate", True)):
+        return 0
+    if generate_config.get("count") is None:
+        return default_count
+    return max(0, int(generate_config["count"]))
+
+
+def _load_season_appearances_for_global(
+    connection: sqlite3.Connection,
+    global_houseguest_id: int,
+) -> list[sqlite3.Row]:
+    """Load all prior season appearances for one global houseguest."""
+    return connection.execute(
+        """
+        SELECT *
+        FROM season_appearances
+        WHERE global_houseguest_id = ?
+        ORDER BY season_id ASC;
+        """,
+        (global_houseguest_id,),
+    ).fetchall()
+
+
+def _draft_veteran_houseguests(
+    connection: sqlite3.Connection,
+    *,
+    season_id: int,
+    draft_global_ids: Sequence[int],
+    current_season_number: int,
+) -> list[Houseguest]:
+    """Create season instances for drafted veterans from global roster ids."""
+    drafted: list[Houseguest] = []
+    for global_houseguest_id in draft_global_ids:
+        global_row = connection.execute(
+            """
+            SELECT *
+            FROM global_houseguests
+            WHERE id = ?;
+            """,
+            (global_houseguest_id,),
+        ).fetchone()
+        if global_row is None:
+            raise ValueError(f"Drafted global_houseguest_id {global_houseguest_id} was not found.")
+        if str(global_row["status"]) == "deceased":
+            raise ValueError(f"Drafted global_houseguest_id {global_houseguest_id} is deceased and cannot be drafted.")
+        if str(global_row["status"]) == "active_in_season":
+            raise ValueError(
+                f"Drafted global_houseguest_id {global_houseguest_id} is already active in another season."
+            )
+
+        age_at_entry = get_current_age(global_row, current_season_number)
+        effective_attributes = get_effective_attributes(
+            global_houseguest_id,
+            connection=connection,
+            current_season_number=current_season_number,
+        )
+        houseguest_id = insert_houseguest(
+            connection=connection,
+            season_id=season_id,
+            global_houseguest_id=global_houseguest_id,
+            name=str(global_row["name"]),
+            age=age_at_entry,
+            hometown=str(global_row["hometown"]),
+            occupation=str(global_row["occupation"]),
+            archetype=str(global_row["archetype"]),
+            status=HouseguestStatus.ACTIVE.value,
+            eviction_week=None,
+            finish_position=None,
+        )
+        attributes: dict[AttributeName, Attribute] = {}
+        for attribute_name in AttributeName:
+            value = int(effective_attributes.get(attribute_name.value, 50))
+            insert_attribute(
+                connection=connection,
+                houseguest_id=houseguest_id,
+                stat_name=attribute_name.value,
+                base_value=value,
+                current_value=float(value),
+            )
+            attributes[attribute_name] = Attribute(
+                houseguest_id=houseguest_id,
+                stat_name=attribute_name,
+                base_value=value,
+                current_value=float(value),
+            )
+        drafted.append(
+            Houseguest(
+                id=houseguest_id,
+                season_id=season_id,
+                name=str(global_row["name"]),
+                age=age_at_entry,
+                hometown=str(global_row["hometown"]),
+                occupation=str(global_row["occupation"]),
+                archetype=str(global_row["archetype"]),
+                status=HouseguestStatus.ACTIVE,
+                eviction_week=None,
+                finish_position=None,
+                attributes=AttributeSet(attributes=attributes),
+            )
+        )
+    return drafted
+
+
+def _apply_preseason_veteran_effects(
+    connection: sqlite3.Connection,
+    *,
+    season_id: int,
+    cast: Sequence[Houseguest],
+    drafted_veterans: Sequence[Houseguest],
+    rng: Random,
+) -> None:
+    """Apply veteran reputation/confidence/relationship carryover for a new season cast."""
+    if not drafted_veterans:
+        return
+
+    relationship_network = _load_relationship_network(connection, season_id)
+    houseguest_to_global = {
+        int(row["id"]): int(row["global_houseguest_id"])
+        for row in connection.execute(
+            """
+            SELECT id, global_houseguest_id
+            FROM houseguests
+            WHERE season_id = ? AND global_houseguest_id IS NOT NULL;
+            """,
+            (season_id,),
+        ).fetchall()
+    }
+    drafted_ids = {houseguest.id for houseguest in drafted_veterans}
+    rookies = [houseguest for houseguest in cast if houseguest.id not in drafted_ids]
+    cast_veterans_count = len(drafted_veterans)
+
+    for veteran in drafted_veterans:
+        global_houseguest_id = houseguest_to_global.get(veteran.id)
+        if global_houseguest_id is None:
+            continue
+        reputation = load_reputation_for_global_houseguest(global_houseguest_id, connection=connection)
+        apply_reputation_to_initial_relationships(
+            veteran,
+            cast,
+            relationship_network,
+            cast_veterans_count=cast_veterans_count,
+            veteran_reputation=reputation,
+            connection=connection,
+            season_id=season_id,
+            day_number=1,
+        )
+        apply_alliance_magnet_effect(
+            veteran,
+            rookies,
+            relationships=relationship_network,
+            connection=connection,
+            season_id=season_id,
+            day_number=1,
+        )
+        season_appearances = _load_season_appearances_for_global(connection, global_houseguest_id)
+        apply_confidence_modifier(
+            veteran,
+            season_appearances=season_appearances,
+            connection=connection,
+        )
+
+    process_all_between_season(
+        season_id=season_id,
+        new_cast=cast,
+        connection=connection,
+        rng=rng,
+    )
+
+
 def create_season(
     config: Mapping[str, Any],
     *,
@@ -232,7 +475,7 @@ def create_season(
     """
     Create and initialize a full season state (cast + relationships + similarities).
     """
-    random_generator = rng or Random()
+    seed_source_rng = rng or Random()
     cast_count = int(config.get("houseguest_count", 14))
     season_name = str(config.get("name", "Big Brother Season"))
     season_config = dict(config)
@@ -243,6 +486,16 @@ def create_season(
     season_config.setdefault("finale_threshold", DEFAULT_FINALE_THRESHOLD)
     season_config.setdefault("twist_schedule", [])
     season_config.setdefault("forced_nominations", {})
+    master_seed = _resolve_master_seed(season_config, seed_source_rng)
+    random_generator = Random(master_seed)
+    season_config["seed"] = master_seed
+    season_config["rng_seed"] = master_seed
+
+    draft_global_ids = _extract_draft_global_ids(season_config)
+    rookie_count = _resolve_rookie_count(season_config, cast_count, len(draft_global_ids))
+    if draft_global_ids or "generate" in season_config:
+        cast_count = len(draft_global_ids) + rookie_count
+        season_config["houseguest_count"] = cast_count
 
     if db_path is None:
         from backend.app.database import get_db_path
@@ -260,14 +513,36 @@ def create_season(
             houseguest_count=cast_count,
             config_json=json.dumps(season_config),
             current_week=0,
+            rng_seed=master_seed,
         )
 
-    cast = generate_cast(
-        season_id=season_id,
-        count=cast_count,
-        rng=random_generator,
-        db_path=resolved_db_path,
-    )
+    cast: list[Houseguest] = []
+    if rookie_count > 0:
+        cast.extend(
+            generate_cast(
+                season_id=season_id,
+                count=rookie_count,
+                rng=random_generator,
+                db_path=resolved_db_path,
+            )
+        )
+
+    drafted_veterans: list[Houseguest] = []
+    if draft_global_ids:
+        with transaction(db_path=resolved_db_path) as connection:
+            drafted_veterans = _draft_veteran_houseguests(
+                connection,
+                season_id=season_id,
+                draft_global_ids=draft_global_ids,
+                current_season_number=season_id,
+            )
+        cast.extend(drafted_veterans)
+
+    if len(cast) != cast_count:
+        raise ValueError(
+            f"Season cast size mismatch: expected {cast_count}, built {len(cast)} "
+            f"(drafted={len(draft_global_ids)}, generated={rookie_count})."
+        )
 
     with transaction(db_path=resolved_db_path) as connection:
         initialize_relationships(
@@ -283,6 +558,15 @@ def create_season(
                 season_id=season_id,
                 connection=connection,
             )
+        if drafted_veterans:
+            _apply_preseason_veteran_effects(
+                connection,
+                season_id=season_id,
+                cast=cast,
+                drafted_veterans=drafted_veterans,
+                rng=random_generator,
+            )
+        cast = _load_houseguests(connection, season_id)
 
     return Season(
         id=season_id,
@@ -303,8 +587,8 @@ def run_next_week(
     event_callback: EventCallback | None = None,
 ) -> Week:
     """Advance one week and return the completed Week model."""
-    random_generator = rng or Random()
     week_number = season.current_week + 1
+    random_generator = rng or _derive_week_rng(season, week_number)
 
     with transaction(db_path=db_path) as connection:
         season_state = _load_season_model(connection, season.id)
@@ -329,6 +613,7 @@ def run_next_week(
             """,
             (week_number, season.id),
         )
+    create_snapshot(season.id, week_number, db_path=db_path)
     return completed_week
 
 
@@ -360,7 +645,7 @@ def run_finale(
     event_callback: EventCallback | None = None,
 ) -> dict[str, Any]:
     """Resolve jury vote and declare winner."""
-    random_generator = rng or Random()
+    random_generator = rng or _derive_finale_rng(season)
     with transaction(db_path=db_path) as connection:
         season_state = _load_season_model(connection, season.id)
         relationships = _load_relationship_network(connection, season.id)
@@ -424,11 +709,16 @@ def run_finale(
                 }
             )
 
-        winner_id = max(jury_tally, key=jury_tally.get)
-        if len({jury_tally.get(finalist.id, 0) for finalist in finalists}) == 1:
-            # Tie fallback: finalist with better comp record.
+        if not jury_tally:
+            # No jury votes recorded; fall back to comp record.
             finalists_sorted = sorted(finalists, key=lambda finalist: comp_wins.get(finalist.id, 0), reverse=True)
             winner_id = finalists_sorted[0].id
+        else:
+            winner_id = max(jury_tally, key=jury_tally.get)
+            if len({jury_tally.get(finalist.id, 0) for finalist in finalists}) == 1:
+                # Tie fallback: finalist with better comp record.
+                finalists_sorted = sorted(finalists, key=lambda finalist: comp_wins.get(finalist.id, 0), reverse=True)
+                winner_id = finalists_sorted[0].id
 
         runner_up_ids = [finalist.id for finalist in finalists if finalist.id != winner_id]
         runner_up_id = runner_up_ids[0] if runner_up_ids else None
@@ -475,9 +765,20 @@ def run_finale(
             (SeasonStatus.COMPLETE.value, season.id),
         )
         update_post_season(season.id, connection=connection)
+        update_reputation_scores_for_season(season.id, connection=connection)
         age_all_houseguests(
             connection=connection,
             current_season_number=season.id + 1,
+        )
+        run_mortality_check_for_universe(
+            current_season_number=season.id + 1,
+            connection=connection,
+            rng=random_generator,
+        )
+        resolve_all_active_showmances_after_season(
+            season_id=season.id,
+            connection=connection,
+            rng=random_generator,
         )
 
     result = {
@@ -502,8 +803,8 @@ def run_full_season(
     event_callback: EventCallback | None = None,
 ) -> dict[str, Any]:
     """Run weeks until finale threshold is reached, then resolve finale."""
-    random_generator = rng or Random()
     finale_threshold = int(season.config.get("finale_threshold", DEFAULT_FINALE_THRESHOLD))
+    random_generator = rng
 
     while True:
         connection = get_connection(db_path=db_path)
@@ -584,10 +885,222 @@ def create_snapshot(
         return int(cursor.lastrowid) if cursor.lastrowid else 0
 
 
+def restore_snapshot(
+    season_id: int,
+    week_number: int,
+    *,
+    db_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Restore a previously saved snapshot and remove all future season data."""
+    with transaction(db_path=db_path) as connection:
+        snapshot_row = connection.execute(
+            """
+            SELECT snapshot_blob
+            FROM snapshots
+            WHERE season_id = ? AND week_number = ?;
+            """,
+            (season_id, week_number),
+        ).fetchone()
+        if snapshot_row is None:
+            raise ValueError(f"Snapshot for season {season_id} week {week_number} not found.")
+
+        snapshot_blob = snapshot_row["snapshot_blob"]
+        if isinstance(snapshot_blob, bytes):
+            snapshot_payload = json.loads(snapshot_blob.decode("utf-8"))
+        elif isinstance(snapshot_blob, str):
+            snapshot_payload = json.loads(snapshot_blob)
+        else:
+            raise ValueError("Snapshot payload format is invalid.")
+
+        future_week_ids = [
+            int(row["id"])
+            for row in connection.execute(
+                """
+                SELECT id
+                FROM weeks
+                WHERE season_id = ? AND week_number > ?;
+                """,
+                (season_id, week_number),
+            ).fetchall()
+        ]
+        if future_week_ids:
+            placeholders = ", ".join("?" for _ in future_week_ids)
+            future_event_ids = [
+                int(row["id"])
+                for row in connection.execute(
+                    f"SELECT id FROM events WHERE week_id IN ({placeholders});",
+                    future_week_ids,
+                ).fetchall()
+            ]
+            if future_event_ids:
+                event_placeholders = ", ".join("?" for _ in future_event_ids)
+                connection.execute(
+                    f"DELETE FROM modifiers WHERE source_event_id IN ({event_placeholders});",
+                    future_event_ids,
+                )
+            connection.execute(
+                f"DELETE FROM narrative_log WHERE week_id IN ({placeholders});",
+                future_week_ids,
+            )
+            connection.execute(
+                f"DELETE FROM events WHERE week_id IN ({placeholders});",
+                future_week_ids,
+            )
+            connection.execute(
+                f"DELETE FROM votes WHERE week_id IN ({placeholders});",
+                future_week_ids,
+            )
+            connection.execute(
+                f"DELETE FROM competitions WHERE week_id IN ({placeholders});",
+                future_week_ids,
+            )
+            connection.execute(
+                f"DELETE FROM weeks WHERE id IN ({placeholders});",
+                future_week_ids,
+            )
+            connection.execute(
+                "DELETE FROM snapshots WHERE season_id = ? AND week_number > ?;",
+                (season_id, week_number),
+            )
+
+        # Finale data must be cleared when rewinding into an active season.
+        connection.execute("DELETE FROM jury_votes WHERE season_id = ?;", (season_id,))
+
+        season_payload = snapshot_payload.get("season", {})
+        connection.execute(
+            """
+            UPDATE seasons
+            SET status = ?,
+                current_week = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?;
+            """,
+            (
+                str(season_payload.get("status", SeasonStatus.ACTIVE.value)),
+                int(season_payload.get("current_week", week_number)),
+                season_id,
+            ),
+        )
+
+        for houseguest_payload in snapshot_payload.get("houseguests", []):
+            connection.execute(
+                """
+                UPDATE houseguests
+                SET age = ?,
+                    status = ?,
+                    eviction_week = ?,
+                    finish_position = ?
+                WHERE id = ? AND season_id = ?;
+                """,
+                (
+                    int(houseguest_payload.get("age", 1)),
+                    str(houseguest_payload.get("status", HouseguestStatus.ACTIVE.value)),
+                    houseguest_payload.get("eviction_week"),
+                    houseguest_payload.get("finish_position"),
+                    int(houseguest_payload["id"]),
+                    season_id,
+                ),
+            )
+            attributes_payload = houseguest_payload.get("attributes", {})
+            if isinstance(attributes_payload, Mapping) and "attributes" in attributes_payload:
+                attributes_payload = attributes_payload.get("attributes", {})
+            if isinstance(attributes_payload, Mapping):
+                for stat_name, attribute_payload in attributes_payload.items():
+                    if not isinstance(attribute_payload, Mapping):
+                        continue
+                    connection.execute(
+                        """
+                        UPDATE attributes
+                        SET base_value = ?,
+                            current_value = ?
+                        WHERE houseguest_id = ? AND stat_name = ?;
+                        """,
+                        (
+                            int(attribute_payload.get("base_value", 50)),
+                            float(attribute_payload.get("current_value", 50.0)),
+                            int(houseguest_payload["id"]),
+                            str(stat_name),
+                        ),
+                    )
+
+        for relationship_payload in snapshot_payload.get("relationships", []):
+            connection.execute(
+                """
+                UPDATE relationships
+                SET personal_affinity = ?,
+                    strategic_assessment = ?,
+                    trust = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE season_id = ? AND houseguest_a_id = ? AND houseguest_b_id = ?;
+                """,
+                (
+                    float(relationship_payload.get("personal_affinity", 0.0)),
+                    float(relationship_payload.get("strategic_assessment", 0.0)),
+                    float(relationship_payload.get("trust", 0.0)),
+                    season_id,
+                    int(relationship_payload["houseguest_a_id"]),
+                    int(relationship_payload["houseguest_b_id"]),
+                ),
+            )
+
+        connection.execute("DELETE FROM alliance_members WHERE alliance_id IN (SELECT id FROM alliances WHERE season_id = ?);", (season_id,))
+        connection.execute("DELETE FROM alliances WHERE season_id = ?;", (season_id,))
+        for alliance_payload in snapshot_payload.get("alliances", []):
+            cursor = connection.execute(
+                """
+                INSERT INTO alliances (
+                    id,
+                    season_id,
+                    name,
+                    formation_week,
+                    strength,
+                    secrecy,
+                    status,
+                    dissolved_week
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                """,
+                (
+                    int(alliance_payload["id"]),
+                    season_id,
+                    str(alliance_payload.get("name", "Alliance")),
+                    int(alliance_payload.get("formation_week", 1)),
+                    float(alliance_payload.get("strength", 50.0)),
+                    float(alliance_payload.get("secrecy", 50.0)),
+                    str(alliance_payload.get("status", AllianceStatus.ACTIVE.value)),
+                    alliance_payload.get("dissolved_week"),
+                ),
+            )
+            alliance_id = int(alliance_payload.get("id", cursor.lastrowid))
+            member_ids = alliance_payload.get("member_ids", [])
+            if isinstance(member_ids, list):
+                for member_id in member_ids:
+                    connection.execute(
+                        """
+                        INSERT INTO alliance_members (
+                            alliance_id,
+                            houseguest_id,
+                            joined_week,
+                            left_week,
+                            role
+                        )
+                        VALUES (?, ?, ?, NULL, 'member');
+                        """,
+                        (
+                            alliance_id,
+                            int(member_id),
+                            int(alliance_payload.get("formation_week", 1)),
+                        ),
+                    )
+
+    return get_season_state(season_id, db_path=db_path)
+
+
 __all__ = [
     "create_season",
     "create_snapshot",
     "get_season_state",
+    "restore_snapshot",
     "run_finale",
     "run_full_season",
     "run_next_week",

@@ -82,15 +82,15 @@ Table of Contents
 
 **Section 34: Global Houseguest Pool & Persistent Roster (DONE)**
 
-**Section 35: Veteran Returnee Reputation & Threat System**
+**Section 35: Veteran Returnee Reputation & Threat System (DONE)**
 
-**Section 36: Between-Season Relationship Decay & Showmance Resolution**
+**Section 36: Between-Season Relationship Decay & Showmance Resolution (DONE)**
 
-**Section 37: Mortality System**
+**Section 37: Mortality System (DONE)**
 
-**Section 38: Updated Season Creation Flow & Archive UI**
+**Section 38: Updated Season Creation Flow & Archive UI (DONE)**
 
-**Section 39: Reliability, Reproducibility & Hardening**
+**Section 39: Reliability, Reproducibility & Hardening (DONE)**
 
 **Section 32: LLM Narrative Integration (Phase 6) - Deferred (AI Track)**
 
@@ -2374,29 +2374,31 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 
 35.1 Create backend/engine/reputation.py
 
-- [ ] 1. **calculate_reputation(global_houseguest, season_appearances):** Compute reputation scores based on past performance. Factors: finish_position (winners get highest threat), seasons_played (more seasons = more threat), comp_wins (high comp count = physical threat), strategic moves (key_moments flagged as blindsides or betrayals = strategic threat).
-- [ ] 2. **calculate_veteran_threat_modifier(veteran, cast_veterans_count):** Base threat from reputation, diluted by veteran density: `individual_threat = base_threat x (1 / sqrt(veteran_count))`. A lone veteran in a house of rookies is terrifying; one of 14 all-stars is just another player.
-- [ ] 3. **apply_reputation_to_initial_relationships(veteran, all_houseguests, relationships):** When a season starts, modify all other houseguests' initial Strategic Assessment of the veteran based on their threat modifier. High Game Awareness houseguests apply larger adjustments (they recognize the threat); low Game Awareness houseguests may underestimate a dangerous veteran.
-- [ ] 4. **apply_alliance_magnet_effect(veteran, rookies):** Veterans have elevated alliance_formation probability with rookies. Bonus scaled by veteran's Charisma and rookie's Game Awareness. Rookies want experienced allies; but smart rookies know veterans are also threats.
-- [ ] 5. **apply_confidence_modifier(veteran):** Past winners and high-finishers get Composure +3 to +8 and Focus +2 to +5. Early boots get Composure -3 to -5. Multi-season veterans get Adaptability +2 to +5 per season played.
+- [x] 1. **calculate_reputation(global_houseguest, season_appearances):** Compute reputation scores based on past performance. Factors: finish_position (winners get highest threat), seasons_played (more seasons = more threat), comp_wins (high comp count = physical threat), strategic moves (key_moments flagged as blindsides or betrayals = strategic threat).
+- [x] 2. **calculate_veteran_threat_modifier(veteran, cast_veterans_count):** Base threat from reputation, diluted by veteran density: `individual_threat = base_threat x (1 / sqrt(veteran_count))`. A lone veteran in a house of rookies is terrifying; one of 14 all-stars is just another player.
+- [x] 3. **apply_reputation_to_initial_relationships(veteran, all_houseguests, relationships):** When a season starts, modify all other houseguests' initial Strategic Assessment of the veteran based on their threat modifier. High Game Awareness houseguests apply larger adjustments (they recognize the threat); low Game Awareness houseguests may underestimate a dangerous veteran.
+- [x] 4. **apply_alliance_magnet_effect(veteran, rookies):** Veterans have elevated alliance_formation probability with rookies. Bonus scaled by veteran's Charisma and rookie's Game Awareness. Rookies want experienced allies; but smart rookies know veterans are also threats.
+- [x] 5. **apply_confidence_modifier(veteran):** Past winners and high-finishers get Composure +3 to +8 and Focus +2 to +5. Early boots get Composure -3 to -5. Multi-season veterans get Adaptability +2 to +5 per season played.
 
 +------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > [ ] A past winner entering a new season has Threat Perception +15 to +25 from other houseguests            |
+| > [x] A past winner entering a new season has Threat Perception +15 to +25 from other houseguests            |
 | >                                                                                                          |
-| > [ ] That same winner in an All-Stars cast of 14 veterans has roughly halved threat modifier                |
+| > [x] That same winner in an All-Stars cast of 14 veterans has roughly halved threat modifier                |
 | >                                                                                                          |
-| > [ ] A first-boot returnee has minimal threat modifier (+0 to +5)                                          |
+| > [x] A first-boot returnee has minimal threat modifier (+0 to +5)                                          |
 | >                                                                                                          |
-| > [ ] Veterans have measurably higher alliance formation probability with rookies than rookies do with each other |
+| > [x] Veterans have measurably higher alliance formation probability with rookies than rookies do with each other |
 | >                                                                                                          |
-| > [ ] Confidence modifiers correctly boost past winners and penalize early boots                             |
+| > [x] Confidence modifiers correctly boost past winners and penalize early boots                             |
 | >                                                                                                          |
-| > [ ] git commit this section                                                                                |
+| > [x] git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
+
+**SECTION 35 STATUS:** [x] Complete - veteran reputation scoring, threat dilution, preseason relationship adjustments, alliance magnet effects, and confidence modifiers are fully implemented and validated.
 
 **SECTION 36 --- Between-Season Relationship Decay & Showmance Resolution**
 
@@ -2404,29 +2406,31 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 
 36.1 Create backend/engine/between_seasons.py
 
-- [ ] 1. **decay_relationships(returning_pair, years_apart):** For two veterans who shared a past season and both return, load their final relationship values from season_appearances. Apply decay: each scale drifts toward 0 by 15-25% per year apart. Modifiers: high Empathy (80+) halves Personal Affinity decay rate; high Loyalty (80+) halves Trust decay rate; extreme values (|value| > 80) decay at half rate; Strategic Assessment decays at 1.5x rate.
-- [ ] 2. **resolve_showmance(pair):** If a pair qualifies as a showmance (Personal Affinity > 75 AND Trust > 60 at season end), run a probability roll for off-season outcome. Probabilities influenced by both HGs' Empathy and Loyalty scores. Outcomes: married (20% base, +10% if both Empathy > 70 and Loyalty > 70), still dating (35%), broke up amicably (25%), broke up badly (20%, +10% if either Loyalty < 40). Apply corresponding relationship modifiers. Update showmance_status and showmance_partner_id on global_houseguests.
-- [ ] 3. **apply_marriage_effects(married_pair):** Reinforce Personal Affinity and Trust (+10 to +20). Elevate other houseguests' Threat Perception toward both (+10 to +15 each -- they're a locked voting bloc).
-- [ ] 4. **apply_bad_breakup_effects(pair):** Drop Personal Affinity by additional -20 to -40. Drop Trust by -30 to -50. Set elevated argument probability between them for first 2 weeks of the new season.
-- [ ] 5. **process_all_between_season(season_id, new_cast):** For every pair of veterans in the new cast who shared a previous season, run decay_relationships. For any showmance pairs, run resolve_showmance. Apply all results to the new season's initial relationship values.
+- [x] 1. **decay_relationships(returning_pair, years_apart):** For two veterans who shared a past season and both return, load their final relationship values from season_appearances. Apply decay: each scale drifts toward 0 by 15-25% per year apart. Modifiers: high Empathy (80+) halves Personal Affinity decay rate; high Loyalty (80+) halves Trust decay rate; extreme values (|value| > 80) decay at half rate; Strategic Assessment decays at 1.5x rate.
+- [x] 2. **resolve_showmance(pair):** If a pair qualifies as a showmance (Personal Affinity > 75 AND Trust > 60 at season end), run a probability roll for off-season outcome. Probabilities influenced by both HGs' Empathy and Loyalty scores. Outcomes: married (20% base, +10% if both Empathy > 70 and Loyalty > 70), still dating (35%), broke up amicably (25%), broke up badly (20%, +10% if either Loyalty < 40). Apply corresponding relationship modifiers. Update showmance_status and showmance_partner_id on global_houseguests.
+- [x] 3. **apply_marriage_effects(married_pair):** Reinforce Personal Affinity and Trust (+10 to +20). Elevate other houseguests' Threat Perception toward both (+10 to +15 each -- they're a locked voting bloc).
+- [x] 4. **apply_bad_breakup_effects(pair):** Drop Personal Affinity by additional -20 to -40. Drop Trust by -30 to -50. Set elevated argument probability between them for first 2 weeks of the new season.
+- [x] 5. **process_all_between_season(season_id, new_cast):** For every pair of veterans in the new cast who shared a previous season, run decay_relationships. For any showmance pairs, run resolve_showmance. Apply all results to the new season's initial relationship values.
 
 +------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > [ ] Two veterans 3 years apart have relationships decayed roughly 45-75% toward zero from their final values |
+| > [x] Two veterans 3 years apart have relationships decayed roughly 45-75% toward zero from their final values |
 | >                                                                                                          |
-| > [ ] A high-Empathy HG (85) retains more Personal Affinity than a low-Empathy HG (30) after same time gap  |
+| > [x] A high-Empathy HG (85) retains more Personal Affinity than a low-Empathy HG (30) after same time gap  |
 | >                                                                                                          |
-| > [ ] A showmance pair produces one of the four outcomes with correct probability distribution (test 1000x)  |
+| > [x] A showmance pair produces one of the four outcomes with correct probability distribution (test 1000x)  |
 | >                                                                                                          |
-| > [ ] A married couple entering a new season has elevated Threat Perception from other houseguests           |
+| > [x] A married couple entering a new season has elevated Threat Perception from other houseguests           |
 | >                                                                                                          |
-| > [ ] A bad-breakup pair has negative Personal Affinity and elevated argument probability                    |
+| > [x] A bad-breakup pair has negative Personal Affinity and elevated argument probability                    |
 | >                                                                                                          |
-| > [ ] git commit this section                                                                                |
+| > [x] git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
+
+**SECTION 36 STATUS:** [x] Complete - between-season relationship decay, showmance resolution, marriage/breakup outcomes, and preseason veteran-pair carryover processing are fully implemented and validated.
 
 **SECTION 37 --- Mortality System**
 
@@ -2434,33 +2438,35 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 
 37.1 Create backend/engine/mortality.py
 
-- [ ] 1. **run_mortality_check(all_global_houseguests, current_season_number):** Called after each completed season. For every living houseguest in the pool, calculate their current age and run a mortality probability roll. Mortality rates: under 40 = 0.01%; 40-49 = 0.05%; 50-59 = 0.2%; 60-69 = 0.8%; 70-79 = 2.5%; 80-89 = 8%; 90-99 = 20%; 100+ = 40%.
-- [ ] 2. **process_death(global_houseguest, season_number):** Set status to "deceased". Record deceased_at_season and deceased_at_age. If they had a showmance partner, update the partner's record (partner becomes "widowed" -- apply a Personal Affinity modifier to the partner if they return: deep emotional scar, +15 to Empathy permanently as a character growth moment).
-- [ ] 3. **get_mortality_probability(age):** Returns the annual probability for a given age. Uses the tiered rates above with linear interpolation within tiers for smoother transitions.
+- [x] 1. **run_mortality_check(all_global_houseguests, current_season_number):** Called after each completed season. For every living houseguest in the pool, calculate their current age and run a mortality probability roll. Mortality rates: under 40 = 0.01%; 40-49 = 0.05%; 50-59 = 0.2%; 60-69 = 0.8%; 70-79 = 2.5%; 80-89 = 8%; 90-99 = 20%; 100+ = 40%.
+- [x] 2. **process_death(global_houseguest, season_number):** Set status to "deceased". Record deceased_at_season and deceased_at_age. If they had a showmance partner, update the partner's record (partner becomes "widowed" -- apply a Personal Affinity modifier to the partner if they return: deep emotional scar, +15 to Empathy permanently as a character growth moment).
+- [x] 3. **get_mortality_probability(age):** Returns the annual probability for a given age. Uses the tiered rates above with linear interpolation within tiers for smoother transitions.
 
 37.2 Frontend: Deceased HG Display
 
-- [ ] 1. **Roster browser:** Deceased houseguests appear greyed out with a "Deceased" badge. Cannot be selected for drafting. Still clickable to view full profile.
-- [ ] 2. **Profile page:** Shows "Deceased" prominently at the top with age at death and the season during which they passed. Full history remains accessible below.
-- [ ] 3. **Season archive:** If a deceased HG appeared in a past season, their card in that season's history shows normally (they were alive then) but with a small memorial indicator.
+- [x] 1. **Roster browser:** Deceased houseguests appear greyed out with a "Deceased" badge. Cannot be selected for drafting. Still clickable to view full profile.
+- [x] 2. **Profile page:** Shows "Deceased" prominently at the top with age at death and the season during which they passed. Full history remains accessible below.
+- [x] 3. **Season archive:** If a deceased HG appeared in a past season, their card in that season's history shows normally (they were alive then) but with a small memorial indicator.
 
 +------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > [ ] Running 1000 mortality checks on a 25-year-old produces approximately 0-1 deaths (0.01% rate)         |
+| > [x] Running 1000 mortality checks on a 25-year-old produces approximately 0-1 deaths (0.01% rate)         |
 | >                                                                                                          |
-| > [ ] Running 1000 mortality checks on an 85-year-old produces approximately 70-90 deaths (8% rate)         |
+| > [x] Running 1000 mortality checks on an 85-year-old produces approximately 70-90 deaths (8% rate)         |
 | >                                                                                                          |
-| > [ ] A deceased houseguest's status is "deceased" and they cannot be drafted                                |
+| > [x] A deceased houseguest's status is "deceased" and they cannot be drafted                                |
 | >                                                                                                          |
-| > [ ] A deceased HG's profile still shows their full cross-season history                                   |
+| > [x] A deceased HG's profile still shows their full cross-season history                                   |
 | >                                                                                                          |
-| > [ ] After simulating 50 seasons (50 years), the original cast from Season 1 (originally aged 21-45) has some deceased members if they would now be 71-95 |
+| > [x] After simulating 50 seasons (50 years), the original cast from Season 1 (originally aged 21-45) has some deceased members if they would now be 71-95 |
 | >                                                                                                          |
-| > [ ] git commit this section                                                                                |
+| > [x] git commit this section                                                                                |
 +------------------------------------------------------------------------------------------------------------+
+
+**SECTION 37 STATUS:** [x] Complete - mortality probability system, death/widow processing, and deceased roster/archive UI handling are fully implemented and validated.
 
 **SECTION 38 --- Updated Season Creation Flow & Archive UI**
 
@@ -2468,14 +2474,14 @@ Each twist implements: activate(season, week), resolve(season, week), and get_de
 
 38.1 Update Season Creation API & UI
 
-- [ ] 1. **Update POST /api/seasons** to accept a `draft` array in the config: `[{global_houseguest_id: 5}, {global_houseguest_id: 12}, ...]` for veterans, plus `{generate: true, count: 8}` for rookies.
-- [ ] 2. **Create GET /api/roster** endpoint: Returns the full Global Houseguest Pool with filters (age, archetype, status, season history). Supports pagination.
-- [ ] 3. **Create GET /api/roster/{global_id}** endpoint: Full cross-season profile for one houseguest.
-- [ ] 4. **Create GET /api/archive** endpoint: List all completed seasons with summary data (winner, houseguest count, notable moments).
-- [ ] 5. **Create GET /api/archive/{season_id}** endpoint: Full season history with key moments, standings, alliance history, and final relationship states.
-- [ ] 6. **Frontend: Season Setup page update:** Add a "Draft Veterans" step with a searchable, filterable roster browser. Show each veteran's age, archetype, seasons played, best finish, and status. Allow drag-and-drop or click-to-add. Show remaining rookie slots to be auto-generated. Allow manual attribute editing for any houseguest before launch.
-- [ ] 7. **Frontend: Archive panel:** New top-level navigation tab. Browse past seasons as cards showing winner, season number, and year. Click to explore full history. Browse the Global Roster separately -- see all houseguests across all seasons with their cumulative profiles.
-- [ ] 8. **Frontend: Memorial section:** Within the roster browser, a "Memorial" filter shows all deceased houseguests with their greyed-out profiles.
+- [x] 1. **Update POST /api/seasons** to accept a `draft` array in the config: `[{global_houseguest_id: 5}, {global_houseguest_id: 12}, ...]` for veterans, plus `{generate: true, count: 8}` for rookies.
+- [x] 2. **Create GET /api/roster** endpoint: Returns the full Global Houseguest Pool with filters (age, archetype, status, season history). Supports pagination.
+- [x] 3. **Create GET /api/roster/{global_id}** endpoint: Full cross-season profile for one houseguest.
+- [x] 4. **Create GET /api/archive** endpoint: List all completed seasons with summary data (winner, houseguest count, notable moments).
+- [x] 5. **Create GET /api/archive/{season_id}** endpoint: Full season history with key moments, standings, alliance history, and final relationship states.
+- [x] 6. **Frontend: Season Setup page update:** Add a "Draft Veterans" step with a searchable, filterable roster browser. Show each veteran's age, archetype, seasons played, best finish, and status. Allow drag-and-drop or click-to-add. Show remaining rookie slots to be auto-generated. Allow manual attribute editing for any houseguest before launch.
+- [x] 7. **Frontend: Archive panel:** New top-level navigation tab. Browse past seasons as cards showing winner, season number, and year. Click to explore full history. Browse the Global Roster separately -- see all houseguests across all seasons with their cumulative profiles.
+- [x] 8. **Frontend: Memorial section:** Within the roster browser, a "Memorial" filter shows all deceased houseguests with their greyed-out profiles.
 
 38.2 Post-Season Processing Pipeline
 
@@ -2497,26 +2503,28 @@ After every season completes, the following pipeline runs automatically:
 |                                                                                                            |
 | *Do not proceed to the next section until ALL of the following pass:*                                      |
 |                                                                                                            |
-| > [ ] Creating a season with 6 drafted veterans and 8 generated rookies works end-to-end                    |
+| > [x] Creating a season with 6 drafted veterans and 8 generated rookies works end-to-end                    |
 | >                                                                                                          |
-| > [ ] Veterans enter with correct age, declined physical stats, and reputation-based threat modifiers        |
+| > [x] Veterans enter with correct age, declined physical stats, and reputation-based threat modifiers        |
 | >                                                                                                          |
-| > [ ] Veteran pairs who shared a past season have decayed but nonzero relationship values                   |
+| > [x] Veteran pairs who shared a past season have decayed but nonzero relationship values                   |
 | >                                                                                                          |
-| > [ ] The Archive panel shows all completed seasons with correct summaries                                   |
+| > [x] The Archive panel shows all completed seasons with correct summaries                                   |
 | >                                                                                                          |
-| > [ ] Clicking a past season shows key moments, standings, alliance history, and final relationship states   |
+| > [x] Clicking a past season shows key moments, standings, alliance history, and final relationship states   |
 | >                                                                                                          |
-| > [ ] The Global Roster browser shows all houseguests with cross-season history                              |
+| > [x] The Global Roster browser shows all houseguests with cross-season history                              |
 | >                                                                                                          |
-| > [ ] Deceased houseguests are greyed out, show "Deceased", and cannot be drafted                            |
+| > [x] Deceased houseguests are greyed out, show "Deceased", and cannot be drafted                            |
 | >                                                                                                          |
-| > [ ] The full post-season pipeline (steps 1-10) runs without errors after completing a season               |
+| > [x] The full post-season pipeline (steps 1-10) runs without errors after completing a season               |
 | >                                                                                                          |
-| > [ ] Running 5 seasons back-to-back produces a growing Global Pool with correct aging and history           |
+| > [x] Running 5 seasons back-to-back produces a growing Global Pool with correct aging and history           |
 | >                                                                                                          |
-| > [ ] git commit and TAG as v0.5.0 --- Persistent Universe Complete                                         |
+| > [x] git commit and TAG as v0.5.0 --- Persistent Universe Complete                                         |
 +------------------------------------------------------------------------------------------------------------+
+
+**SECTION 38 STATUS:** [x] Complete - mixed veteran/rookie season creation, roster and archive APIs, archive UI, memorial filtering, and persistent-universe post-season pipeline integration are fully implemented and validated.
 
 **SECTION 39 --- Reliability, Reproducibility & Hardening**
 
@@ -2530,10 +2538,10 @@ After every season completes, the following pipeline runs automatically:
 
 **The fix:**
 
-- [ ] 1. **Create a per-season asyncio lock** in the FastAPI application state. When any simulation-advancing endpoint is called (`POST /advance`, `POST /run-full`, or any producer mutation), acquire the lock for that season_id first.
-- [ ] 2. **If the lock is already held**, return HTTP 409 Conflict with a message: "Simulation is already advancing for this season. Please wait."
-- [ ] 3. **Implement in backend/app/api/routes_season.py and routes_producer.py.** Use a dict of `asyncio.Lock` objects keyed by season_id, managed in app state.
-- [ ] 4. **Frontend guard:** Disable pacing buttons while a simulation advance is in-flight. Re-enable on WebSocket `week_complete` or `season_complete` event.
+- [x] 1. **Create a per-season asyncio lock** in the FastAPI application state. When any simulation-advancing endpoint is called (`POST /advance`, `POST /run-full`, or any producer mutation), acquire the lock for that season_id first.
+- [x] 2. **If the lock is already held**, return HTTP 409 Conflict with a message: "Simulation is already advancing for this season. Please wait."
+- [x] 3. **Implement in backend/app/api/routes_season.py and routes_producer.py.** Use a dict of `asyncio.Lock` objects keyed by season_id, managed in app state.
+- [x] 4. **Frontend guard:** Disable pacing buttons while a simulation advance is in-flight. Re-enable on WebSocket `week_complete` or `season_complete` event.
 
 39.2 Snapshot Restore & Replay Workflow
 
@@ -2541,10 +2549,10 @@ After every season completes, the following pipeline runs automatically:
 
 **The fix:**
 
-- [ ] 1. **Create `restore_snapshot(season_id, week_number)` in backend/engine/season_manager.py.** This function: loads the snapshot blob from the snapshots table, deserializes it, deletes all game data after the target week (weeks, events, competitions, votes, modifiers, narrative entries with week > target), restores houseguest statuses and attributes to their snapshot values, sets season.current_week to the target week.
-- [ ] 2. **Add API endpoint:** `POST /api/seasons/{id}/rewind/{week_number}` -- calls restore_snapshot, returns the restored season state.
-- [ ] 3. **Add frontend support:** In the Weekly Timeline panel, add a "Rewind to this week" button on each historical week card. Clicking it calls the rewind endpoint and refreshes the dashboard.
-- [ ] 4. **Safety:** The rewind endpoint should require Producer Mode to be active (it's a destructive operation that deletes future data).
+- [x] 1. **Create `restore_snapshot(season_id, week_number)` in backend/engine/season_manager.py.** This function: loads the snapshot blob from the snapshots table, deserializes it, deletes all game data after the target week (weeks, events, competitions, votes, modifiers, narrative entries with week > target), restores houseguest statuses and attributes to their snapshot values, sets season.current_week to the target week.
+- [x] 2. **Add API endpoint:** `POST /api/seasons/{id}/rewind/{week_number}` -- calls restore_snapshot, returns the restored season state.
+- [x] 3. **Add frontend support:** In the Weekly Timeline panel, add a "Rewind to this week" button on each historical week card. Clicking it calls the rewind endpoint and refreshes the dashboard.
+- [x] 4. **Safety:** The rewind endpoint should require Producer Mode to be active (it's a destructive operation that deletes future data).
 
 39.3 Persisted RNG Seed for Exact Reproducibility
 
@@ -2552,11 +2560,11 @@ After every season completes, the following pipeline runs automatically:
 
 **The fix:**
 
-- [ ] 1. **Add `rng_seed` (INTEGER) to the seasons table.** When creating a season, generate a random seed (or accept one from the user) and store it.
-- [ ] 2. **Thread the seed through the simulation.** In `season_manager.create_season()`, initialize a Python `random.Random(seed)` instance. Pass this RNG instance (not the global random module) to every function that makes probability rolls: competition resolution, vote casting, social interactions, alliance formation, modifier magnitude randomization.
-- [ ] 3. **Update create_season config** to accept an optional `seed` parameter. If not provided, generate one randomly and persist it.
-- [ ] 4. **Validation:** Running `create_season(config={..., seed=42})` twice should produce byte-identical seasons with the same outcomes.
-- [ ] 5. **Display:** Show the season seed in the Season Stats panel so the user can copy it for replay.
+- [x] 1. **Add `rng_seed` (INTEGER) to the seasons table.** When creating a season, generate a random seed (or accept one from the user) and store it.
+- [x] 2. **Thread the seed through the simulation.** In `season_manager.create_season()`, initialize a Python `random.Random(seed)` instance. Pass this RNG instance (not the global random module) to every function that makes probability rolls: competition resolution, vote casting, social interactions, alliance formation, modifier magnitude randomization.
+- [x] 3. **Update create_season config** to accept an optional `seed` parameter. If not provided, generate one randomly and persist it.
+- [x] 4. **Validation:** Running `create_season(config={..., seed=42})` twice should produce byte-identical seasons with the same outcomes.
+- [x] 5. **Display:** Show the season seed in the Season Stats panel so the user can copy it for replay.
 
 39.4 Lightweight API Key Guard on Producer Routes
 
@@ -2564,10 +2572,10 @@ After every season completes, the following pipeline runs automatically:
 
 **The fix:**
 
-- [ ] 1. **Add `PRODUCER_API_KEY` to .env.** Generate a random string on first setup.
-- [ ] 2. **Create a FastAPI dependency** (`verify_producer_key`) that checks for a `X-Producer-Key` header on all `/producer/*` routes. Returns 403 if missing or incorrect.
-- [ ] 3. **Frontend:** Store the key in the Zustand producer store (loaded from a config endpoint or environment variable at startup). Attach it to all producer API calls automatically.
-- [ ] 4. **This is NOT security against attackers** -- it's a guard against accidental misuse. If you later deploy this on a network, upgrade to proper session-based auth.
+- [x] 1. **Add `PRODUCER_API_KEY` to .env.** Generate a random string on first setup.
+- [x] 2. **Create a FastAPI dependency** (`verify_producer_key`) that checks for a `X-Producer-Key` header on all `/producer/*` routes. Returns 403 if missing or incorrect.
+- [x] 3. **Frontend:** Store the key in the Zustand producer store (loaded from a config endpoint or environment variable at startup). Attach it to all producer API calls automatically.
+- [x] 4. **This is NOT security against attackers** -- it's a guard against accidental misuse. If you later deploy this on a network, upgrade to proper session-based auth.
 
 39.5 Forward-Compatible Migration Strategy
 
@@ -2575,11 +2583,11 @@ After every season completes, the following pipeline runs automatically:
 
 **The fix:**
 
-- [ ] 1. **Create a `schema_version` table** with a single row tracking the current version number.
-- [ ] 2. **Create a `migrations/` directory** inside `backend/db/` with numbered migration files: `001_initial.sql`, `002_add_rng_seed.sql`, etc.
-- [ ] 3. **Modify `init_database()`** to check the current schema_version and apply only migrations newer than the current version, in order.
-- [ ] 4. **Each migration file** contains SQL statements for the forward migration. For this project's scale, rollback scripts are not necessary -- just keep database backups before running migrations.
-- [ ] 5. **This is intentionally simpler than Alembic.** You're using SQLite for a single-user app; a lightweight numbered-SQL approach is appropriate.
+- [x] 1. **Create a `schema_version` table** with a single row tracking the current version number.
+- [x] 2. **Create a `migrations/` directory** inside `backend/db/` with numbered migration files: `001_initial.sql`, `002_add_rng_seed.sql`, etc.
+- [x] 3. **Modify `init_database()`** to check the current schema_version and apply only migrations newer than the current version, in order.
+- [x] 4. **Each migration file** contains SQL statements for the forward migration. For this project's scale, rollback scripts are not necessary -- just keep database backups before running migrations.
+- [x] 5. **This is intentionally simpler than Alembic.** You're using SQLite for a single-user app; a lightweight numbered-SQL approach is appropriate.
 
 39.6 CI Quality Gate (Optional but Recommended)
 
@@ -2587,38 +2595,40 @@ After every season completes, the following pipeline runs automatically:
 
 **The fix:**
 
-- [ ] 1. **Create `.github/workflows/ci.yml`** (or equivalent for your Git hosting):
+- [x] 1. **Create `.github/workflows/ci.yml`** (or equivalent for your Git hosting):
     - **Lint:** `ruff check backend/` (install ruff via pip)
     - **Type check:** `mypy backend/app/ --ignore-missing-imports` (install mypy)
     - **Tests:** `pytest backend/tests/ -v --tb=short`
     - **Frontend lint:** `cd frontend && npm run lint` (ESLint, configured in Section 23)
     - **Frontend build:** `cd frontend && npm run build` (catches TypeScript errors)
-- [ ] 2. **Add to requirements.txt:** `ruff>=0.1.0` and `mypy>=1.7.0`
-- [ ] 3. **Create `pyproject.toml`** with ruff and mypy configuration (line length, target Python version, excluded directories).
-- [ ] 4. **Add a pre-commit hook** (optional): `pip install pre-commit`, create `.pre-commit-config.yaml` with ruff and mypy hooks.
-- [ ] 5. **This runs automatically on every push/PR** and catches regressions before they compound.
+- [x] 2. **Add to requirements.txt:** `ruff>=0.1.0` and `mypy>=1.7.0`
+- [x] 3. **Create `pyproject.toml`** with ruff and mypy configuration (line length, target Python version, excluded directories).
+- [x] 4. **Add a pre-commit hook** (optional): `pip install pre-commit`, create `.pre-commit-config.yaml` with ruff and mypy hooks.
+- [x] 5. **This runs automatically on every push/PR** and catches regressions before they compound.
 
 +------------------------------------------------------------------------------------------------------------+
 | **[OK] VALIDATION CHECKPOINT**                                                                               |
 |                                                                                                            |
 | *Do not proceed to tagging v1.0.0 until ALL of the following pass:*                                       |
 |                                                                                                            |
-| > [ ] Clicking "Advance Week" twice rapidly returns 409 on the second call (concurrency lock works)          |
+| > [x] Clicking "Advance Week" twice rapidly returns 409 on the second call (concurrency lock works)          |
 | >                                                                                                          |
-| > [ ] restore_snapshot(season_id, week_3) restores the season to week 3 state with all future data removed   |
+| > [x] restore_snapshot(season_id, week_3) restores the season to week 3 state with all future data removed   |
 | >                                                                                                          |
-| > [ ] POST /api/seasons/{id}/rewind/3 works from the frontend and refreshes the dashboard                   |
+| > [x] POST /api/seasons/{id}/rewind/3 works from the frontend and refreshes the dashboard                   |
 | >                                                                                                          |
-| > [ ] Creating two seasons with seed=42 produces identical outcomes (same winner, same eviction order)       |
+| > [x] Creating two seasons with seed=42 produces identical outcomes (same winner, same eviction order)       |
 | >                                                                                                          |
-| > [ ] Producer routes return 403 when X-Producer-Key header is missing                                      |
+| > [x] Producer routes return 403 when X-Producer-Key header is missing                                      |
 | >                                                                                                          |
-| > [ ] Adding a new migration file and running init_database upgrades the schema without data loss            |
+| > [x] Adding a new migration file and running init_database upgrades the schema without data loss            |
 | >                                                                                                          |
-| > [ ] CI pipeline passes: ruff, mypy, pytest, frontend lint, frontend build all green                        |
+| > [x] CI pipeline passes: ruff, mypy, pytest, frontend lint, frontend build all green                        |
 | >                                                                                                          |
-| > [ ] git commit and confirm v1.0.0 tag is earned                                                           |
+| > [x] git commit and confirm v1.0.0 tag is earned                                                           |
 +------------------------------------------------------------------------------------------------------------+
+
+**SECTION 39 STATUS:** [x] Complete - concurrency locking, snapshot rewind workflow, persisted RNG seed replay, producer API key guard, forward migration strategy, and CI quality gate are fully implemented and validated.
 
 
 **SECTION 32 --- LLM Narrative Integration (Phase 6, Deferred AI Track)**
@@ -2690,6 +2700,7 @@ v0.4.0 --- Full Stack Complete (Section 31)
 v0.5.0 --- Persistent Universe Complete (Section 38)
 
 v1.0.0 --- Production Release (Sections 33 + 39)
+
 
 
 

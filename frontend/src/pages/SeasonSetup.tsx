@@ -1,17 +1,22 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { LoadingState } from "../components/system/LoadingState";
-import { createSeason, listSeasons } from "../services/api";
-import type { SeasonMeta } from "../types/simulation";
+import { createSeason, getRoster, listSeasons } from "../services/api";
+import type { GlobalRosterEntry, SeasonMeta } from "../types/simulation";
 
 export function SeasonSetupPage() {
   const navigate = useNavigate();
   const [name, setName] = useState("Big Brother Season");
   const [houseguestCount, setHouseguestCount] = useState(14);
+  const [seedInput, setSeedInput] = useState("");
+  const [draftSearch, setDraftSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [recentSeasons, setRecentSeasons] = useState<SeasonMeta[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
+  const [rosterLoading, setRosterLoading] = useState(false);
+  const [availableRoster, setAvailableRoster] = useState<GlobalRosterEntry[]>([]);
+  const [selectedVeteranIds, setSelectedVeteranIds] = useState<number[]>([]);
 
   useEffect(() => {
     setRecentLoading(true);
@@ -21,13 +26,61 @@ export function SeasonSetupPage() {
       .finally(() => setRecentLoading(false));
   }, []);
 
+  useEffect(() => {
+    setRosterLoading(true);
+    void getRoster({ page_size: 200, status: "available" })
+      .then((response) => setAvailableRoster(response.items))
+      .catch(() => setAvailableRoster([]))
+      .finally(() => setRosterLoading(false));
+  }, []);
+
+  useEffect(() => {
+    setSelectedVeteranIds((previous) => previous.filter((globalId) => availableRoster.some((item) => item.id === globalId)).slice(0, houseguestCount));
+  }, [availableRoster, houseguestCount]);
+
+  const filteredRoster = useMemo(() => {
+    const token = draftSearch.trim().toLowerCase();
+    if (!token) {
+      return availableRoster;
+    }
+    return availableRoster.filter((item) => {
+      return (
+        item.name.toLowerCase().includes(token)
+        || item.archetype.toLowerCase().includes(token)
+        || item.occupation.toLowerCase().includes(token)
+      );
+    });
+  }, [availableRoster, draftSearch]);
+
+  const rookieSlots = Math.max(0, houseguestCount - selectedVeteranIds.length);
+
+  const toggleVeteran = (globalId: number): void => {
+    setSelectedVeteranIds((previous) => {
+      if (previous.includes(globalId)) {
+        return previous.filter((id) => id !== globalId);
+      }
+      if (previous.length >= houseguestCount) {
+        return previous;
+      }
+      return [...previous, globalId];
+    });
+  };
+
   const submit = async (): Promise<void> => {
     setLoading(true);
     try {
+      const parsedSeed = seedInput.trim() === "" ? null : Number(seedInput);
+      const seed = parsedSeed !== null && Number.isFinite(parsedSeed) ? parsedSeed : null;
       const response = await createSeason({
         name,
         houseguest_count: houseguestCount,
-        config: { animation_enabled: true, llm_enabled: false },
+        config: {
+          animation_enabled: true,
+          llm_enabled: false,
+          ...(seed !== null ? { seed } : {}),
+          draft: selectedVeteranIds.map((global_houseguest_id) => ({ global_houseguest_id })),
+          generate: { generate: true, count: rookieSlots },
+        },
       });
       navigate(`/dashboard/${response.season.id}`);
     } finally {
@@ -36,11 +89,14 @@ export function SeasonSetupPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-5xl items-center p-4">
-      <div className="grid w-full gap-4 md:grid-cols-2">
+    <div className="mx-auto flex min-h-screen w-full max-w-6xl items-center p-4">
+      <div className="grid w-full gap-4 md:grid-cols-3">
         <section className="card-shell p-5">
           <h1 className="brand-heading mb-1 text-4xl">BB Sim Control Room</h1>
-          <p className="panel-subtle mb-4">Create a season mix, then jump straight into live observation.</p>
+          <p className="panel-subtle mb-4">Draft veterans, auto-generate rookies, and launch a seeded universe.</p>
+          <Link to="/universe" className="mb-4 inline-flex rounded border border-[var(--line)] px-3 py-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]">
+            Open Universe Archive
+          </Link>
 
           <div className="space-y-3">
             <label className="block space-y-1">
@@ -62,6 +118,21 @@ export function SeasonSetupPage() {
                 className="w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-3 py-2"
               />
             </label>
+            <label className="block space-y-1">
+              <span className="text-sm text-[var(--text-muted)]">Seed (optional, deterministic replay)</span>
+              <input
+                type="number"
+                value={seedInput}
+                onChange={(event) => setSeedInput(event.target.value)}
+                placeholder="Auto-generate if blank"
+                className="w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-3 py-2"
+              />
+            </label>
+            <div className="rounded-md border border-[var(--line)] bg-[rgba(24,29,41,0.5)] p-3 text-sm">
+              <p>Total Slots: {houseguestCount}</p>
+              <p>Drafted Veterans: {selectedVeteranIds.length}</p>
+              <p>Rookie Slots (auto-generated): {rookieSlots}</p>
+            </div>
             <button
               type="button"
               disabled={loading}
@@ -70,6 +141,55 @@ export function SeasonSetupPage() {
             >
               {loading ? "Creating..." : "Launch Season"}
             </button>
+          </div>
+        </section>
+
+        <section className="card-shell p-5">
+          <h2 className="panel-title mb-2">Draft Veterans</h2>
+          <input
+            value={draftSearch}
+            onChange={(event) => setDraftSearch(event.target.value)}
+            placeholder="Search name, archetype, occupation..."
+            className="mb-3 w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-3 py-2 text-sm"
+          />
+          <div className="soft-scrollbar max-h-[420px] space-y-2 overflow-y-auto pr-1">
+            {rosterLoading ? (
+              <LoadingState label="Loading roster..." />
+            ) : (
+              <>
+                {filteredRoster.map((houseguest) => {
+                  const selected = selectedVeteranIds.includes(houseguest.id);
+                  const selectable = selected || selectedVeteranIds.length < houseguestCount;
+                  return (
+                    <label
+                      key={houseguest.id}
+                      className={`flex cursor-pointer items-start justify-between rounded-lg border p-3 ${
+                        selected
+                          ? "border-[var(--accent-gold)] bg-[rgba(243,181,67,0.1)]"
+                          : "border-[var(--line)] bg-[rgba(24,29,41,0.6)]"
+                      }`}
+                    >
+                      <div>
+                        <p className="font-semibold">{houseguest.name}</p>
+                        <p className="panel-subtle">
+                          Age {houseguest.current_age} | {houseguest.archetype}
+                        </p>
+                        <p className="panel-subtle">
+                          Seasons: {houseguest.seasons_played} | Best Finish: {houseguest.best_finish ?? "N/A"}
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        disabled={!selectable}
+                        onChange={() => toggleVeteran(houseguest.id)}
+                      />
+                    </label>
+                  );
+                })}
+                {filteredRoster.length === 0 && <p className="panel-subtle">No available veterans match your filters.</p>}
+              </>
+            )}
           </div>
         </section>
 

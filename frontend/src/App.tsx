@@ -3,6 +3,7 @@ import { Navigate, Route, BrowserRouter as Router, Routes } from "react-router-d
 import { DashboardPage } from "./pages/Dashboard";
 import { SeasonSetupPage } from "./pages/SeasonSetup";
 import { SeasonStatsPage } from "./pages/SeasonStats";
+import { UniverseArchivePage } from "./pages/UniverseArchive";
 import { ErrorBoundary } from "./components/system/ErrorBoundary";
 
 function App() {
@@ -30,6 +31,14 @@ function App() {
           element={(
             <ErrorBoundary fallbackTitle="Stats Error">
               <SeasonStatsPage />
+            </ErrorBoundary>
+          )}
+        />
+        <Route
+          path="/universe"
+          element={(
+            <ErrorBoundary fallbackTitle="Universe Error">
+              <UniverseArchivePage />
             </ErrorBoundary>
           )}
         />

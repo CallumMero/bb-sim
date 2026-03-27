@@ -12,10 +12,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from backend.app.api.routes_archive import router as archive_router
 from backend.app.api.routes_competition import router as competition_router
 from backend.app.api.routes_houseguest import router as houseguest_router
 from backend.app.api.routes_producer import router as producer_router
 from backend.app.api.routes_relationship import router as relationship_router
+from backend.app.api.routes_roster import router as roster_router
 from backend.app.api.routes_season import router as season_router
 from backend.app.api.websocket import ConnectionManager, router as websocket_router
 from backend.app.config import get_settings
@@ -158,6 +160,8 @@ def create_app() -> FastAPI:
     app.include_router(competition_router)
     app.include_router(relationship_router)
     app.include_router(producer_router)
+    app.include_router(roster_router)
+    app.include_router(archive_router)
     app.include_router(websocket_router)
 
     @app.get("/health", tags=["system"])

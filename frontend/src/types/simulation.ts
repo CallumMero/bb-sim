@@ -122,6 +122,7 @@ export interface SeasonMeta {
   houseguest_count: number;
   current_week: number;
   config: Record<string, unknown>;
+  rng_seed?: number | null;
 }
 
 export interface SeasonStateResponse {
@@ -156,3 +157,57 @@ export type DashboardPanel =
   | "stats"
   | "web"
   | "producer";
+
+export interface GlobalRosterEntry {
+  id: number;
+  name: string;
+  original_season_id: number;
+  birth_age: number;
+  archetype: string;
+  hometown: string;
+  occupation: string;
+  status: "available" | "active_in_season" | "deceased";
+  deceased_at_season: number | null;
+  deceased_at_age: number | null;
+  seasons_played: number;
+  best_finish: number | null;
+  total_comp_wins: number;
+  current_age: number;
+  is_draftable: boolean;
+}
+
+export interface RosterListResponse {
+  items: GlobalRosterEntry[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface ArchiveSeasonSummary {
+  season_id: number;
+  name: string;
+  houseguest_count: number;
+  weeks_played: number;
+  winner_id: number | null;
+  winner_name: string | null;
+  key_moment_count: number;
+  created_at: string;
+  completed_at: string;
+}
+
+export interface ArchiveSeasonDetail {
+  season: {
+    id: number;
+    name: string;
+    houseguest_count: number;
+    current_week: number;
+    created_at: string;
+    completed_at: string;
+    config: Record<string, unknown>;
+  };
+  standings: Array<Record<string, unknown>>;
+  key_moments: Array<Record<string, unknown>>;
+  alliances: Array<Record<string, unknown>>;
+  final_relationships: Relationship[];
+}

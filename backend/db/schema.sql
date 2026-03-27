@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS seasons (
     houseguest_count INTEGER NOT NULL CHECK (houseguest_count > 0),
     current_week INTEGER NOT NULL DEFAULT 0 CHECK (current_week >= 0),
     config_json TEXT NOT NULL DEFAULT '{}',
+    rng_seed INTEGER NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -27,7 +28,7 @@ CREATE TABLE IF NOT EXISTS global_houseguests (
     total_comp_wins INTEGER NOT NULL DEFAULT 0,
     showmance_partner_id INTEGER NULL,
     showmance_status TEXT NULL CHECK (
-        showmance_status IN ('dating', 'married', 'broken_up_amicable', 'broken_up_badly')
+        showmance_status IN ('dating', 'married', 'broken_up_amicable', 'broken_up_badly', 'widowed')
         OR showmance_status IS NULL
     ),
     interests_json TEXT NOT NULL DEFAULT '[]',
@@ -284,4 +285,10 @@ CREATE TABLE IF NOT EXISTS snapshots (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (season_id) REFERENCES seasons (id) ON DELETE CASCADE,
     UNIQUE (season_id, week_number)
+);
+
+CREATE TABLE IF NOT EXISTS schema_version (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    version INTEGER NOT NULL CHECK (version >= 0),
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

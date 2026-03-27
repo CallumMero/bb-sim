@@ -15,6 +15,7 @@ import { RelationshipWeb } from "../components/relationship/RelationshipWeb";
 import { LoadingState } from "../components/system/LoadingState";
 import { WeeklyTimeline } from "../components/timeline/WeeklyTimeline";
 import { useSeasonData } from "../hooks/useSeasonData";
+import { rewindSeason } from "../services/api";
 import { useProducerStore } from "../stores/producerStore";
 import { useSeasonStore } from "../stores/seasonStore";
 import { useSimulationStore } from "../stores/simulationStore";
@@ -46,6 +47,7 @@ export function DashboardPage() {
   const narrative = useSeasonStore((state) => state.narrative);
   const selectedWeek = useSeasonStore((state) => state.selectedWeek);
   const setSelectedWeek = useSeasonStore((state) => state.setSelectedWeek);
+  const loadSeason = useSeasonStore((state) => state.loadSeason);
   const loading = useSeasonStore((state) => state.loading);
   const error = useSeasonStore((state) => state.error);
   const currentPhase = useSimulationStore((state) => state.currentPhase);
@@ -55,6 +57,7 @@ export function DashboardPage() {
   const setProducerModeEnabled = useProducerStore((state) => state.setProducerModeEnabled);
   const [activePanel, setActivePanel] = useState<DashboardPanel>("house");
   const [profileTarget, setProfileTarget] = useState<Houseguest | null>(null);
+  const [rewindBusy, setRewindBusy] = useState(false);
   const handleWheelSpinComplete = useCallback((): void => {
     // Reserved for future UI hooks (e.g. celebratory animation chaining).
   }, []);
@@ -115,6 +118,26 @@ export function DashboardPage() {
     ];
   }, [relationships]);
 
+  const handleRewindWeek = useCallback(
+    async (weekNumber: number): Promise<void> => {
+      if (seasonId <= 0 || rewindBusy) {
+        return;
+      }
+      if (!window.confirm(`Rewind Season ${seasonId} to week ${weekNumber}? Future weeks will be deleted.`)) {
+        return;
+      }
+      setRewindBusy(true);
+      try {
+        await rewindSeason(seasonId, weekNumber);
+        await loadSeason(seasonId);
+        setSelectedWeek(weekNumber);
+      } finally {
+        setRewindBusy(false);
+      }
+    },
+    [loadSeason, rewindBusy, seasonId, setSelectedWeek],
+  );
+
   const renderPanel = () => {
     if (error !== null) {
       return <p className="text-sm text-[var(--accent-rose)]">{error}</p>;
@@ -167,9 +190,11 @@ export function DashboardPage() {
         return (
           <WeeklyTimeline
             weeks={weeks}
+            currentWeek={season?.current_week ?? 0}
             selectedWeek={selectedWeek}
             events={events}
             onSelectWeek={setSelectedWeek}
+            onRewindWeek={handleRewindWeek}
           />
         );
       case "diary":
@@ -252,6 +277,8 @@ export function DashboardPage() {
               </label>
             </div>
             <SimulationControls seasonId={seasonId > 0 ? seasonId : null} currentPhase={currentPhase} currentDay={currentDay} />
+            {rewindBusy && <p className="panel-subtle">Rewinding season...</p>}
+            <p className="panel-subtle">Seed: {String((season?.config?.seed ?? season?.config?.rng_seed ?? "n/a"))}</p>
           </div>
         }
       >

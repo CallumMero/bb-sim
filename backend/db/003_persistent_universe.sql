@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS global_houseguests (
     total_comp_wins INTEGER NOT NULL DEFAULT 0,
     showmance_partner_id INTEGER NULL,
     showmance_status TEXT NULL CHECK (
-        showmance_status IN ('dating', 'married', 'broken_up_amicable', 'broken_up_badly')
+        showmance_status IN ('dating', 'married', 'broken_up_amicable', 'broken_up_badly', 'widowed')
         OR showmance_status IS NULL
     ),
     interests_json TEXT NOT NULL DEFAULT '[]',

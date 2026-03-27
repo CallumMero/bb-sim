@@ -14,6 +14,8 @@ interface ProducerPanelProps {
 export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
   const producerModeEnabled = useProducerStore((state) => state.producerModeEnabled);
   const setProducerModeEnabled = useProducerStore((state) => state.setProducerModeEnabled);
+  const producerApiKey = useProducerStore((state) => state.producerApiKey);
+  const setProducerApiKey = useProducerStore((state) => state.setProducerApiKey);
   const [status, setStatus] = useState("");
   const [forceNomineeA, setForceNomineeA] = useState<number>(houseguests[0]?.id ?? 0);
   const [forceNomineeB, setForceNomineeB] = useState<number>(houseguests[1]?.id ?? 0);
@@ -83,6 +85,15 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
           Disable
         </button>
       </div>
+
+      <label className="block space-y-1 rounded-lg border border-[var(--line)] p-3 text-sm">
+        <span className="text-[var(--text-muted)]">Producer API Key</span>
+        <input
+          value={producerApiKey}
+          onChange={(event) => setProducerApiKey(event.target.value)}
+          className="w-full rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1"
+        />
+      </label>
 
       <TwistInjector seasonId={seasonId} />
       <AttributeEditor seasonId={seasonId} houseguests={houseguests} />

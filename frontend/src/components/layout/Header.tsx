@@ -17,6 +17,12 @@ export function Header({ seasonName, currentWeek, remainingCount, simulationStat
       <div className="flex items-center gap-3">
         <span className="chip chip-safe">{simulationStatus}</span>
         <Link
+          to="/universe"
+          className="rounded-md border border-[var(--line)] px-3 py-1 text-sm text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
+        >
+          Universe
+        </Link>
+        <Link
           to="/"
           className="rounded-md border border-[var(--line)] px-3 py-1 text-sm text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
         >

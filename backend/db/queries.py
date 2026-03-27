@@ -27,15 +27,16 @@ def insert_season(
     houseguest_count: int,
     config_json: str = "{}",
     current_week: int = 0,
+    rng_seed: int | None = None,
 ) -> int:
     """Insert a season and return its primary key."""
     cursor = _execute(
         connection,
         """
-        INSERT INTO seasons (name, status, houseguest_count, current_week, config_json)
-        VALUES (?, ?, ?, ?, ?);
+        INSERT INTO seasons (name, status, houseguest_count, current_week, config_json, rng_seed)
+        VALUES (?, ?, ?, ?, ?, ?);
         """,
-        (name, status, houseguest_count, current_week, config_json),
+        (name, status, houseguest_count, current_week, config_json, rng_seed),
     )
     return int(cursor.lastrowid)
 
@@ -57,18 +58,29 @@ def insert_houseguest(
     status: str = "active",
     eviction_week: int | None = None,
     finish_position: int | None = None,
+    global_houseguest_id: int | None = None,
 ) -> int:
     """Insert a houseguest and return its primary key."""
     cursor = _execute(
         connection,
         """
         INSERT INTO houseguests (
-            season_id, name, age, hometown, occupation, archetype, status, eviction_week, finish_position
+            season_id,
+            global_houseguest_id,
+            name,
+            age,
+            hometown,
+            occupation,
+            archetype,
+            status,
+            eviction_week,
+            finish_position
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """,
         (
             season_id,
+            global_houseguest_id,
             name,
             age,
             hometown,

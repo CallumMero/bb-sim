@@ -2,22 +2,28 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from pathlib import Path
 from random import Random
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from backend.app.api.security import verify_producer_key
 from backend.app.database import get_connection, transaction
 from backend.app.engine.modifiers import apply_modifier
 from backend.app.models.attributes import AttributeName
 from backend.app.models.event import EventType
 from backend.db.queries import insert_event
 
-router = APIRouter(prefix="/api/seasons/{season_id}/producer", tags=["producer"])
+router = APIRouter(
+    prefix="/api/seasons/{season_id}/producer",
+    tags=["producer"],
+    dependencies=[Depends(verify_producer_key)],
+)
 logger = logging.getLogger(__name__)
 
 
@@ -73,6 +79,16 @@ def _db_path() -> Path:
     return get_db_path()
 
 
+def _season_lock(request: Request, season_id: int) -> asyncio.Lock:
+    """Return a per-season lock from app state."""
+    if not hasattr(request.app.state, "season_locks"):
+        request.app.state.season_locks = {}
+    season_locks: dict[int, asyncio.Lock] = request.app.state.season_locks
+    if season_id not in season_locks:
+        season_locks[season_id] = asyncio.Lock()
+    return season_locks[season_id]
+
+
 def _load_season_config(season_id: int) -> dict[str, Any]:
     """Load season config JSON into a mutable dict."""
     connection = get_connection(db_path=_db_path())
@@ -100,46 +116,53 @@ def _save_season_config(season_id: int, config: dict[str, Any]) -> None:
 
 
 @router.post("/inject-twist", status_code=status.HTTP_200_OK)
-def inject_twist(season_id: int, payload: InjectTwistRequest) -> dict[str, Any]:
+async def inject_twist(season_id: int, payload: InjectTwistRequest, request: Request) -> dict[str, Any]:
     """Schedule a twist for a target week."""
-    config = _load_season_config(season_id)
-    schedule = list(config.get("twist_schedule", []))
-    schedule.append(
-        {
-            "type": payload.twist_type.strip().lower(),
-            "week": payload.target_week,
-            "params": payload.params,
-        }
-    )
-    config["twist_schedule"] = schedule
-    _save_season_config(season_id, config)
-
-    with transaction(db_path=_db_path()) as connection:
-        insert_event(
-            connection=connection,
-            season_id=season_id,
-            week_id=None,
-            day_number=1,
-            event_type=EventType.TWIST.value,
-            description=f"Producer injected twist '{payload.twist_type}' for week {payload.target_week}.",
-            involved_houseguests_json="[]",
-            data_json=json.dumps({"twist_type": payload.twist_type, "target_week": payload.target_week, **payload.params}),
+    lock = _season_lock(request, season_id)
+    if lock.locked():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Simulation is already advancing for this season. Please wait.",
         )
-    logger.info(
-        "producer_injected_twist",
-        extra={
-            "context": {
-                "season_id": season_id,
-                "twist_type": payload.twist_type,
-                "target_week": payload.target_week,
+    async with lock:
+        config = _load_season_config(season_id)
+        schedule = list(config.get("twist_schedule", []))
+        schedule.append(
+            {
+                "type": payload.twist_type.strip().lower(),
+                "week": payload.target_week,
+                "params": payload.params,
             }
-        },
-    )
-    return {"season_id": season_id, "scheduled_twist": schedule[-1]}
+        )
+        config["twist_schedule"] = schedule
+        _save_season_config(season_id, config)
+
+        with transaction(db_path=_db_path()) as connection:
+            insert_event(
+                connection=connection,
+                season_id=season_id,
+                week_id=None,
+                day_number=1,
+                event_type=EventType.TWIST.value,
+                description=f"Producer injected twist '{payload.twist_type}' for week {payload.target_week}.",
+                involved_houseguests_json="[]",
+                data_json=json.dumps({"twist_type": payload.twist_type, "target_week": payload.target_week, **payload.params}),
+            )
+        logger.info(
+            "producer_injected_twist",
+            extra={
+                "context": {
+                    "season_id": season_id,
+                    "twist_type": payload.twist_type,
+                    "target_week": payload.target_week,
+                }
+            },
+        )
+        return {"season_id": season_id, "scheduled_twist": schedule[-1]}
 
 
 @router.post("/modify-attribute", status_code=status.HTTP_200_OK)
-def modify_attribute(season_id: int, payload: ModifyAttributeRequest) -> dict[str, Any]:
+async def modify_attribute(season_id: int, payload: ModifyAttributeRequest, request: Request) -> dict[str, Any]:
     """Modify one houseguest attribute and persist it."""
     stat_name = payload.stat_name.strip().lower()
     try:
@@ -147,185 +170,207 @@ def modify_attribute(season_id: int, payload: ModifyAttributeRequest) -> dict[st
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
 
-    with transaction(db_path=_db_path()) as connection:
-        houseguest_row = connection.execute(
-            "SELECT id FROM houseguests WHERE id = ? AND season_id = ?;",
-            (payload.houseguest_id, season_id),
-        ).fetchone()
-        if houseguest_row is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Houseguest {payload.houseguest_id} not found in season {season_id}.",
-            )
+    lock = _season_lock(request, season_id)
+    if lock.locked():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Simulation is already advancing for this season. Please wait.",
+        )
+    async with lock:
+        with transaction(db_path=_db_path()) as connection:
+            houseguest_row = connection.execute(
+                "SELECT id FROM houseguests WHERE id = ? AND season_id = ?;",
+                (payload.houseguest_id, season_id),
+            ).fetchone()
+            if houseguest_row is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Houseguest {payload.houseguest_id} not found in season {season_id}.",
+                )
 
-        if payload.update_base:
-            updated = connection.execute(
-                """
-                UPDATE attributes
-                SET current_value = ?, base_value = ?
-                WHERE houseguest_id = ? AND stat_name = ?;
-                """,
-                (payload.new_value, int(payload.new_value), payload.houseguest_id, attribute_name.value),
-            ).rowcount
-        else:
-            updated = connection.execute(
-                """
-                UPDATE attributes
-                SET current_value = ?
-                WHERE houseguest_id = ? AND stat_name = ?;
-                """,
-                (payload.new_value, payload.houseguest_id, attribute_name.value),
-            ).rowcount
-        if updated == 0:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Attribute {attribute_name.value} not found for houseguest {payload.houseguest_id}.",
-            )
+            if payload.update_base:
+                updated = connection.execute(
+                    """
+                    UPDATE attributes
+                    SET current_value = ?, base_value = ?
+                    WHERE houseguest_id = ? AND stat_name = ?;
+                    """,
+                    (payload.new_value, int(payload.new_value), payload.houseguest_id, attribute_name.value),
+                ).rowcount
+            else:
+                updated = connection.execute(
+                    """
+                    UPDATE attributes
+                    SET current_value = ?
+                    WHERE houseguest_id = ? AND stat_name = ?;
+                    """,
+                    (payload.new_value, payload.houseguest_id, attribute_name.value),
+                ).rowcount
+            if updated == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Attribute {attribute_name.value} not found for houseguest {payload.houseguest_id}.",
+                )
 
-        insert_event(
-            connection=connection,
-            season_id=season_id,
-            week_id=None,
-            day_number=1,
-            event_type="producer_attribute_edit",
-            description=(
-                f"Producer modified HG {payload.houseguest_id} {attribute_name.value} to {payload.new_value:.1f}."
-            ),
-            involved_houseguests_json=json.dumps([payload.houseguest_id]),
-            data_json=json.dumps(
-                {
+            insert_event(
+                connection=connection,
+                season_id=season_id,
+                week_id=None,
+                day_number=1,
+                event_type="producer_attribute_edit",
+                description=(
+                    f"Producer modified HG {payload.houseguest_id} {attribute_name.value} to {payload.new_value:.1f}."
+                ),
+                involved_houseguests_json=json.dumps([payload.houseguest_id]),
+                data_json=json.dumps(
+                    {
+                        "houseguest_id": payload.houseguest_id,
+                        "stat_name": attribute_name.value,
+                        "new_value": payload.new_value,
+                        "update_base": payload.update_base,
+                    }
+                ),
+            )
+        logger.info(
+            "producer_modified_attribute",
+            extra={
+                "context": {
+                    "season_id": season_id,
                     "houseguest_id": payload.houseguest_id,
-                    "stat_name": attribute_name.value,
+                    "attribute": attribute_name.value,
                     "new_value": payload.new_value,
                     "update_base": payload.update_base,
                 }
-            ),
+            },
         )
-    logger.info(
-        "producer_modified_attribute",
-        extra={
-            "context": {
-                "season_id": season_id,
-                "houseguest_id": payload.houseguest_id,
-                "attribute": attribute_name.value,
-                "new_value": payload.new_value,
-                "update_base": payload.update_base,
-            }
-        },
-    )
 
-    return {
-        "season_id": season_id,
-        "houseguest_id": payload.houseguest_id,
-        "stat_name": attribute_name.value,
-        "new_value": payload.new_value,
-        "update_base": payload.update_base,
-    }
+        return {
+            "season_id": season_id,
+            "houseguest_id": payload.houseguest_id,
+            "stat_name": attribute_name.value,
+            "new_value": payload.new_value,
+            "update_base": payload.update_base,
+        }
 
 
 @router.post("/force-nomination", status_code=status.HTTP_200_OK)
-def force_nomination(season_id: int, payload: ForceNominationRequest) -> dict[str, Any]:
+async def force_nomination(season_id: int, payload: ForceNominationRequest, request: Request) -> dict[str, Any]:
     """Override nominations for a target week via season config."""
     if payload.nominee_1_id == payload.nominee_2_id:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Nominees must be different.")
 
-    config = _load_season_config(season_id)
-    forced = dict(config.get("forced_nominations", {}))
-    if payload.week_number is None:
-        connection = get_connection(db_path=_db_path())
-        try:
-            season_row = connection.execute(
-                "SELECT current_week FROM seasons WHERE id = ?;",
-                (season_id,),
-            ).fetchone()
-            if season_row is None:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
-            target_week = int(season_row["current_week"]) + 1
-        finally:
-            connection.close()
-    else:
-        target_week = payload.week_number
+    lock = _season_lock(request, season_id)
+    if lock.locked():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Simulation is already advancing for this season. Please wait.",
+        )
+    async with lock:
+        config = _load_season_config(season_id)
+        forced = dict(config.get("forced_nominations", {}))
+        if payload.week_number is None:
+            connection = get_connection(db_path=_db_path())
+            try:
+                season_row = connection.execute(
+                    "SELECT current_week FROM seasons WHERE id = ?;",
+                    (season_id,),
+                ).fetchone()
+                if season_row is None:
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
+                target_week = int(season_row["current_week"]) + 1
+            finally:
+                connection.close()
+        else:
+            target_week = payload.week_number
 
-    forced[str(target_week)] = {
-        "hoh_id": payload.hoh_id,
-        "nominee_1_id": payload.nominee_1_id,
-        "nominee_2_id": payload.nominee_2_id,
-    }
-    config["forced_nominations"] = forced
-    _save_season_config(season_id, config)
-    logger.info(
-        "producer_forced_nomination",
-        extra={
-            "context": {
-                "season_id": season_id,
-                "week_number": target_week,
-                "hoh_id": payload.hoh_id,
-                "nominee_1_id": payload.nominee_1_id,
-                "nominee_2_id": payload.nominee_2_id,
-            }
-        },
-    )
-    return {"season_id": season_id, "week_number": target_week, "forced_nomination": forced[str(target_week)]}
+        forced[str(target_week)] = {
+            "hoh_id": payload.hoh_id,
+            "nominee_1_id": payload.nominee_1_id,
+            "nominee_2_id": payload.nominee_2_id,
+        }
+        config["forced_nominations"] = forced
+        _save_season_config(season_id, config)
+        logger.info(
+            "producer_forced_nomination",
+            extra={
+                "context": {
+                    "season_id": season_id,
+                    "week_number": target_week,
+                    "hoh_id": payload.hoh_id,
+                    "nominee_1_id": payload.nominee_1_id,
+                    "nominee_2_id": payload.nominee_2_id,
+                }
+            },
+        )
+        return {"season_id": season_id, "week_number": target_week, "forced_nomination": forced[str(target_week)]}
 
 
 @router.post("/trigger-event", status_code=status.HTTP_200_OK)
-def trigger_event(season_id: int, payload: TriggerEventRequest) -> dict[str, Any]:
+async def trigger_event(season_id: int, payload: TriggerEventRequest, request: Request) -> dict[str, Any]:
     """Force-create a custom event and apply optional effects."""
     normalized_event_type = payload.event_type.strip().lower()
-    with transaction(db_path=_db_path()) as connection:
-        week_row = connection.execute(
-            "SELECT id, week_number FROM weeks WHERE season_id = ? ORDER BY week_number DESC LIMIT 1;",
-            (season_id,),
-        ).fetchone()
-        week_id = int(week_row["id"]) if week_row is not None else None
-        event_id = insert_event(
-            connection=connection,
-            season_id=season_id,
-            week_id=week_id,
-            day_number=payload.day_number,
-            event_type=normalized_event_type,
-            description=payload.description,
-            involved_houseguests_json=json.dumps(payload.involved_houseguest_ids),
-            data_json=json.dumps(payload.data),
+
+    lock = _season_lock(request, season_id)
+    if lock.locked():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Simulation is already advancing for this season. Please wait.",
+        )
+    async with lock:
+        with transaction(db_path=_db_path()) as connection:
+            week_row = connection.execute(
+                "SELECT id, week_number FROM weeks WHERE season_id = ? ORDER BY week_number DESC LIMIT 1;",
+                (season_id,),
+            ).fetchone()
+            week_id = int(week_row["id"]) if week_row is not None else None
+            event_id = insert_event(
+                connection=connection,
+                season_id=season_id,
+                week_id=week_id,
+                day_number=payload.day_number,
+                event_type=normalized_event_type,
+                description=payload.description,
+                involved_houseguests_json=json.dumps(payload.involved_houseguest_ids),
+                data_json=json.dumps(payload.data),
+            )
+
+            if normalized_event_type == EventType.ARGUMENT.value:
+                for houseguest_id in payload.involved_houseguest_ids:
+                    apply_modifier(
+                        houseguest_id=houseguest_id,
+                        stat_name=AttributeName.COMPOSURE,
+                        magnitude=-4.0,
+                        duration_days=2,
+                        source_event_id=event_id,
+                        connection=connection,
+                    )
+            elif normalized_event_type == EventType.BONDING.value:
+                for houseguest_id in payload.involved_houseguest_ids:
+                    apply_modifier(
+                        houseguest_id=houseguest_id,
+                        stat_name=AttributeName.COMPOSURE,
+                        magnitude=2.0,
+                        duration_days=2,
+                        source_event_id=event_id,
+                        connection=connection,
+                    )
+        logger.info(
+            "producer_triggered_event",
+            extra={
+                "context": {
+                    "season_id": season_id,
+                    "event_type": normalized_event_type,
+                    "targets": payload.involved_houseguest_ids,
+                }
+            },
         )
 
-        if normalized_event_type == EventType.ARGUMENT.value:
-            for houseguest_id in payload.involved_houseguest_ids:
-                apply_modifier(
-                    houseguest_id=houseguest_id,
-                    stat_name=AttributeName.COMPOSURE,
-                    magnitude=-4.0,
-                    duration_days=2,
-                    source_event_id=event_id,
-                    connection=connection,
-                )
-        elif normalized_event_type == EventType.BONDING.value:
-            for houseguest_id in payload.involved_houseguest_ids:
-                apply_modifier(
-                    houseguest_id=houseguest_id,
-                    stat_name=AttributeName.COMPOSURE,
-                    magnitude=2.0,
-                    duration_days=2,
-                    source_event_id=event_id,
-                    connection=connection,
-                )
-    logger.info(
-        "producer_triggered_event",
-        extra={
-            "context": {
-                "season_id": season_id,
-                "event_type": normalized_event_type,
-                "targets": payload.involved_houseguest_ids,
-            }
-        },
-    )
-
-    return {
-        "season_id": season_id,
-        "event_id": event_id,
-        "event_type": normalized_event_type,
-        "involved_houseguests": payload.involved_houseguest_ids,
-    }
+        return {
+            "season_id": season_id,
+            "event_id": event_id,
+            "event_type": normalized_event_type,
+            "involved_houseguests": payload.involved_houseguest_ids,
+        }
 
 
 def _adjustment_stat_for_category(category: str) -> AttributeName:
@@ -343,71 +388,79 @@ def _adjustment_stat_for_category(category: str) -> AttributeName:
 
 
 @router.post("/adjust-probability", status_code=status.HTTP_200_OK)
-def adjust_probability(season_id: int, payload: AdjustProbabilityRequest) -> dict[str, Any]:
+async def adjust_probability(season_id: int, payload: AdjustProbabilityRequest, request: Request) -> dict[str, Any]:
     """Apply hidden temporary stat adjustment to influence competition probabilities."""
     stat_name = _adjustment_stat_for_category(payload.competition_category)
-    with transaction(db_path=_db_path()) as connection:
-        houseguest_row = connection.execute(
-            "SELECT id FROM houseguests WHERE id = ? AND season_id = ?;",
-            (payload.houseguest_id, season_id),
-        ).fetchone()
-        if houseguest_row is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Houseguest {payload.houseguest_id} not found in season {season_id}.",
-            )
-        # Small random jitter keeps hidden adjustments less transparent while still deterministic per call.
-        magnitude = float(payload.magnitude) + Random().uniform(-0.5, 0.5)
-        modifier = apply_modifier(
-            houseguest_id=payload.houseguest_id,
-            stat_name=stat_name,
-            magnitude=magnitude,
-            duration_days=payload.duration_days,
-            source_event_id=None,
-            connection=connection,
+
+    lock = _season_lock(request, season_id)
+    if lock.locked():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Simulation is already advancing for this season. Please wait.",
         )
-        insert_event(
-            connection=connection,
-            season_id=season_id,
-            week_id=None,
-            day_number=1,
-            event_type="producer_probability_adjustment",
-            description=(
-                f"Producer applied hidden {magnitude:+.2f} {stat_name.value} adjustment to HG {payload.houseguest_id}."
-            ),
-            involved_houseguests_json=json.dumps([payload.houseguest_id]),
-            data_json=json.dumps(
-                {
+    async with lock:
+        with transaction(db_path=_db_path()) as connection:
+            houseguest_row = connection.execute(
+                "SELECT id FROM houseguests WHERE id = ? AND season_id = ?;",
+                (payload.houseguest_id, season_id),
+            ).fetchone()
+            if houseguest_row is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Houseguest {payload.houseguest_id} not found in season {season_id}.",
+                )
+            # Small random jitter keeps hidden adjustments less transparent while still deterministic per call.
+            magnitude = float(payload.magnitude) + Random().uniform(-0.5, 0.5)
+            modifier = apply_modifier(
+                houseguest_id=payload.houseguest_id,
+                stat_name=stat_name,
+                magnitude=magnitude,
+                duration_days=payload.duration_days,
+                source_event_id=None,
+                connection=connection,
+            )
+            insert_event(
+                connection=connection,
+                season_id=season_id,
+                week_id=None,
+                day_number=1,
+                event_type="producer_probability_adjustment",
+                description=(
+                    f"Producer applied hidden {magnitude:+.2f} {stat_name.value} adjustment to HG {payload.houseguest_id}."
+                ),
+                involved_houseguests_json=json.dumps([payload.houseguest_id]),
+                data_json=json.dumps(
+                    {
+                        "houseguest_id": payload.houseguest_id,
+                        "competition_category": payload.competition_category,
+                        "mapped_stat": stat_name.value,
+                        "magnitude": magnitude,
+                        "duration_days": payload.duration_days,
+                    }
+                ),
+            )
+        logger.info(
+            "producer_adjusted_probability",
+            extra={
+                "context": {
+                    "season_id": season_id,
                     "houseguest_id": payload.houseguest_id,
-                    "competition_category": payload.competition_category,
+                    "category": payload.competition_category,
                     "mapped_stat": stat_name.value,
-                    "magnitude": magnitude,
+                    "magnitude": modifier.magnitude,
                     "duration_days": payload.duration_days,
                 }
-            ),
+            },
         )
-    logger.info(
-        "producer_adjusted_probability",
-        extra={
-            "context": {
-                "season_id": season_id,
-                "houseguest_id": payload.houseguest_id,
-                "category": payload.competition_category,
-                "mapped_stat": stat_name.value,
-                "magnitude": modifier.magnitude,
-                "duration_days": payload.duration_days,
-            }
-        },
-    )
 
-    return {
-        "season_id": season_id,
-        "houseguest_id": payload.houseguest_id,
-        "competition_category": payload.competition_category,
-        "mapped_stat": stat_name.value,
-        "magnitude": modifier.magnitude,
-        "duration_days": modifier.duration_days,
-    }
+        return {
+            "season_id": season_id,
+            "houseguest_id": payload.houseguest_id,
+            "competition_category": payload.competition_category,
+            "mapped_stat": stat_name.value,
+            "magnitude": modifier.magnitude,
+            "duration_days": modifier.duration_days,
+        }
 
 
 __all__ = ["router"]

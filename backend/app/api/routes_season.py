@@ -9,13 +9,15 @@ from pathlib import Path
 import random
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from backend.app.api.security import verify_producer_key
 from backend.app.database import get_connection
 from backend.app.engine.season_manager import (
     create_season,
     get_season_state,
+    restore_snapshot,
     run_full_season,
     run_next_week,
 )
@@ -55,13 +57,17 @@ def _load_season_model(season_id: int, db_path: Path) -> Season:
         connection.close()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
+    config = json.loads(row["config_json"]) if row["config_json"] else {}
+    if row["rng_seed"] is not None:
+        config.setdefault("seed", int(row["rng_seed"]))
+        config.setdefault("rng_seed", int(row["rng_seed"]))
     return Season(
         id=int(row["id"]),
         name=str(row["name"]),
         status=SeasonStatus(str(row["status"])),
         houseguest_count=int(row["houseguest_count"]),
         current_week=int(row["current_week"]),
-        config=json.loads(row["config_json"]) if row["config_json"] else {},
+        config=config,
         houseguests=[],
     )
 
@@ -167,6 +173,20 @@ def _event_callback_factory(request: Request, season_id: int):
     return _callback
 
 
+def _season_seed(season: Season) -> int:
+    """Resolve persisted deterministic season seed from config."""
+    if season.config.get("seed") is not None:
+        return int(season.config["seed"])
+    if season.config.get("rng_seed") is not None:
+        return int(season.config["rng_seed"])
+    return int(season.id)
+
+
+def _week_rng(season: Season, week_number: int) -> random.Random:
+    """Build deterministic week-level RNG from season seed."""
+    return random.Random((_season_seed(season) * 1_000_003) + int(week_number))
+
+
 @router.get("", status_code=status.HTTP_200_OK)
 def list_seasons() -> dict[str, Any]:
     """List all seasons with top-level metadata."""
@@ -174,7 +194,7 @@ def list_seasons() -> dict[str, Any]:
     try:
         rows = connection.execute(
             """
-            SELECT id, name, status, houseguest_count, current_week, config_json, created_at, updated_at
+            SELECT id, name, status, houseguest_count, current_week, config_json, rng_seed, created_at, updated_at
             FROM seasons
             ORDER BY id DESC;
             """
@@ -263,7 +283,7 @@ async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
         week = run_next_week(
             season,
             db_path=_db_path(),
-            rng=random.Random(),
+            rng=_week_rng(season, season.current_week + 1),
             event_callback=callback,
         )
         week_detail = _serialize_week_detail(season_id, week.week_number, _db_path())
@@ -297,7 +317,6 @@ async def run_full(season_id: int, request: Request) -> dict[str, Any]:
         finale = run_full_season(
             season,
             db_path=_db_path(),
-            rng=random.Random(),
             event_callback=callback,
         )
         state = get_season_state(season_id, db_path=_db_path())
@@ -312,6 +331,33 @@ async def run_full(season_id: int, request: Request) -> dict[str, Any]:
             },
         )
         return {"finale": finale, "state": state}
+
+
+@router.post(
+    "/{season_id}/rewind/{week_number}",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
+async def rewind_to_week(season_id: int, week_number: int, request: Request) -> dict[str, Any]:
+    """Rewind a season to a previously snapshotted week."""
+    lock = _season_lock(request, season_id)
+    if lock.locked():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Simulation is already advancing for this season. Please wait.",
+        )
+    async with lock:
+        try:
+            state = restore_snapshot(season_id, week_number, db_path=_db_path())
+        except ValueError as error:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+        _pacing_bucket(request).pop(season_id, None)
+        await request.app.state.connection_manager.broadcast(
+            season_id,
+            "season_rewound",
+            {"season_id": season_id, "week_number": week_number},
+        )
+        return state
 
 
 @router.get("/{season_id}/narrative", status_code=status.HTTP_200_OK)
@@ -351,13 +397,15 @@ async def pacing_next_event(season_id: int, request: Request) -> dict[str, Any]:
     if pacing_state is None:
         await advance_week(season_id, request)
         pacing_state = _get_week_pacing_state(request, season_id)
-    assert pacing_state is not None
+    if pacing_state is None:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Pacing state unavailable after advancing week.")
     week_detail = pacing_state["week_detail"]
     events = list(week_detail.get("events", []))
     if pacing_state["event_cursor"] + 1 >= len(events):
         await advance_week(season_id, request)
         pacing_state = _get_week_pacing_state(request, season_id)
-        assert pacing_state is not None
+        if pacing_state is None:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Pacing state unavailable after advancing week.")
         week_detail = pacing_state["week_detail"]
         events = list(week_detail.get("events", []))
 
@@ -373,13 +421,15 @@ async def pacing_next_competition(season_id: int, request: Request) -> dict[str,
     if pacing_state is None:
         await advance_week(season_id, request)
         pacing_state = _get_week_pacing_state(request, season_id)
-    assert pacing_state is not None
+    if pacing_state is None:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Pacing state unavailable after advancing week.")
     week_detail = pacing_state["week_detail"]
     competitions = list(week_detail.get("competitions", []))
     if pacing_state["competition_cursor"] + 1 >= len(competitions):
         await advance_week(season_id, request)
         pacing_state = _get_week_pacing_state(request, season_id)
-        assert pacing_state is not None
+        if pacing_state is None:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Pacing state unavailable after advancing week.")
         week_detail = pacing_state["week_detail"]
         competitions = list(week_detail.get("competitions", []))
 
@@ -395,7 +445,8 @@ async def pacing_next_ceremony(season_id: int, request: Request) -> dict[str, An
     if pacing_state is None:
         await advance_week(season_id, request)
         pacing_state = _get_week_pacing_state(request, season_id)
-    assert pacing_state is not None
+    if pacing_state is None:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Pacing state unavailable after advancing week.")
     week_detail = pacing_state["week_detail"]
     ceremonies = [
         event
@@ -405,7 +456,8 @@ async def pacing_next_ceremony(season_id: int, request: Request) -> dict[str, An
     if pacing_state["ceremony_cursor"] + 1 >= len(ceremonies):
         await advance_week(season_id, request)
         pacing_state = _get_week_pacing_state(request, season_id)
-        assert pacing_state is not None
+        if pacing_state is None:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Pacing state unavailable after advancing week.")
         week_detail = pacing_state["week_detail"]
         ceremonies = [
             event
@@ -425,7 +477,8 @@ async def pacing_end_day(season_id: int, request: Request) -> dict[str, Any]:
     if pacing_state is None:
         await advance_week(season_id, request)
         pacing_state = _get_week_pacing_state(request, season_id)
-    assert pacing_state is not None
+    if pacing_state is None:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Pacing state unavailable after advancing week.")
     week_detail = pacing_state["week_detail"]
     day_numbers = sorted({int(event["day_number"]) for event in week_detail.get("events", [])})
     if not day_numbers:
@@ -433,9 +486,12 @@ async def pacing_end_day(season_id: int, request: Request) -> dict[str, Any]:
     if pacing_state["day_cursor"] + 1 >= len(day_numbers):
         await advance_week(season_id, request)
         pacing_state = _get_week_pacing_state(request, season_id)
-        assert pacing_state is not None
+        if pacing_state is None:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Pacing state unavailable after advancing week.")
         week_detail = pacing_state["week_detail"]
         day_numbers = sorted({int(event["day_number"]) for event in week_detail.get("events", [])})
+        if not day_numbers:
+            return {"mode": "end_day", "day_number": 0, "events": [], "week_detail": week_detail}
     pacing_state["day_cursor"] += 1
     day_number = day_numbers[pacing_state["day_cursor"]]
     day_events = [event for event in week_detail.get("events", []) if int(event["day_number"]) == day_number]

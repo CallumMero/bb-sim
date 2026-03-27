@@ -23,6 +23,7 @@ class Settings:
     database_path: str
     anthropic_api_key: str | None
     openai_api_key: str | None
+    producer_api_key: str
     log_level: str
     cors_origins: list[str]
 
@@ -41,6 +42,7 @@ def get_settings() -> Settings:
         database_path=os.getenv("DATABASE_PATH", "data/bb_sim.db"),
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY"),
         openai_api_key=os.getenv("OPENAI_API_KEY"),
+        producer_api_key=os.getenv("PRODUCER_API_KEY", "dev-producer-key"),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
         cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),
     )
@@ -51,6 +53,7 @@ settings = get_settings()
 DATABASE_PATH = settings.database_path
 ANTHROPIC_API_KEY = settings.anthropic_api_key
 OPENAI_API_KEY = settings.openai_api_key
+PRODUCER_API_KEY = settings.producer_api_key
 LOG_LEVEL = settings.log_level
 CORS_ORIGINS = settings.cors_origins
 
@@ -60,6 +63,7 @@ __all__ = [
     "DATABASE_PATH",
     "LOG_LEVEL",
     "OPENAI_API_KEY",
+    "PRODUCER_API_KEY",
     "Settings",
     "get_settings",
     "settings",

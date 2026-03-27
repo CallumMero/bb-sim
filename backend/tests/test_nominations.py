@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import random
 
-import pytest
-
 from backend.app.engine.nominations import (
     calculate_nomination_probabilities,
     calculate_veto_decision_probability,

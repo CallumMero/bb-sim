@@ -2,16 +2,20 @@ import axios from "axios";
 
 import type {
   Alliance,
+  ArchiveSeasonDetail,
+  ArchiveSeasonSummary,
   Competition,
   Houseguest,
   NarrativeEntry,
   Relationship,
+  RosterListResponse,
   SeasonMeta,
   SeasonStateResponse,
   ViewerMode,
   WeekDetailResponse,
   WeekSummary,
 } from "../types/simulation";
+import { useProducerStore } from "../stores/producerStore";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000/api";
 
@@ -19,6 +23,11 @@ export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30_000,
 });
+
+function producerHeaders(): Record<string, string> {
+  const key = useProducerStore.getState().producerApiKey.trim();
+  return key ? { "X-Producer-Key": key } : {};
+}
 
 export interface CreateSeasonInput {
   name: string;
@@ -156,6 +165,7 @@ export async function injectTwist(seasonId: number, payload: InjectTwistInput): 
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/inject-twist`,
     payload,
+    { headers: producerHeaders() },
   );
   return response.data;
 }
@@ -167,6 +177,7 @@ export async function modifyAttribute(
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/modify-attribute`,
     payload,
+    { headers: producerHeaders() },
   );
   return response.data;
 }
@@ -178,6 +189,7 @@ export async function forceNomination(
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/force-nomination`,
     payload,
+    { headers: producerHeaders() },
   );
   return response.data;
 }
@@ -186,6 +198,7 @@ export async function triggerEvent(seasonId: number, payload: TriggerEventInput)
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/trigger-event`,
     payload,
+    { headers: producerHeaders() },
   );
   return response.data;
 }
@@ -197,7 +210,51 @@ export async function adjustProbability(
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/adjust-probability`,
     payload,
+    { headers: producerHeaders() },
   );
+  return response.data;
+}
+
+export async function rewindSeason(seasonId: number, weekNumber: number): Promise<SeasonStateResponse> {
+  const response = await api.post<SeasonStateResponse>(
+    `/seasons/${seasonId}/rewind/${weekNumber}`,
+    undefined,
+    { headers: producerHeaders() },
+  );
+  return response.data;
+}
+
+export interface RosterQuery {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  status?: string;
+  archetype?: string;
+  age_min?: number;
+  age_max?: number;
+  min_seasons_played?: number;
+  max_seasons_played?: number;
+  best_finish_max?: number;
+  best_finish_min?: number;
+}
+
+export async function getRoster(query: RosterQuery = {}): Promise<RosterListResponse> {
+  const response = await api.get<RosterListResponse>("/roster", { params: query });
+  return response.data;
+}
+
+export async function getRosterProfile(globalId: number): Promise<Record<string, unknown>> {
+  const response = await api.get<Record<string, unknown>>(`/roster/${globalId}`);
+  return response.data;
+}
+
+export async function getArchive(): Promise<ArchiveSeasonSummary[]> {
+  const response = await api.get<{ seasons: ArchiveSeasonSummary[] }>("/archive");
+  return response.data.seasons;
+}
+
+export async function getArchiveSeason(seasonId: number): Promise<ArchiveSeasonDetail> {
+  const response = await api.get<ArchiveSeasonDetail>(`/archive/${seasonId}`);
   return response.data;
 }
 

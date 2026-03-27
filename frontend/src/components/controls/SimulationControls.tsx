@@ -26,22 +26,27 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
   const autoAdvanceEnabled = useSimulationStore((state) => state.autoAdvanceEnabled);
   const autoAdvanceDelaySeconds = useSimulationStore((state) => state.autoAdvanceDelaySeconds);
   const wheelAnimationEnabled = useSimulationStore((state) => state.wheelAnimationEnabled);
+  const running = useSimulationStore((state) => state.running);
   const setAutoAdvanceEnabled = useSimulationStore((state) => state.setAutoAdvanceEnabled);
   const setAutoAdvanceDelaySeconds = useSimulationStore((state) => state.setAutoAdvanceDelaySeconds);
   const setWheelAnimationEnabled = useSimulationStore((state) => state.setWheelAnimationEnabled);
+  const setRunning = useSimulationStore((state) => state.setRunning);
 
   const runAction = useCallback(async (runner: () => Promise<unknown>): Promise<void> => {
-    if (seasonId === null || requestInFlight) {
+    if (seasonId === null || requestInFlight || running) {
       return;
     }
     setRequestInFlight(true);
+    setRunning(true);
     try {
       await runner();
       await loadSeason(seasonId);
+    } catch {
+      setRunning(false);
     } finally {
       setRequestInFlight(false);
     }
-  }, [loadSeason, requestInFlight, seasonId]);
+  }, [loadSeason, requestInFlight, running, seasonId, setRunning]);
 
   useEffect(() => {
     if (!autoAdvanceEnabled || seasonId === null) {
@@ -56,7 +61,7 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
   return (
     <div className="space-y-3">
       <PacingButtons
-        disabled={requestInFlight || seasonId === null}
+        disabled={requestInFlight || seasonId === null || running}
         onNextEvent={() => void runAction(() => pacingNextEvent(seasonId!))}
         onNextCompetition={() => void runAction(() => pacingNextCompetition(seasonId!))}
         onNextCeremony={() => void runAction(() => pacingNextCeremony(seasonId!))}
@@ -114,7 +119,7 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
         <p>Current phase: {currentPhase}</p>
         <p>Current day: {currentDay}</p>
       </div>
-      {requestInFlight && <p className="panel-subtle">Applying simulation action...</p>}
+      {(requestInFlight || running) && <p className="panel-subtle">Applying simulation action...</p>}
     </div>
   );
 }

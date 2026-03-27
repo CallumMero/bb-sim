@@ -24,7 +24,10 @@ def _db_path() -> Path:
 
 def _build_houseguest_lookup(season_id: int) -> dict[int, Houseguest]:
     """Return season houseguest lookup keyed by id."""
-    state = get_season_state(season_id, db_path=_db_path())
+    try:
+        state = get_season_state(season_id, db_path=_db_path())
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
     return {
         int(houseguest_data["id"]): Houseguest.model_validate(houseguest_data)
         for houseguest_data in state["houseguests"]

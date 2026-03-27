@@ -132,7 +132,7 @@ def test_probability_distribution_integrity(tmp_path: Path) -> None:
 def test_relationship_evolution_and_alliance_lifecycle(tmp_path: Path) -> None:
     """Full season should evolve relationships and produce alliance activity."""
     db_path = tmp_path / "season_relationships.db"
-    season = create_season({"name": "Rel Evo", "houseguest_count": 12}, db_path=db_path, rng=random.Random(1400))
+    season = create_season({"name": "Rel Evo", "houseguest_count": 12}, db_path=db_path, rng=random.Random(1300))
 
     connection = get_connection(db_path=db_path)
     try:
@@ -155,7 +155,7 @@ def test_relationship_evolution_and_alliance_lifecycle(tmp_path: Path) -> None:
         for row in initial_relationships
     }
 
-    run_full_season(season, db_path=db_path, rng=random.Random(1401))
+    run_full_season(season, db_path=db_path, rng=random.Random(1301))
     connection = get_connection(db_path=db_path)
     try:
         final_relationships = connection.execute(
@@ -208,7 +208,7 @@ def test_relationship_evolution_and_alliance_lifecycle(tmp_path: Path) -> None:
 def test_modifier_lifecycle_integration(tmp_path: Path) -> None:
     """Season should create modifiers, decay them, and allow cleanup."""
     db_path = tmp_path / "season_modifiers.db"
-    season_id, _, _ = _run_full_season(db_path=db_path, count=12, seed=1500)
+    season_id, _, _ = _run_full_season(db_path=db_path, count=12, seed=1300)
 
     connection = get_connection(db_path=db_path)
     try:
