@@ -21,6 +21,8 @@ from backend.app.generation.demographics import (
     load_name_pools,
     load_occupations,
 )
+from backend.app.engine.correlation_matrix import ARCHETYPE_ANCHORS, CORRELATION_RULES
+from backend.app.engine.correlations import ArchetypeAnchor
 from backend.app.models.attributes import (
     MAX_ATTRIBUTE_VALUE,
     MIN_ATTRIBUTE_VALUE,
@@ -47,14 +49,43 @@ def _clamp_attribute_value(value: int, minimum_value: int, maximum_value: int) -
 def generate_attributes(
     archetype: ArchetypeDefinition, houseguest_id: int, rng: random.Random
 ) -> AttributeSet:
-    """Generate an AttributeSet for a houseguest using archetype ranges."""
-    attributes: dict[AttributeName, Attribute] = {}
+    """Generate a correlated AttributeSet for a houseguest using archetype ranges.
+
+    Pipeline:
+      1. Sample each attribute independently from its archetype normal distribution.
+      2. Apply correlation nudges: each rule adjusts a target attribute based on
+         the source attribute's deviation from its archetype midpoint.
+      3. Clamp all values to archetype bounds and global [1, 100] limits.
+    """
+    # Step 1: Independent baseline sampling.
+    raw_values: dict[AttributeName, float] = {}
     for attribute_name, (minimum_value, maximum_value) in archetype.attribute_ranges.items():
         range_width = maximum_value - minimum_value
         midpoint = (minimum_value + maximum_value) / 2.0
         stddev = max(1.0, range_width * ATTRIBUTE_STDDEV_FACTOR)
-        sampled_value = int(round(rng.normalvariate(midpoint, stddev)))
-        clamped_value = _clamp_attribute_value(sampled_value, minimum_value, maximum_value)
+        raw_values[attribute_name] = rng.normalvariate(midpoint, stddev)
+
+    # Step 2: Apply correlation nudges.
+    anchor: ArchetypeAnchor = ARCHETYPE_ANCHORS.get(archetype.name, ArchetypeAnchor())
+    adjusted_values: dict[AttributeName, float] = dict(raw_values)
+
+    for rule in CORRELATION_RULES:
+        if rule.source not in archetype.attribute_ranges or rule.target not in archetype.attribute_ranges:
+            continue
+        source_min, source_max = archetype.attribute_ranges[rule.source]
+        source_half_range = max(1.0, (source_max - source_min) / 2.0)
+        source_midpoint = (source_min + source_max) / 2.0
+        source_deviation = (raw_values[rule.source] - source_midpoint) / source_half_range
+        source_deviation = max(-1.0, min(1.0, source_deviation))
+        nudge = rule.compute_nudge(source_deviation, rng) * anchor.correlation_scale
+        adjusted_values[rule.target] = adjusted_values[rule.target] + nudge
+
+    # Step 3: Clamp and build AttributeSet.
+    attributes: dict[AttributeName, Attribute] = {}
+    for attribute_name, (minimum_value, maximum_value) in archetype.attribute_ranges.items():
+        clamped_value = _clamp_attribute_value(
+            int(round(adjusted_values[attribute_name])), minimum_value, maximum_value
+        )
         attributes[attribute_name] = Attribute(
             houseguest_id=houseguest_id,
             stat_name=attribute_name,

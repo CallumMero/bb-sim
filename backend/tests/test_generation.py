@@ -87,6 +87,25 @@ def test_generate_houseguest_comp_beast_strength_range(tmp_path: Path) -> None:
     assert 75 <= strength_value <= 95
 
 
+def test_generate_cast_seed_determinism(tmp_path: Path) -> None:
+    """Two generate_cast calls with the same seed must produce identical attribute signatures."""
+    db_a = tmp_path / "det_a.db"
+    db_b = tmp_path / "det_b.db"
+    for db_path in (db_a, db_b):
+        init_database(str(db_path))
+        with transaction(db_path=db_path) as connection:
+            insert_season(connection=connection, name="Det", status="setup", houseguest_count=14, config_json="{}", current_week=0)
+
+    cast_a = generate_cast(season_id=1, count=14, rng=random.Random(99), db_path=db_a)
+    cast_b = generate_cast(season_id=1, count=14, rng=random.Random(99), db_path=db_b)
+
+    for hg_a, hg_b in zip(cast_a, cast_b):
+        for attr_name in AttributeName:
+            assert hg_a.attributes.get(attr_name).base_value == hg_b.attributes.get(attr_name).base_value, (
+                f"Mismatch on {attr_name.value} for {hg_a.name}"
+            )
+
+
 def test_generation_varies_across_multiple_runs(tmp_path: Path) -> None:
     """Repeated generation should produce non-identical attribute signatures."""
     db_path = tmp_path / "variation.db"

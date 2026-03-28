@@ -2702,25 +2702,27 @@ The following discrepancies were identified by reading the real codebase. These 
 **SECTION 40 --- Attribute Correlation Engine (Reconciled Targets)**
 
 40.1 New files
-- [ ] 1. Create `backend/app/engine/correlations.py` with `StandardCorrelation`, `BellCurveCorrelation`, and `CoinFlipCorrelation`.
-- [ ] 2. Create `backend/app/engine/correlation_matrix.py` with:
-- [ ] 3. Correlation definitions keyed by `AttributeName` pairs.
-- [ ] 4. Archetype anchor definitions keyed by existing archetype names from `backend/app/generation/archetypes.py`.
+- [x] 1. Create `backend/app/engine/correlations.py` with `StandardCorrelation`, `BellCurveCorrelation`, and `CoinFlipCorrelation`.
+- [x] 2. Create `backend/app/engine/correlation_matrix.py` with:
+- [x] 3. Correlation definitions keyed by `AttributeName` pairs.
+- [x] 4. Archetype anchor definitions keyed by existing archetype names from `backend/app/generation/archetypes.py`.
 
 40.2 Integrations to real code
-- [ ] 1. Update `backend/app/generation/generator.py:generate_attributes` to use a correlated generation pipeline.
-- [ ] 2. Keep return type `AttributeSet` unchanged.
-- [ ] 3. Preserve existing DB insertion flow in `_generate_houseguest_with_connection`.
-- [ ] 4. Keep global bounds clamp behavior (`1..100`) intact.
+- [x] 1. Update `backend/app/generation/generator.py:generate_attributes` to use a correlated generation pipeline.
+- [x] 2. Keep return type `AttributeSet` unchanged.
+- [x] 3. Preserve existing DB insertion flow in `_generate_houseguest_with_connection`.
+- [x] 4. Keep global bounds clamp behavior (`1..100`) intact.
 
 40.3 Tests
-- [ ] 1. Add/expand tests in `backend/tests/test_generation.py` for correlations and seed determinism.
-- [ ] 2. Add a dedicated test module (for example `backend/tests/test_section40_correlations.py`) for correlation math behaviors.
+- [x] 1. Add/expand tests in `backend/tests/test_generation.py` for correlations and seed determinism.
+- [x] 2. Add a dedicated test module (for example `backend/tests/test_section40_correlations.py`) for correlation math behaviors.
 
 Validation checkpoint:
-- [ ] Correlated attributes produce expected directionality for defined pairs.
-- [ ] Seeded generation remains deterministic for identical seeds.
-- [ ] No generated stat escapes `1..100`.
+- [x] Correlated attributes produce expected directionality for defined pairs.
+- [x] Seeded generation remains deterministic for identical seeds.
+- [x] No generated stat escapes `1..100`.
+
+**SECTION 40 STATUS:** [x] Complete - correlation engine implemented with StandardCorrelation, BellCurveCorrelation, and CoinFlipCorrelation types; archetype anchors defined for all 9 archetypes; generate_attributes updated to 3-step pipeline; 21 new tests pass, 123 total tests pass with no regressions.
 
 ---
 
