@@ -1,0 +1,117 @@
+{
+  "category": "nomination",
+  "templates": [
+    {
+      "id": "nom_specific_revenge",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": [
+        "nomination",
+        "revenge"
+      ],
+      "conditions": {
+        "nomination_style": "revenge"
+      },
+      "continuity_refs": [
+        "last_hoh_name"
+      ],
+      "state_changes": [
+        {
+          "type": "alliance_stress",
+          "scope": "house",
+          "magnitude": 3.0
+        }
+      ],
+      "text": "{hoh_name} makes it personal and nominates {nominee1_name} with {nominee2_name}. The aftermath of {continuity_last_hoh_name}'s reign is still hanging over the house."
+    },
+    {
+      "id": "nom_specific_alliance_pressure",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": [
+        "nomination",
+        "alliance_driven"
+      ],
+      "conditions": {
+        "nomination_style": "alliance_driven"
+      },
+      "continuity_refs": [],
+      "state_changes": [
+        {
+          "type": "alliance_stress",
+          "scope": "house",
+          "magnitude": 2.0
+        }
+      ],
+      "text": "Alliance pressure takes the wheel as {hoh_name} targets {nominee1_name} and {nominee2_name} to satisfy the numbers."
+    },
+    {
+      "id": "nom_standard_strategic",
+      "tier": "standard",
+      "priority": 70,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "nomination",
+        "strategic"
+      ],
+      "conditions": {
+        "nomination_style": "strategic"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Playing the numbers, {hoh_name} places {nominee1_name} and {nominee2_name} on the block."
+    },
+    {
+      "id": "nom_standard_pawn_plan",
+      "tier": "standard",
+      "priority": 66,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "nomination",
+        "pawn"
+      ],
+      "conditions": {
+        "nomination_style": "pawn"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{hoh_name} frames the move as a pawn setup, but both {nominee1_name} and {nominee2_name} know the danger is real."
+    },
+    {
+      "id": "nom_fallback_generic",
+      "tier": "fallback",
+      "priority": 20,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Nomination ceremony complete: {hoh_name} nominates {nominee1_name} and {nominee2_name}."
+    },
+    {
+      "id": "nom_fallback_block_set",
+      "tier": "fallback",
+      "priority": 18,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The block is set: {nominee1_name} and {nominee2_name} are now fighting for safety under {hoh_name}'s power."
+    }
+  ]
+}

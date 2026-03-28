@@ -7,6 +7,16 @@ interface AllianceCardProps {
 export function AllianceCard({ alliance }: AllianceCardProps) {
   const secrecyPercent = Math.max(0, Math.min(100, alliance.secrecy));
   const strengthPercent = Math.max(0, Math.min(100, alliance.strength + 50));
+  const integrityPercent = Math.max(0, Math.min(100, alliance.integrity));
+  const fractureRiskPercent = Math.max(0, Math.min(100, alliance.fracture_risk * 100));
+  const riskLabel =
+    fractureRiskPercent >= 67 ? "High Risk" : fractureRiskPercent >= 34 ? "Moderate Risk" : "Low Risk";
+  const riskClass =
+    fractureRiskPercent >= 67
+      ? "chip-evicted"
+      : fractureRiskPercent >= 34
+        ? "chip-warn"
+        : "chip-safe";
 
   return (
     <article className="rounded-xl border border-[var(--line)] bg-[rgba(35,42,56,0.65)] p-3">
@@ -16,6 +26,12 @@ export function AllianceCard({ alliance }: AllianceCardProps) {
       </div>
       <p className="panel-subtle">Formed Week {alliance.formation_week}</p>
       <p className="panel-subtle">Members: {alliance.members?.length ?? 0}</p>
+      <div className="mt-2 flex items-center gap-2">
+        <span className={`chip ${riskClass}`}>{riskLabel}</span>
+        {alliance.last_fracture_outcome ? (
+          <span className="chip chip-warn">Last: {alliance.last_fracture_outcome.replace("_", " ")}</span>
+        ) : null}
+      </div>
       <div className="mt-2 space-y-2">
         <div>
           <p className="text-xs text-[var(--text-muted)]">Strength</p>
@@ -24,9 +40,21 @@ export function AllianceCard({ alliance }: AllianceCardProps) {
           </div>
         </div>
         <div>
+          <p className="text-xs text-[var(--text-muted)]">Integrity</p>
+          <div className="h-2 rounded-full bg-[var(--bg-soft)]">
+            <div className="h-full rounded-full bg-[var(--accent-gold)]" style={{ width: `${integrityPercent}%` }} />
+          </div>
+        </div>
+        <div>
           <p className="text-xs text-[var(--text-muted)]">Secrecy</p>
           <div className="h-2 rounded-full bg-[var(--bg-soft)]">
             <div className="h-full rounded-full bg-[var(--accent-cyan)]" style={{ width: `${secrecyPercent}%` }} />
+          </div>
+        </div>
+        <div>
+          <p className="text-xs text-[var(--text-muted)]">Fracture Risk</p>
+          <div className="h-2 rounded-full bg-[var(--bg-soft)]">
+            <div className="h-full rounded-full bg-[var(--accent-rose)]" style={{ width: `${fractureRiskPercent}%` }} />
           </div>
         </div>
       </div>

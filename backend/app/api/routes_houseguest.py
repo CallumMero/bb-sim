@@ -54,6 +54,10 @@ def list_houseguests(
                 "age": houseguest.age,
                 "hometown": houseguest.hometown,
                 "occupation": houseguest.occupation,
+                "drift_total_delta": houseguest.drift_total_delta,
+                "drift_total_magnitude": houseguest.drift_total_magnitude,
+                "drift_last_week_magnitude": houseguest.drift_last_week_magnitude,
+                "drift_last_week": houseguest.drift_last_week,
                 "visible_attributes": {
                     attribute_name.value: {
                         "base_value": attribute.base_value,

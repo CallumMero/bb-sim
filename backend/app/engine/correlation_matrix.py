@@ -51,8 +51,20 @@ CORRELATION_RULES: list[CorrelationRule] = [
     # --- Strategic cluster (Game Awareness / Perceptiveness / Adaptability) ---
     # BellCurve: genius-level intelligence strongly predicts game awareness;
     # average intelligence barely moves it.
-    BellCurveCorrelation(AttributeName.INTELLIGENCE, AttributeName.GAME_AWARENESS, strength=0.55),
-    BellCurveCorrelation(AttributeName.GAME_AWARENESS, AttributeName.INTELLIGENCE, strength=0.40),
+    BellCurveCorrelation(
+        AttributeName.INTELLIGENCE,
+        AttributeName.GAME_AWARENESS,
+        strength=0.55,
+        peak_deviation=0.60,
+        zero_cross_deviation=0.85,
+    ),
+    BellCurveCorrelation(
+        AttributeName.GAME_AWARENESS,
+        AttributeName.INTELLIGENCE,
+        strength=0.40,
+        peak_deviation=0.60,
+        zero_cross_deviation=0.85,
+    ),
     StandardCorrelation(AttributeName.GAME_AWARENESS, AttributeName.PERCEPTIVENESS, strength=0.55),
     StandardCorrelation(AttributeName.PERCEPTIVENESS, AttributeName.GAME_AWARENESS, strength=0.55),
     StandardCorrelation(AttributeName.PERCEPTIVENESS, AttributeName.EMPATHY, strength=0.35),

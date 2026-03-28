@@ -13,6 +13,7 @@ from backend.app.engine.aging import (
     get_current_age,
     get_effective_attributes,
 )
+from backend.app.engine.personality_drift import sync_houseguest_attributes_to_global_baseline
 from backend.app.models.attributes import ATTRIBUTE_CATEGORIES, AttributeCategory, AttributeName
 from backend.app.models.houseguest import Houseguest
 
@@ -569,6 +570,11 @@ def _update_post_season_with_connection(connection: sqlite3.Connection, season_i
                 global_houseguest_id,
                 global_houseguest_id,
             ),
+        )
+        sync_houseguest_attributes_to_global_baseline(
+            connection,
+            global_houseguest_id=global_houseguest_id,
+            season_houseguest_id=season_houseguest_id,
         )
 
     return len(participant_rows)

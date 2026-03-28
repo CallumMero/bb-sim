@@ -1,0 +1,98 @@
+{
+  "category": "social",
+  "templates": [
+    {
+      "id": "social_specific_argument",
+      "tier": "specific",
+      "priority": 85,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "social",
+        "argument"
+      ],
+      "conditions": {
+        "event_subtype": "argument"
+      },
+      "continuity_refs": [],
+      "state_changes": [
+        {
+          "type": "trust_drop",
+          "target": "participants",
+          "magnitude": 5.0
+        }
+      ],
+      "text": "Tension explodes as {name_a} and {name_b} clash, sending shockwaves through this week's strategy talks."
+    },
+    {
+      "id": "social_standard_bonding",
+      "tier": "standard",
+      "priority": 65,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "social",
+        "bonding"
+      ],
+      "conditions": {
+        "event_subtype": "bonding"
+      },
+      "continuity_refs": [],
+      "state_changes": [
+        {
+          "type": "trust_gain",
+          "target": "participants",
+          "magnitude": 3.0
+        }
+      ],
+      "text": "{name_a} and {name_b} connect on a calmer note, strengthening social trust in the middle of the chaos."
+    },
+    {
+      "id": "social_standard_neutral_chat",
+      "tier": "standard",
+      "priority": 62,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "social",
+        "neutral_chat"
+      ],
+      "conditions": {
+        "event_subtype": "neutral_chat"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} keep things light, but even neutral chats can alter future votes."
+    },
+    {
+      "id": "social_fallback_generic",
+      "tier": "fallback",
+      "priority": 20,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} share a house moment that subtly shifts future decisions."
+    },
+    {
+      "id": "social_fallback_house_murmur",
+      "tier": "fallback",
+      "priority": 18,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Another social beat lands as {name_a} and {name_b} exchange information and read each other's intentions."
+    }
+  ]
+}

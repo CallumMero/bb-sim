@@ -142,9 +142,9 @@ def test_self_nominated_veto_winner_has_near_certain_use_probability() -> None:
         relationships=relationships,
         alliances=None,
     )
-    assert use_1 >= 0.99
-    assert use_2 < 0.01
-    assert dont_use < 0.01
+    assert 0.95 <= use_1 <= 0.97
+    assert use_2 <= 0.03
+    assert dont_use <= 0.03
 
 
 def test_select_nominees_never_nominates_hoh() -> None:

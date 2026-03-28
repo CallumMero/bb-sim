@@ -1,4 +1,4 @@
-"""Probability-based eviction voting engine."""
+"""Probability-based eviction voting engine (ticket-system implementation)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,17 @@ import sqlite3
 from typing import Mapping, Sequence
 
 from backend.app.engine.attributes import get_vote_scores
-from backend.app.engine.probability import calculate_probability_distribution, weighted_random_select
+from backend.app.engine.ticket_calculations import apply_floor, tickets_to_probability_distribution
+from backend.app.engine.ticket_contexts import (
+    CAMPAIGN_STRENGTH_WEIGHTS,
+    HINKY_BASE_RATE,
+    HINKY_MAX_RATE,
+    VOTE_ABSOLUTE_MIN_TICKETS,
+    VOTE_BUCKET_BASE_TICKETS,
+    VOTE_FLOOR_PERCENTAGE,
+    VOTER_RESISTANCE_WEIGHTS,
+)
+from backend.app.engine.threat_heat import voting_heat_multiplier
 from backend.app.models.alliance import Alliance
 from backend.app.models.attributes import AttributeName
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
@@ -24,6 +34,7 @@ class VoteResult:
     probability_evict_a: float
     probability_evict_b: float
     roll_value: float
+    hinky_vote: bool = False
 
 
 @dataclass(frozen=True)
@@ -49,6 +60,45 @@ def _as_network(relationships: RelationshipNetwork | Sequence[Relationship] | No
     return RelationshipNetwork(relationships=list(relationships or []))
 
 
+def _shares_active_alliance(
+    first_id: int,
+    second_id: int,
+    alliances: Sequence[Alliance] | None,
+) -> bool:
+    """Return True when both ids share any active alliance."""
+    if not alliances:
+        return False
+    for alliance in alliances:
+        if not alliance.is_active:
+            continue
+        member_ids = set(alliance.member_ids)
+        if first_id in member_ids and second_id in member_ids:
+            return True
+    return False
+
+
+def _campaign_strength(nominee: Houseguest) -> float:
+    """Return normalized campaign strength in [0, 1]."""
+    persuasion = nominee.attributes.get(AttributeName.PERSUASION).effective_value
+    charisma = nominee.attributes.get(AttributeName.CHARISMA).effective_value
+    strength = (
+        (persuasion * CAMPAIGN_STRENGTH_WEIGHTS[AttributeName.PERSUASION])
+        + (charisma * CAMPAIGN_STRENGTH_WEIGHTS[AttributeName.CHARISMA])
+    )
+    return max(0.0, min(1.0, strength / 100.0))
+
+
+def _voter_resistance(voter: Houseguest) -> float:
+    """Return normalized resistance in [0, 1]."""
+    perceptiveness = voter.attributes.get(AttributeName.PERCEPTIVENESS).effective_value
+    intelligence = voter.attributes.get(AttributeName.INTELLIGENCE).effective_value
+    resistance = (
+        (perceptiveness * VOTER_RESISTANCE_WEIGHTS[AttributeName.PERCEPTIVENESS])
+        + (intelligence * VOTER_RESISTANCE_WEIGHTS[AttributeName.INTELLIGENCE])
+    )
+    return max(0.0, min(1.0, resistance / 100.0))
+
+
 def calculate_campaign_effectiveness(
     nominee: Houseguest,
     voters: Sequence[Houseguest],
@@ -57,26 +107,31 @@ def calculate_campaign_effectiveness(
     """
     Estimate campaign effectiveness in the range [0, 1].
 
-    Persuasion and charisma dominate; existing voter goodwill provides lift.
+    Formula follows the Section 41 normalized matchup concept:
+    campaign_strength (Persuasion/Charisma) vs voter_resistance
+    (Perceptiveness/Intelligence), with relationship goodwill as a soft modifier.
     """
-    persuasion = nominee.attributes.get(AttributeName.PERSUASION).effective_value / 100.0
-    charisma = nominee.attributes.get(AttributeName.CHARISMA).effective_value / 100.0
-    base_effectiveness = (persuasion * 0.60) + (charisma * 0.40)
+    if not voters:
+        return 0.0
 
     network = _as_network(relationships)
-    goodwill_values: list[float] = []
-    for voter in voters:
-        relationship = network.get_relationship(voter.id, nominee.id)
-        if relationship is None:
-            goodwill_values.append(0.5)
-            continue
-        affinity = _normalize_relationship_scale(relationship.personal_affinity)
-        trust = _normalize_relationship_scale(relationship.trust)
-        goodwill_values.append((affinity + trust) / 2.0)
+    strength = _campaign_strength(nominee)
 
-    relationship_lift = (sum(goodwill_values) / len(goodwill_values)) if goodwill_values else 0.5
-    effectiveness = (base_effectiveness * 0.80) + (relationship_lift * 0.20)
-    return max(0.0, min(1.0, effectiveness))
+    matchup_scores: list[float] = []
+    for voter in voters:
+        resistance = _voter_resistance(voter)
+        relationship = network.get_relationship(voter.id, nominee.id)
+        goodwill = 0.5
+        if relationship is not None:
+            goodwill = (
+                _normalize_relationship_scale(relationship.personal_affinity)
+                + _normalize_relationship_scale(relationship.trust)
+            ) / 2.0
+
+        matchup = 0.5 + ((strength - resistance) * 0.60) + ((goodwill - 0.5) * 0.20)
+        matchup_scores.append(max(0.0, min(1.0, matchup)))
+
+    return sum(matchup_scores) / len(matchup_scores)
 
 
 def _campaign_effectiveness_lookup(
@@ -97,9 +152,7 @@ def calculate_vote_probability(
     alliances: Sequence[Alliance] | None = None,
     campaign_effectiveness: Mapping[int, float] | None = None,
 ) -> tuple[float, float]:
-    """
-    Return (prob_evict_nominee_a, prob_evict_nominee_b) that sums to 1.0.
-    """
+    """Return (prob_evict_nominee_a, prob_evict_nominee_b) that sums to 1.0."""
     base_score_a, base_score_b = get_vote_scores(
         voter=voter,
         nominee_a=nominee_a,
@@ -111,16 +164,87 @@ def calculate_vote_probability(
     campaign_a = _campaign_effectiveness_lookup(campaign_effectiveness, nominee_a.id)
     campaign_b = _campaign_effectiveness_lookup(campaign_effectiveness, nominee_b.id)
 
-    # Better campaigns reduce eviction pressure for that nominee.
-    adjusted_score_a = max(0.1, base_score_a * (1.0 - (0.35 * campaign_a)))
-    adjusted_score_b = max(0.1, base_score_b * (1.0 - (0.35 * campaign_b)))
+    tickets_a = VOTE_BUCKET_BASE_TICKETS * (1.0 + (base_score_a / 100.0))
+    tickets_b = VOTE_BUCKET_BASE_TICKETS * (1.0 + (base_score_b / 100.0))
 
-    distribution, _ = calculate_probability_distribution(
-        participant_scores=[(nominee_a.id, adjusted_score_a), (nominee_b.id, adjusted_score_b)],
-        minimum_floor=0.03,
+    voter_game_awareness = voter.attributes.get(AttributeName.GAME_AWARENESS).effective_value
+    voter_perceptiveness = voter.attributes.get(AttributeName.PERCEPTIVENESS).effective_value
+    tickets_a *= voting_heat_multiplier(
+        nominee_a.threat_heat,
+        voter_game_awareness=voter_game_awareness,
+        voter_perceptiveness=voter_perceptiveness,
     )
-    probability_lookup = dict(distribution)
-    return probability_lookup[nominee_a.id], probability_lookup[nominee_b.id]
+    tickets_b *= voting_heat_multiplier(
+        nominee_b.threat_heat,
+        voter_game_awareness=voter_game_awareness,
+        voter_perceptiveness=voter_perceptiveness,
+    )
+
+    # Better campaigns reduce eviction pressure for that nominee.
+    tickets_a *= 1.0 - (campaign_a * 0.40)
+    tickets_b *= 1.0 - (campaign_b * 0.40)
+
+    # Alliance directives reduce pressure against ally nominees.
+    if _shares_active_alliance(voter.id, nominee_a.id, alliances) and not _shares_active_alliance(
+        voter.id, nominee_b.id, alliances
+    ):
+        tickets_a *= 0.70
+        tickets_b *= 1.15
+    elif _shares_active_alliance(voter.id, nominee_b.id, alliances) and not _shares_active_alliance(
+        voter.id, nominee_a.id, alliances
+    ):
+        tickets_b *= 0.70
+        tickets_a *= 1.15
+
+    distribution = tickets_to_probability_distribution(
+        apply_floor(
+            {
+                nominee_a.id: max(1.0, tickets_a),
+                nominee_b.id: max(1.0, tickets_b),
+            },
+            floor_percentage=VOTE_FLOOR_PERCENTAGE,
+            absolute_min=VOTE_ABSOLUTE_MIN_TICKETS,
+        )
+    )
+    lookup = dict(distribution)
+    return lookup[nominee_a.id], lookup[nominee_b.id]
+
+
+def _hinky_probability(voter: Houseguest) -> float:
+    """Return capped hinky-vote probability for one voter."""
+    risk_tolerance = voter.attributes.get(AttributeName.RISK_TOLERANCE).effective_value
+    deceptiveness = voter.attributes.get(AttributeName.DECEPTIVENESS).effective_value
+    game_awareness = voter.attributes.get(AttributeName.GAME_AWARENESS).effective_value
+    loyalty = voter.attributes.get(AttributeName.LOYALTY).effective_value
+
+    modifier = 0.0
+    modifier += max(0.0, (risk_tolerance - 50.0) / 100.0) * 0.05
+    modifier += max(0.0, (deceptiveness - 50.0) / 100.0) * 0.04
+    modifier += max(0.0, (game_awareness - 50.0) / 100.0) * 0.03
+    modifier -= max(0.0, (loyalty - 50.0) / 100.0) * 0.04
+    return max(0.0, min(HINKY_MAX_RATE, HINKY_BASE_RATE + modifier))
+
+
+def _resolve_hinky_override(
+    voter: Houseguest,
+    nominee_a: Houseguest,
+    nominee_b: Houseguest,
+    alliances: Sequence[Alliance] | None,
+    *,
+    rng: Random,
+) -> int | None:
+    """Return a forced hinky vote target id or None."""
+    shares_a = _shares_active_alliance(voter.id, nominee_a.id, alliances)
+    shares_b = _shares_active_alliance(voter.id, nominee_b.id, alliances)
+    if shares_a == shares_b:
+        return None
+
+    if rng.random() > _hinky_probability(voter):
+        return None
+
+    if shares_a:
+        return nominee_a.id
+    return nominee_b.id
 
 
 def cast_vote(
@@ -144,10 +268,20 @@ def cast_vote(
         alliances=alliances,
         campaign_effectiveness=campaign_effectiveness,
     )
-    voted_to_evict_id, roll_value = weighted_random_select(
-        [(nominee_a.id, probability_evict_a), (nominee_b.id, probability_evict_b)],
+    roll_value = rng.random()
+    voted_to_evict_id = nominee_a.id if roll_value <= probability_evict_a else nominee_b.id
+    hinky_vote = False
+
+    hinky_override = _resolve_hinky_override(
+        voter,
+        nominee_a,
+        nominee_b,
+        alliances,
         rng=rng,
     )
+    if hinky_override is not None and hinky_override != voted_to_evict_id:
+        voted_to_evict_id = hinky_override
+        hinky_vote = True
 
     connection.execute(
         """
@@ -163,6 +297,7 @@ def cast_vote(
         probability_evict_a=probability_evict_a,
         probability_evict_b=probability_evict_b,
         roll_value=roll_value,
+        hinky_vote=hinky_vote,
     )
 
 
@@ -183,8 +318,7 @@ def run_eviction_vote(
     eligible_voters = [
         voter
         for voter in voters
-        if voter.status == HouseguestStatus.ACTIVE
-        and voter.id not in {hoh.id, nominee_a.id, nominee_b.id}
+        if voter.status == HouseguestStatus.ACTIVE and voter.id not in {hoh.id, nominee_a.id, nominee_b.id}
     ]
 
     vote_results: list[VoteResult] = []
@@ -217,10 +351,7 @@ def run_eviction_vote(
             campaign_effectiveness=campaign_effectiveness,
         )
         if hoh_prob_a == hoh_prob_b:
-            hoh_tiebreak_vote, _ = weighted_random_select(
-                [(nominee_a.id, 0.5), (nominee_b.id, 0.5)],
-                rng=rng,
-            )
+            hoh_tiebreak_vote = nominee_a.id if rng.random() < 0.5 else nominee_b.id
         else:
             hoh_tiebreak_vote = nominee_a.id if hoh_prob_a > hoh_prob_b else nominee_b.id
         tally[hoh_tiebreak_vote] += 1

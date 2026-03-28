@@ -9,12 +9,20 @@ from random import Random
 import sqlite3
 from typing import Mapping, Sequence
 
-from backend.app.models.alliance import Alliance, AllianceStatus
+from backend.app.engine.alliance_integrity import (
+    betrayal_bonus_for_outcome,
+    calculate_alliance_integrity,
+    calculate_fracture_risk,
+    choose_fracture_outcome,
+    select_wavering_member_ids,
+)
+from backend.app.models.alliance import Alliance, AllianceFractureOutcome, AllianceStatus
 from backend.app.models.attributes import AttributeName
 from backend.app.models.event import EventType
 from backend.app.models.houseguest import Houseguest
 from backend.app.models.relationship import Relationship, RelationshipNetwork
 from backend.app.engine.probability import CONTEXT_WEIGHTS
+from backend.app.engine.threat_heat import alliance_formation_heat_multiplier
 from backend.db.queries import insert_event
 
 DEFAULT_TRUST_THRESHOLD: float = 30.0
@@ -49,6 +57,9 @@ class FractureCheckResult:
     fractured: bool
     wavering_member_ids: tuple[int, ...]
     betrayal_probability_bonus: float
+    integrity: float
+    fracture_risk: float
+    outcome: AllianceFractureOutcome | None
 
 
 def _clamp_probability(value: float) -> float:
@@ -182,11 +193,13 @@ def _calculate_formation_probability(
     charisma_values: list[float] = []
     game_awareness_values: list[float] = []
     empathy_values: list[float] = []
+    heat_values: list[float] = []
     for member_id in member_ids:
         houseguest = _find_houseguest(houseguests, member_id)
         charisma_values.append(houseguest.attributes.get(AttributeName.CHARISMA).effective_value)
         game_awareness_values.append(houseguest.attributes.get(AttributeName.GAME_AWARENESS).effective_value)
         empathy_values.append(houseguest.attributes.get(AttributeName.EMPATHY).effective_value)
+        heat_values.append(float(houseguest.threat_heat))
 
     similarity_values: list[float] = []
     for a_id, b_id in combinations(member_ids, 2):
@@ -201,7 +214,9 @@ def _calculate_formation_probability(
         + _average(empathy_values) * float(weights[AttributeName.EMPATHY])
         + similarity_score * float(weights["similarity_bonus"])
     )
-    return max(DEFAULT_MIN_FORMATION_PROBABILITY, _clamp_probability(raw_score / 100.0))
+    base_probability = _clamp_probability(raw_score / 100.0)
+    adjusted_probability = base_probability * alliance_formation_heat_multiplier(heat_values)
+    return max(DEFAULT_MIN_FORMATION_PROBABILITY, _clamp_probability(adjusted_probability))
 
 
 def _generate_alliance_name(member_ids: Sequence[int], rng: Random) -> str:
@@ -218,14 +233,37 @@ def _insert_alliance_row(
     formation_week: int,
     strength: float,
     secrecy: float,
+    integrity: float,
+    fracture_risk: float,
 ) -> int:
     """Insert an alliance and return its id."""
     cursor = connection.execute(
         """
-        INSERT INTO alliances (season_id, name, formation_week, strength, secrecy, status, dissolved_week)
-        VALUES (?, ?, ?, ?, ?, ?, NULL);
+        INSERT INTO alliances (
+            season_id,
+            name,
+            formation_week,
+            strength,
+            secrecy,
+            integrity,
+            fracture_risk,
+            last_fracture_week,
+            last_fracture_outcome,
+            status,
+            dissolved_week
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL);
         """,
-        (season_id, name, formation_week, strength, secrecy, AllianceStatus.ACTIVE.value),
+        (
+            season_id,
+            name,
+            formation_week,
+            strength,
+            secrecy,
+            integrity,
+            fracture_risk,
+            AllianceStatus.ACTIVE.value,
+        ),
     )
     return int(cursor.lastrowid)
 
@@ -291,6 +329,12 @@ def form_alliance(
 
     strength = _average_mutual_trust_strength(ordered_member_ids, relationships)
     secrecy = _minimum_member_deceptiveness(ordered_member_ids, houseguests)
+    integrity = calculate_alliance_integrity(ordered_member_ids, relationships)
+    fracture_risk = calculate_fracture_risk(
+        integrity=integrity,
+        secrecy=secrecy,
+        member_count=len(ordered_member_ids),
+    )
     name = _generate_alliance_name(ordered_member_ids, random_generator)
 
     alliance_id = _insert_alliance_row(
@@ -300,6 +344,8 @@ def form_alliance(
         formation_week=week_number,
         strength=strength,
         secrecy=secrecy,
+        integrity=integrity,
+        fracture_risk=fracture_risk,
     )
     _insert_alliance_members(connection, alliance_id, ordered_member_ids, week_number)
 
@@ -317,6 +363,8 @@ def form_alliance(
                 "member_ids": ordered_member_ids,
                 "strength": strength,
                 "secrecy": secrecy,
+                "integrity": integrity,
+                "fracture_risk": fracture_risk,
             }
         ),
     )
@@ -329,6 +377,8 @@ def form_alliance(
         member_ids=ordered_member_ids,
         strength=strength,
         secrecy=secrecy,
+        integrity=integrity,
+        fracture_risk=fracture_risk,
         status=AllianceStatus.ACTIVE,
     )
 
@@ -404,11 +454,13 @@ def update_alliance_strength(
     alliance: Alliance,
     relationships: RelationshipNetwork | Sequence[Relationship],
 ) -> float:
-    """Recalculate and return alliance strength from trust + strategic scores."""
+    """Recalculate strength plus integrity/risk and return updated strength."""
     network = _as_network(relationships)
     member_ids = alliance.member_ids
     if len(member_ids) < 2:
         alliance.strength = 0.0
+        alliance.integrity = 0.0
+        alliance.fracture_risk = 0.95
         return alliance.strength
 
     pair_scores: list[float] = []
@@ -420,6 +472,12 @@ def update_alliance_strength(
         pair_scores.append((trust_component + strategic_component) / 2.0)
 
     alliance.strength = _average(pair_scores)
+    alliance.integrity = calculate_alliance_integrity(member_ids, network)
+    alliance.fracture_risk = calculate_fracture_risk(
+        integrity=alliance.integrity,
+        secrecy=alliance.secrecy,
+        member_count=len(member_ids),
+    )
     return alliance.strength
 
 
@@ -487,38 +545,65 @@ def check_fracture(
     trust_threshold: float = 20.0,
 ) -> FractureCheckResult:
     """
-    Check for internal fracture and return wavering-member outcome.
+    Check for integrity-driven fracture and return weighted-outcome details.
     """
     random_generator = rng or Random()
     network = _as_network(relationships)
-    lowest_trust = 100.0
-    wavering_member_id: int | None = None
 
-    for source_id, target_id in combinations(alliance.member_ids, 2):
-        rel_source_target = _relationship_between(network, source_id, target_id).trust
-        rel_target_source = _relationship_between(network, target_id, source_id).trust
-        for candidate_trust, candidate_member_id in (
-            (rel_source_target, source_id),
-            (rel_target_source, target_id),
-        ):
-            if candidate_trust < lowest_trust:
-                lowest_trust = candidate_trust
-                wavering_member_id = candidate_member_id
-
-    if wavering_member_id is None or lowest_trust >= trust_threshold:
+    if len(alliance.member_ids) < 2:
+        alliance.integrity = 0.0
+        alliance.fracture_risk = 0.0
         return FractureCheckResult(
             fracture_probability=0.0,
             roll_value=1.0,
             fractured=False,
             wavering_member_ids=(),
             betrayal_probability_bonus=0.0,
+            integrity=alliance.integrity,
+            fracture_risk=alliance.fracture_risk,
+            outcome=None,
         )
 
-    fracture_probability = _clamp_probability(0.10 + ((trust_threshold - lowest_trust) / 100.0))
+    integrity = calculate_alliance_integrity(alliance.member_ids, network)
+    fracture_risk = calculate_fracture_risk(
+        integrity=integrity,
+        secrecy=alliance.secrecy,
+        member_count=len(alliance.member_ids),
+    )
+
+    # Trust-threshold delta acts as a compatibility pressure term atop integrity risk.
+    lowest_pair_trust = min(_mutual_trust_values(alliance.member_ids, network))
+    if lowest_pair_trust < trust_threshold:
+        threshold_boost = (trust_threshold - lowest_pair_trust) / 200.0
+        fracture_probability = _clamp_probability(fracture_risk + threshold_boost)
+    else:
+        fracture_probability = fracture_risk
+
+    alliance.integrity = integrity
+    alliance.fracture_risk = fracture_probability
+
     roll_value = random_generator.random()
     fractured = roll_value <= fracture_probability
-    wavering_members = (wavering_member_id,) if fractured else ()
-    betrayal_bonus = 0.15 if fractured else 0.0
+    if not fractured:
+        return FractureCheckResult(
+            fracture_probability=fracture_probability,
+            roll_value=roll_value,
+            fractured=False,
+            wavering_member_ids=(),
+            betrayal_probability_bonus=0.0,
+            integrity=integrity,
+            fracture_risk=fracture_probability,
+            outcome=None,
+        )
+
+    outcome = choose_fracture_outcome(integrity=integrity, rng=random_generator)
+    wavering_members = select_wavering_member_ids(
+        alliance.member_ids,
+        network,
+        outcome=outcome,
+    )
+    betrayal_bonus = betrayal_bonus_for_outcome(outcome)
+    alliance.last_fracture_outcome = outcome
 
     return FractureCheckResult(
         fracture_probability=fracture_probability,
@@ -526,6 +611,121 @@ def check_fracture(
         fractured=fractured,
         wavering_member_ids=wavering_members,
         betrayal_probability_bonus=betrayal_bonus,
+        integrity=integrity,
+        fracture_risk=fracture_probability,
+        outcome=outcome,
+    )
+
+
+def persist_alliance_integrity_state(
+    alliance: Alliance,
+    *,
+    connection: sqlite3.Connection,
+) -> None:
+    """Persist alliance integrity/risk and last-fracture metadata."""
+    connection.execute(
+        """
+        UPDATE alliances
+        SET integrity = ?,
+            fracture_risk = ?,
+            last_fracture_week = ?,
+            last_fracture_outcome = ?
+        WHERE id = ?;
+        """,
+        (
+            float(alliance.integrity),
+            float(alliance.fracture_risk),
+            alliance.last_fracture_week,
+            alliance.last_fracture_outcome.value if alliance.last_fracture_outcome is not None else None,
+            alliance.id,
+        ),
+    )
+
+
+def apply_fracture_outcome(
+    alliance: Alliance,
+    fracture_result: FractureCheckResult,
+    *,
+    week_number: int,
+    connection: sqlite3.Connection,
+    day_number: int = 1,
+) -> None:
+    """Apply one fracture outcome to alliance persistence/state."""
+    alliance.integrity = fracture_result.integrity
+    alliance.fracture_risk = fracture_result.fracture_risk
+    if not fracture_result.fractured or fracture_result.outcome is None:
+        persist_alliance_integrity_state(alliance, connection=connection)
+        return
+
+    alliance.last_fracture_week = week_number
+    alliance.last_fracture_outcome = fracture_result.outcome
+    outcome = fracture_result.outcome
+
+    if outcome == AllianceFractureOutcome.DISSOLUTION:
+        persist_alliance_integrity_state(alliance, connection=connection)
+        dissolve_alliance(
+            alliance_id=alliance.id,
+            week_number=week_number,
+            connection=connection,
+            day_number=day_number,
+        )
+        return
+
+    if outcome in {AllianceFractureOutcome.DEPARTURE, AllianceFractureOutcome.SUBGROUP_SPLIT}:
+        leaver_ids = list(fracture_result.wavering_member_ids)
+        if outcome == AllianceFractureOutcome.DEPARTURE:
+            leaver_ids = leaver_ids[:1]
+        for leaver_id in leaver_ids:
+            connection.execute(
+                """
+                UPDATE alliance_members
+                SET left_week = COALESCE(left_week, ?)
+                WHERE alliance_id = ? AND houseguest_id = ?;
+                """,
+                (week_number, alliance.id, int(leaver_id)),
+            )
+            if int(leaver_id) in alliance.member_ids:
+                alliance.member_ids.remove(int(leaver_id))
+
+        if len(alliance.member_ids) < 2:
+            persist_alliance_integrity_state(alliance, connection=connection)
+            dissolve_alliance(
+                alliance_id=alliance.id,
+                week_number=week_number,
+                connection=connection,
+                day_number=day_number,
+            )
+            return
+
+    # Confrontation and non-dissolving fractures leave alliance active but weaker.
+    alliance.integrity = max(0.0, alliance.integrity - 8.0)
+    alliance.strength = max(-100.0, alliance.strength - 6.0)
+    persist_alliance_integrity_state(alliance, connection=connection)
+    connection.execute(
+        """
+        UPDATE alliances
+        SET strength = ?,
+            status = ?
+        WHERE id = ?;
+        """,
+        (float(alliance.strength), AllianceStatus.ACTIVE.value, alliance.id),
+    )
+    insert_event(
+        connection=connection,
+        season_id=alliance.season_id,
+        week_id=None,
+        day_number=day_number,
+        event_type=EventType.BETRAYAL.value,
+        description=f"Alliance fracture ({outcome.value}): {alliance.name}",
+        involved_houseguests_json=json.dumps(list(fracture_result.wavering_member_ids)),
+        data_json=json.dumps(
+            {
+                "alliance_id": alliance.id,
+                "outcome": outcome.value,
+                "integrity": alliance.integrity,
+                "fracture_probability": fracture_result.fracture_probability,
+            }
+        ),
     )
 
 
@@ -578,10 +778,12 @@ __all__ = [
     "AllianceFormationAttempt",
     "FractureCheckResult",
     "SecrecyCheckResult",
+    "apply_fracture_outcome",
     "check_alliance_formation_probability",
     "check_fracture",
     "check_secrecy",
     "dissolve_alliance",
     "form_alliance",
+    "persist_alliance_integrity_state",
     "update_alliance_strength",
 ]

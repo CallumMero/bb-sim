@@ -9,7 +9,11 @@ import sqlite3
 from typing import Mapping, Sequence
 
 from backend.app.engine.attributes import get_competition_scores
-from backend.app.engine.probability import calculate_probability_distribution, weighted_random_select
+from backend.app.engine.ticket_calculations import (
+    apply_floor,
+    resolve_outcome,
+    tickets_to_probability_distribution,
+)
 from backend.app.models.competition import Competition, CompetitionCategory, CompetitionEntry, CompetitionType
 from backend.app.models.event import Event, EventType
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
@@ -212,13 +216,16 @@ def resolve_competition(
         raise ValueError("resolve_competition requires at least one competitor.")
 
     raw_scores = get_competition_scores(competitors, category, modifier_map=modifier_map or {})
-    probability_distribution, normalized_scores = calculate_probability_distribution(
-        participant_scores=raw_scores,
-        minimum_floor=minimum_floor,
+    base_ticket_pool = {houseguest_id: score for houseguest_id, score in raw_scores}
+    floored_ticket_pool = apply_floor(
+        base_ticket_pool,
+        floor_percentage=minimum_floor,
+        absolute_min=3.0,
     )
-    winner_id, roll_value = weighted_random_select(probability_distribution, rng=rng)
+    probability_distribution = tickets_to_probability_distribution(floored_ticket_pool)
+    winner_id, roll_value = resolve_outcome(probability_distribution, rng=rng)
 
-    raw_score_by_id = {houseguest_id: raw_score for houseguest_id, raw_score in normalized_scores}
+    raw_score_by_id = {houseguest_id: score for houseguest_id, score in floored_ticket_pool.items()}
     entries: list[CompetitionEntry] = []
     for rank, (houseguest_id, probability) in enumerate(probability_distribution, start=1):
         entries.append(
@@ -253,7 +260,7 @@ def resolve_competition(
     return CompetitionResolutionResult(
         competition=competition,
         probability_distribution=probability_distribution,
-        raw_scores=normalized_scores,
+        raw_scores=list(floored_ticket_pool.items()),
     )
 
 

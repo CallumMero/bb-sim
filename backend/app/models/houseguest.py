@@ -30,6 +30,13 @@ class Houseguest(BaseModel):
     status: HouseguestStatus = HouseguestStatus.ACTIVE
     eviction_week: int | None = Field(default=None, ge=1)
     finish_position: int | None = Field(default=None, ge=1)
+    threat_heat: float = Field(default=0.0, ge=0.0, le=100.0)
+    winning_streak: int = Field(default=0, ge=0)
+    streak_last_win_week: int | None = Field(default=None, ge=1)
+    drift_total_delta: float = 0.0
+    drift_total_magnitude: float = Field(default=0.0, ge=0.0)
+    drift_last_week_magnitude: float = Field(default=0.0, ge=0.0)
+    drift_last_week: int | None = Field(default=None, ge=1)
     attributes: AttributeSet
 
     @property

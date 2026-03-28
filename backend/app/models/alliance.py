@@ -16,6 +16,15 @@ class AllianceStatus(str, Enum):
     DISSOLVED = "dissolved"
 
 
+class AllianceFractureOutcome(str, Enum):
+    """Canonical fracture outcomes for alliance instability events."""
+
+    DEPARTURE = "departure"
+    SUBGROUP_SPLIT = "subgroup_split"
+    DISSOLUTION = "dissolution"
+    CONFRONTATION = "confrontation"
+
+
 class Alliance(BaseModel):
     """Represents a game alliance."""
 
@@ -26,6 +35,10 @@ class Alliance(BaseModel):
     member_ids: list[int] = Field(default_factory=list)
     strength: float
     secrecy: float
+    integrity: float = Field(default=75.0, ge=0.0, le=100.0)
+    fracture_risk: float = Field(default=0.0, ge=0.0, le=1.0)
+    last_fracture_week: int | None = Field(default=None, ge=1)
+    last_fracture_outcome: AllianceFractureOutcome | None = None
     status: AllianceStatus = AllianceStatus.ACTIVE
     dissolved_week: int | None = Field(default=None, ge=1)
 

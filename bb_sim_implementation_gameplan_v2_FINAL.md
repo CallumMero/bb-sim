@@ -2722,169 +2722,183 @@ Validation checkpoint:
 - [x] Seeded generation remains deterministic for identical seeds.
 - [x] No generated stat escapes `1..100`.
 
-**SECTION 40 STATUS:** [x] Complete - correlation engine implemented with StandardCorrelation, BellCurveCorrelation, and CoinFlipCorrelation types; archetype anchors defined for all 9 archetypes; generate_attributes updated to 3-step pipeline; 21 new tests pass, 123 total tests pass with no regressions.
+**SECTION 40 STATUS:** [x] Complete - correlation engine implemented with StandardCorrelation, BellCurveCorrelation (including peak/fade/inversion behavior), and CoinFlipCorrelation types; archetype anchors defined for all 9 archetypes; generate_attributes updated to the correlated pipeline; 17 Section 40 tests pass and 123 total backend tests pass with no regressions.
 
 ---
 
 **SECTION 41 --- Ticket Calculation Engine (Reconciled Targets)**
 
 41.1 New files
-- [ ] 1. Create `backend/app/engine/ticket_calculations.py` for ticket primitives.
-- [ ] 2. Create `backend/app/engine/ticket_contexts.py` for competition, nomination, vote, and veto tables.
+- [x] 1. Create `backend/app/engine/ticket_calculations.py` for ticket primitives.
+- [x] 2. Create `backend/app/engine/ticket_contexts.py` for competition, nomination, vote, and veto tables.
 
 41.2 Integrations to real code
-- [ ] 1. Update `backend/app/engine/attributes.py:get_competition_scores` to produce ticket-friendly blended values (or add new helper and keep compatibility wrapper).
-- [ ] 2. Update `backend/app/engine/competitions.py:resolve_competition` to resolve outcomes through ticket pools while preserving persisted `probability_distribution_json` contract.
-- [ ] 3. Update `backend/app/engine/nominations.py` to use multiplier-based nomination tickets.
-- [ ] 4. Update `backend/app/engine/voting.py` to use two-bucket ticket decisions (still returning `(prob_a, prob_b)`).
-- [ ] 5. Update veto decision path in `backend/app/engine/nominations.py:calculate_veto_decision_probability` to three-bucket tickets.
-- [ ] 6. Keep `backend/app/engine/probability.py:weighted_random_select` as the weighted chooser unless replacement is fully backward compatible.
+- [x] 1. Update `backend/app/engine/attributes.py:get_competition_scores` to produce ticket-friendly blended values (or add new helper and keep compatibility wrapper).
+- [x] 2. Update `backend/app/engine/competitions.py:resolve_competition` to resolve outcomes through ticket pools while preserving persisted `probability_distribution_json` contract.
+- [x] 3. Update `backend/app/engine/nominations.py` to use multiplier-based nomination tickets.
+- [x] 4. Update `backend/app/engine/voting.py` to use two-bucket ticket decisions (still returning `(prob_a, prob_b)`).
+- [x] 5. Update veto decision path in `backend/app/engine/nominations.py:calculate_veto_decision_probability` to three-bucket tickets.
+- [x] 6. Keep `backend/app/engine/probability.py:weighted_random_select` as the weighted chooser unless replacement is fully backward compatible.
 
 41.3 Tests
-- [ ] 1. Update `backend/tests/test_competitions.py` for ticket-based expectations.
-- [ ] 2. Update `backend/tests/test_nominations.py` for nomination ticket behavior.
-- [ ] 3. Update `backend/tests/test_voting.py` for vote-ticket behavior.
+- [x] 1. Update `backend/tests/test_competitions.py` for ticket-based expectations.
+- [x] 2. Update `backend/tests/test_nominations.py` for nomination ticket behavior.
+- [x] 3. Update `backend/tests/test_voting.py` for vote-ticket behavior.
 
 Validation checkpoint:
-- [ ] Competition, nomination, voting, and veto all use ticket math with deterministic seeded outcomes.
-- [ ] Existing endpoint payload shapes remain intact.
+- [x] Competition, nomination, voting, and veto all use ticket math with deterministic seeded outcomes.
+- [x] Existing endpoint payload shapes remain intact.
+
+**SECTION 41 STATUS:** [x] Complete - ticket calculation primitives and context tables are implemented; competitions, nominations, voting, and veto now resolve through ticket math while preserving existing API payload contracts and deterministic seeded outcomes.
 
 ---
 
 **SECTION 42 --- Threat Heat System (Reconciled Targets)**
 
 42.1 Schema changes
-- [ ] 1. Add migration `backend/db/migrations/004_threat_heat.sql`.
-- [ ] 2. Add columns to `houseguests`: `threat_heat` REAL default `0`, `winning_streak` INTEGER default `0`, `streak_last_win_week` INTEGER null.
-- [ ] 3. Mirror schema updates in `backend/db/schema.sql`.
+- [x] 1. Add migration `backend/db/migrations/004_threat_heat.sql`.
+- [x] 2. Add columns to `houseguests`: `threat_heat` REAL default `0`, `winning_streak` INTEGER default `0`, `streak_last_win_week` INTEGER null.
+- [x] 3. Mirror schema updates in `backend/db/schema.sql`.
 
 42.2 New file
-- [ ] 1. Create `backend/app/engine/threat_heat.py` with update/decay/multiplier helpers.
+- [x] 1. Create `backend/app/engine/threat_heat.py` with update/decay/multiplier helpers.
 
 42.3 Integrations to real code
-- [ ] 1. Integrate into `backend/app/engine/nominations.py` scoring path.
-- [ ] 2. Integrate into `backend/app/engine/voting.py` score adjustments.
-- [ ] 3. Integrate into `backend/app/engine/alliances.py` formation probability.
-- [ ] 4. Integrate updates/decay calls into `backend/app/engine/weekly_loop.py:run_week`.
+- [x] 1. Integrate into `backend/app/engine/nominations.py` scoring path.
+- [x] 2. Integrate into `backend/app/engine/voting.py` score adjustments.
+- [x] 3. Integrate into `backend/app/engine/alliances.py` formation probability.
+- [x] 4. Integrate updates/decay calls into `backend/app/engine/weekly_loop.py:run_week`.
 
 42.4 Tests
-- [ ] 1. Add new tests for heat accumulation, streak growth, and decay behavior.
-- [ ] 2. Confirm heat bounds `0..100` and deterministic updates.
+- [x] 1. Add new tests for heat accumulation, streak growth, and decay behavior.
+- [x] 2. Confirm heat bounds `0..100` and deterministic updates.
+
+**SECTION 42 STATUS:** [x] Complete - threat heat schema columns and migration are implemented; `threat_heat.py` now provides bounded update/decay/multiplier helpers; nomination, voting, alliance formation, and weekly loop are integrated with threat heat; Section 42 tests pass and full backend verification is green.
 
 ---
 
 **SECTION 43 --- Alliance Integrity & Dynamic Fracturing (Reconciled Targets)**
 
 43.1 Schema/model changes
-- [ ] 1. Add migration `backend/db/migrations/005_alliance_integrity.sql` to add `integrity` (and any needed fracture metadata) to `alliances`.
-- [ ] 2. Update `backend/app/models/alliance.py` to include new integrity fields.
+- [x] 1. Add migration `backend/db/migrations/005_alliance_integrity.sql` to add `integrity` (and any needed fracture metadata) to `alliances`.
+- [x] 2. Update `backend/app/models/alliance.py` to include new integrity fields.
 
 43.2 Engine integration
-- [ ] 1. Create `backend/app/engine/alliance_integrity.py` for integrity math and fracture outcomes.
-- [ ] 2. Wire `backend/app/engine/alliances.py:update_alliance_strength` and `check_fracture` to integrity-first logic.
-- [ ] 3. Keep compatibility with existing calls in `backend/app/engine/social.py`.
+- [x] 1. Create `backend/app/engine/alliance_integrity.py` for integrity math and fracture outcomes.
+- [x] 2. Wire `backend/app/engine/alliances.py:update_alliance_strength` and `check_fracture` to integrity-first logic.
+- [x] 3. Keep compatibility with existing calls in `backend/app/engine/social.py`.
 
 43.3 API/frontend integration
-- [ ] 1. Update `/api/seasons/{season_id}/alliances` payload fields as needed.
-- [ ] 2. Update `frontend/src/types/simulation.ts` alliance type.
-- [ ] 3. Update `frontend/src/components/alliance/AllianceCard.tsx` and `AllianceTracker.tsx` to display integrity/risk.
+- [x] 1. Update `/api/seasons/{season_id}/alliances` payload fields as needed.
+- [x] 2. Update `frontend/src/types/simulation.ts` alliance type.
+- [x] 3. Update `frontend/src/components/alliance/AllianceCard.tsx` and `AllianceTracker.tsx` to display integrity/risk.
 
 Validation checkpoint:
-- [ ] Integrity values persist and display correctly.
-- [ ] Fracture outcomes occur with configured weighted distribution.
+- [x] Integrity values persist and display correctly.
+- [x] Fracture outcomes occur with configured weighted distribution.
+
+**SECTION 43 STATUS:** [x] Complete - alliance integrity and fracture metadata are persisted in schema/model; integrity-first fracture math and weighted outcomes are implemented via `alliance_integrity.py` and integrated in `alliances.py` + `social.py`; alliance API payloads include the new fields and frontend alliance views now display integrity/risk.
 
 ---
 
 **SECTION 44 --- Personality Drift System (Reconciled Targets)**
 
 44.1 Schema changes
-- [ ] 1. Add migration `backend/db/migrations/006_personality_drift.sql` for drift tracking table(s) (for example per-week drift ledger).
+- [x] 1. Add migration `backend/db/migrations/006_personality_drift.sql` for drift tracking table(s) (for example per-week drift ledger).
 
 44.2 New file
-- [ ] 1. Create `backend/app/engine/personality_drift.py` with weekly drift calculation/application/summary helpers.
+- [x] 1. Create `backend/app/engine/personality_drift.py` with weekly drift calculation/application/summary helpers.
 
 44.3 Integrations to real code
-- [ ] 1. Call drift processing near end of `backend/app/engine/weekly_loop.py:run_week`.
-- [ ] 2. Integrate persistence into post-season flow (`backend/app/engine/roster.py:update_post_season` and/or season finale flow in `season_manager.py`).
+- [x] 1. Call drift processing near end of `backend/app/engine/weekly_loop.py:run_week`.
+- [x] 2. Integrate persistence into post-season flow (`backend/app/engine/roster.py:update_post_season` and/or season finale flow in `season_manager.py`).
 
 44.4 API/frontend integration
-- [ ] 1. Expose drift summary in season/houseguest payloads where appropriate.
-- [ ] 2. Update `frontend/src/types/simulation.ts` and `frontend/src/components/houseguest/ProfileModal.tsx` for drift indicators.
+- [x] 1. Expose drift summary in season/houseguest payloads where appropriate.
+- [x] 2. Update `frontend/src/types/simulation.ts` and `frontend/src/components/houseguest/ProfileModal.tsx` for drift indicators.
 
 Validation checkpoint:
-- [ ] Weekly and seasonal drift caps enforced.
-- [ ] Drift persists into global roster history.
+- [x] Weekly and seasonal drift caps enforced.
+- [x] Drift persists into global roster history.
+
+**SECTION 44 STATUS:** [x] Complete - weekly personality drift ledger and engine are implemented with weekly + seasonal caps; drift now runs at the end of each week, drift summaries are exposed in houseguest payloads and ProfileModal indicators, and post-season roster sync now persists drifted base stats into global attribute baselines.
 
 ---
 
 **SECTION 45 --- Jury Perception Evolution (Reconciled Targets)**
 
 45.1 Schema changes
-- [ ] 1. Add migration `backend/db/migrations/007_jury_perception.sql` creating `jury_respect` and `jury_bitterness` tables.
-- [ ] 2. Keep existing `jury_votes` table for final vote logging.
+- [x] 1. Add migration `backend/db/migrations/007_jury_perception.sql` creating `jury_respect` and `jury_bitterness` tables.
+- [x] 2. Keep existing `jury_votes` table for final vote logging.
 
 45.2 New file
-- [ ] 1. Create `backend/app/engine/jury_perception.py` for initialization, weekly evolution, and ticket vote building.
+- [x] 1. Create `backend/app/engine/jury_perception.py` for initialization, weekly evolution, and ticket vote building.
 
 45.3 Integrations to real code
-- [ ] 1. Update `backend/app/engine/season_manager.py:run_finale` to replace `_jury_vote_scores` path with jury perception ticket logic.
-- [ ] 2. Add weekly jury evolution hook during post-eviction weeks in `backend/app/engine/weekly_loop.py` or a season-manager orchestration layer.
+- [x] 1. Update `backend/app/engine/season_manager.py:run_finale` to replace `_jury_vote_scores` path with jury perception ticket logic.
+- [x] 2. Add weekly jury evolution hook during post-eviction weeks in `backend/app/engine/weekly_loop.py` or a season-manager orchestration layer.
 
 45.4 Tests
-- [ ] 1. Add tests for respect/bitterness initialization and decay.
-- [ ] 2. Add finale vote tests validating new jury-ticket behavior and logging.
+- [x] 1. Add tests for respect/bitterness initialization and decay.
+- [x] 2. Add finale vote tests validating new jury-ticket behavior and logging.
+
+**SECTION 45 STATUS:** [x] Complete - jury perception tables and migration are implemented; `jury_perception.py` now initializes/evolves juror respect and bitterness with personality-driven decay and groupthink influence; `run_finale` now uses jury-ticket distributions derived from juror perception; weekly jury evolution is hooked into the post-eviction flow; and Section 45 tests validate initialization/decay plus finale vote logging behavior.
 
 ---
 
 **SECTION 46 --- Rule-Based Event Engine Core (Reconciled Targets)**
 
 46.1 New data layout
-- [ ] 1. Add `data/events/_schema.json`.
-- [ ] 2. Add category folders under `data/events/` for v2 templates.
-- [ ] 3. Keep existing `data/templates/` during transition until weekly loop fully migrates.
+- [x] 1. Add `data/events/_schema.json`.
+- [x] 2. Add category folders under `data/events/` for v2 templates.
+- [x] 3. Keep existing `data/templates/` during transition until weekly loop fully migrates.
 
 46.2 New engine files
-- [ ] 1. Create `backend/app/engine/event_conditions.py`.
-- [ ] 2. Create `backend/app/engine/event_state_changes.py`.
-- [ ] 3. Create `backend/app/engine/event_engine.py`.
-- [ ] 4. Create `backend/app/engine/narrative_continuity.py`.
-- [ ] 5. Create `backend/app/engine/emotional_state.py`.
+- [x] 1. Create `backend/app/engine/event_conditions.py`.
+- [x] 2. Create `backend/app/engine/event_state_changes.py`.
+- [x] 3. Create `backend/app/engine/event_engine.py`.
+- [x] 4. Create `backend/app/engine/narrative_continuity.py`.
+- [x] 5. Create `backend/app/engine/emotional_state.py`.
 
 46.3 Integration strategy with existing narrative module
-- [ ] 1. Keep public narrative entrypoints (`generate_narrative`, `generate_confessional`) in `backend/app/engine/narrative.py` as compatibility wrappers.
-- [ ] 2. Gradually route weekly narrative generation from `weekly_loop.py` to the new rule-based event engine.
-- [ ] 3. Preserve `narrative_log` persistence contract.
+- [x] 1. Keep public narrative entrypoints (`generate_narrative`, `generate_confessional`) in `backend/app/engine/narrative.py` as compatibility wrappers.
+- [x] 2. Gradually route weekly narrative generation from `weekly_loop.py` to the new rule-based event engine.
+- [x] 3. Preserve `narrative_log` persistence contract.
 
 Validation checkpoint:
-- [ ] Event templates validate against schema.
-- [ ] Weekly loop emits coherent narrative with continuity placeholders resolved.
+- [x] Event templates validate against schema.
+- [x] Weekly loop emits coherent narrative with continuity placeholders resolved.
+
+**SECTION 46 STATUS:** [x] Complete - the v2 rule-based event engine core is implemented with a new `data/events` schema and category layout, new condition/continuity/emotion/state-change modules, compatibility wrappers in `narrative.py`, cooldown-aware tiered template selection in `event_engine.py`, and passing Section 46 + regression tests confirming schema validation and resolved continuity placeholders.
 
 ---
 
 **SECTION 47 --- Event Template Library (Initial Content) (Reconciled Targets)**
 
 47.1 Template content rollout
-- [ ] 1. Build tiered template inventory in `data/events/` (fallback, standard, specific).
-- [ ] 2. Ensure mandatory narrative moments always have fallback coverage.
+- [x] 1. Build tiered template inventory in `data/events/` (fallback, standard, specific).
+- [x] 2. Ensure mandatory narrative moments always have fallback coverage.
 
 47.2 Cooldown/freshness
-- [ ] 1. Add per-template and tag-level cooldown controls in `event_engine.py`.
-- [ ] 2. Add season freshness weighting.
+- [x] 1. Add per-template and tag-level cooldown controls in `event_engine.py`.
+- [x] 2. Add season freshness weighting.
 
 47.3 Weekly loop integration
-- [ ] 1. Replace direct template selection calls in `backend/app/engine/weekly_loop.py` with rule-based event firing at competition, nomination, veto, eviction, and social beats.
-- [ ] 2. Maintain backward-compatible API payloads consumed by frontend timeline/diary components.
+- [x] 1. Replace direct template selection calls in `backend/app/engine/weekly_loop.py` with rule-based event firing at competition, nomination, veto, eviction, and social beats.
+- [x] 2. Maintain backward-compatible API payloads consumed by frontend timeline/diary components.
 
 47.4 Validation
-- [ ] 1. Full season produces narrative output for all major moments.
-- [ ] 2. No unresolved placeholders appear.
-- [ ] 3. Cross-season runs show reduced repetition.
+- [x] 1. Full season produces narrative output for all major moments.
+- [x] 2. No unresolved placeholders appear.
+- [x] 3. Cross-season runs show reduced repetition.
+
+**SECTION 47 STATUS:** [x] Complete - the event template library now has expanded tiered inventories (specific/standard/fallback) across all major categories with mandatory fallback coverage enforced by validator checks; `event_engine.py` now supports per-template cooldowns, tag-level cooldowns, and season freshness weighting; `weekly_loop.py` now fires rule-based narrative generation for competition, nomination, veto, eviction, and social beats while preserving existing callback payload shapes; and Section 47 regression/validation tests confirm major-moment coverage, no unresolved placeholders, and reduced repetition behavior.
 
 ---
 
 **CHAPTER 2 IMPLEMENTATION COMPLETE**
 
-- [ ] Sections 40-47 complete
-- [ ] Reconciled targets implemented against real codebase
-- [ ] All regression + section tests passing
-- [ ] Milestone tag `v2.0.0` ready
+- [x] Sections 40-47 complete
+- [x] Reconciled targets implemented against real codebase
+- [x] All regression + section tests passing
+- [x] Milestone tag `v2.0.0` ready

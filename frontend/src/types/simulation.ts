@@ -17,6 +17,10 @@ export interface Houseguest {
   status: "active" | "evicted" | "jury";
   eviction_week: number | null;
   finish_position: number | null;
+  drift_total_delta: number;
+  drift_total_magnitude: number;
+  drift_last_week_magnitude: number;
+  drift_last_week: number | null;
   attributes: Record<string, AttributeValue>;
 }
 
@@ -47,6 +51,10 @@ export interface Alliance {
   formation_week: number;
   strength: number;
   secrecy: number;
+  integrity: number;
+  fracture_risk: number;
+  last_fracture_week: number | null;
+  last_fracture_outcome: "departure" | "subgroup_split" | "dissolution" | "confrontation" | null;
   status: "active" | "dissolved";
   dissolved_week: number | null;
   members?: AllianceMember[];

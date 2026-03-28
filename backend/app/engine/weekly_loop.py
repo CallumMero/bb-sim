@@ -20,9 +20,12 @@ from backend.app.engine.nominations import (
     select_nominees,
     select_replacement_nominee,
 )
+from backend.app.engine.jury_perception import evolve_jury_perception_week
+from backend.app.engine.personality_drift import apply_weekly_personality_drift
 from backend.app.engine.probability import weighted_random_select
 from backend.app.engine.relationships import apply_event_to_relationships, update_relationship
 from backend.app.engine.social import simulate_day
+from backend.app.engine.threat_heat import update_threat_heat_for_week
 from backend.app.engine.twists import create_twist, resolve_twist_schedule_entries
 from backend.app.engine.voting import (
     calculate_campaign_effectiveness,
@@ -73,6 +76,12 @@ def _load_active_alliances(connection: sqlite3.Connection, season_id: int) -> li
                 member_ids=[int(member_row["houseguest_id"]) for member_row in member_rows],
                 strength=float(row["strength"]),
                 secrecy=float(row["secrecy"]),
+                integrity=float(row["integrity"]) if row["integrity"] is not None else 75.0,
+                fracture_risk=float(row["fracture_risk"]) if row["fracture_risk"] is not None else 0.0,
+                last_fracture_week=(
+                    int(row["last_fracture_week"]) if row["last_fracture_week"] is not None else None
+                ),
+                last_fracture_outcome=row["last_fracture_outcome"],
                 status=AllianceStatus(str(row["status"])),
                 dissolved_week=int(row["dissolved_week"]) if row["dissolved_week"] is not None else None,
             )
@@ -171,6 +180,31 @@ def _create_event(
     )
 
 
+def _emit_social_narrative(
+    social_events: Sequence[Event],
+    *,
+    season_id: int,
+    week_number: int,
+    houseguest_lookup: Mapping[int, Houseguest],
+    connection: sqlite3.Connection,
+) -> None:
+    """Generate narrative lines for social beats without changing callback payloads."""
+    for social_event in social_events:
+        if social_event.event_type not in {EventType.DIARY_ROOM, EventType.ARGUMENT, EventType.BONDING}:
+            continue
+        generate_narrative(
+            event=social_event,
+            houseguest_lookup=houseguest_lookup,
+            connection=connection,
+            rng=_narrative_rng(
+                season_id=season_id,
+                week_number=week_number,
+                event_id=social_event.id,
+                channel=5,
+            ),
+        )
+
+
 def _get_outgoing_hoh_id(connection: sqlite3.Connection, season_id: int, week_number: int) -> int | None:
     """Return previous week's HoH for outgoing-HoH ineligibility."""
     row = connection.execute(
@@ -194,6 +228,18 @@ def _load_all_active_modifiers(connection: sqlite3.Connection, houseguests: Sequ
     for houseguest in houseguests:
         modifiers.extend(get_active_modifiers(houseguest.id, connection=connection))
     return modifiers
+
+
+def _narrative_rng(*, season_id: int, week_number: int, event_id: int | None, channel: int) -> Random:
+    """Return deterministic narrative RNG isolated from gameplay RNG."""
+    event_component = event_id if event_id is not None else 0
+    seed = (
+        (season_id * 1_000_003)
+        + (week_number * 10_007)
+        + (event_component * 97)
+        + (channel * 13)
+    )
+    return Random(seed)
 
 
 def check_jury_phase(
@@ -395,14 +441,24 @@ def run_week(
         event=hoh_event,
         houseguest_lookup=houseguest_lookup,
         connection=connection,
-        rng=rng,
+        rng=_narrative_rng(
+            season_id=season.id,
+            week_number=week_number,
+            event_id=hoh_event.id,
+            channel=1,
+        ),
     )
     hoh_winner = _get_houseguest_by_id(season.houseguests, week.hoh_id)
     confessional_text = generate_confessional(
         houseguest=hoh_winner,
         event=hoh_event,
         connection=connection,
-        rng=rng,
+        rng=_narrative_rng(
+            season_id=season.id,
+            week_number=week_number,
+            event_id=hoh_event.id,
+            channel=2,
+        ),
     )
     if event_callback is not None:
         event_callback(
@@ -434,6 +490,13 @@ def run_week(
             week_id=week.id,
         )
         events.extend(new_social_events)
+        _emit_social_narrative(
+            new_social_events,
+            season_id=season.id,
+            week_number=week_number,
+            houseguest_lookup=houseguest_lookup,
+            connection=connection,
+        )
         if event_callback is not None:
             for social_event in new_social_events:
                 if social_event.event_type not in {EventType.DIARY_ROOM, EventType.ARGUMENT, EventType.BONDING}:
@@ -467,6 +530,7 @@ def run_week(
             relationships=relationships,
             alliances=alliances,
             rng=rng,
+            current_week=week_number,
         )
     week.nominee_1_id = nominee_1_id
     week.nominee_2_id = nominee_2_id
@@ -517,7 +581,12 @@ def run_week(
         event=nomination_event,
         houseguest_lookup=houseguest_lookup,
         connection=connection,
-        rng=rng,
+        rng=_narrative_rng(
+            season_id=season.id,
+            week_number=week_number,
+            event_id=nomination_event.id,
+            channel=1,
+        ),
     )
 
     # Phase 4 + 5: veto player draw and veto competition.
@@ -584,26 +653,37 @@ def run_week(
         event=veto_comp_event,
         houseguest_lookup=houseguest_lookup,
         connection=connection,
-        rng=rng,
+        rng=_narrative_rng(
+            season_id=season.id,
+            week_number=week_number,
+            event_id=veto_comp_event.id,
+            channel=1,
+        ),
     )
 
     # Phase 6: one social day post-veto, pre-ceremony.
     day_cursor += 1
     alliances = _load_active_alliances(connection, season.id)
     modifiers = _load_all_active_modifiers(connection, season.houseguests)
-    events.extend(
-        simulate_day(
-            day_number=day_cursor,
-            houseguests=season.houseguests,
-            relationships=relationships,
-            similarity_bonuses=similarity_bonuses,
-            alliances=alliances,
-            modifiers=modifiers,
-            rng=rng,
-            connection=connection,
-            season_id=season.id,
-            week_id=week.id,
-        )
+    midweek_social_events = simulate_day(
+        day_number=day_cursor,
+        houseguests=season.houseguests,
+        relationships=relationships,
+        similarity_bonuses=similarity_bonuses,
+        alliances=alliances,
+        modifiers=modifiers,
+        rng=rng,
+        connection=connection,
+        season_id=season.id,
+        week_id=week.id,
+    )
+    events.extend(midweek_social_events)
+    _emit_social_narrative(
+        midweek_social_events,
+        season_id=season.id,
+        week_number=week_number,
+        houseguest_lookup=houseguest_lookup,
+        connection=connection,
     )
 
     # Phase 7: veto ceremony.
@@ -636,6 +716,7 @@ def run_week(
                 alliances=alliances,
                 veto_winner_id=veto_winner.id,
                 rng=rng,
+                current_week=week_number,
             )
             week.veto_used = True
             if saved_nominee_id == nominee_1.id:
@@ -688,7 +769,12 @@ def run_week(
         event=veto_event,
         houseguest_lookup=houseguest_lookup,
         connection=connection,
-        rng=rng,
+        rng=_narrative_rng(
+            season_id=season.id,
+            week_number=week_number,
+            event_id=veto_event.id,
+            channel=1,
+        ),
     )
 
     # Phase 8: campaign period (1-2 social days).
@@ -710,6 +796,13 @@ def run_week(
             week_id=week.id,
         )
         events.extend(new_social_events)
+        _emit_social_narrative(
+            new_social_events,
+            season_id=season.id,
+            week_number=week_number,
+            houseguest_lookup=houseguest_lookup,
+            connection=connection,
+        )
         if event_callback is not None:
             for social_event in new_social_events:
                 if social_event.event_type not in {EventType.DIARY_ROOM, EventType.ARGUMENT, EventType.BONDING}:
@@ -759,6 +852,16 @@ def run_week(
             )
     week.evicted_id = vote_result.evicted_id
     evicted_houseguest = _get_houseguest_by_id(season.houseguests, week.evicted_id)
+    update_threat_heat_for_week(
+        season.houseguests,
+        week_number=week_number,
+        hoh_id=week.hoh_id,
+        veto_winner_id=week.veto_winner_id,
+        nominee_ids=[week.nominee_1_id, week.nominee_2_id, saved_nominee_id],
+        replacement_nominee_id=week.replacement_nominee_id,
+        veto_used=week.veto_used,
+        connection=connection,
+    )
     evicted_houseguest.eviction_week = week.week_number
     evicted_houseguest.finish_position = len([hg for hg in season.houseguests if hg.status == HouseguestStatus.ACTIVE])
     evicted_houseguest.status = HouseguestStatus.EVICTED
@@ -872,7 +975,12 @@ def run_week(
         event=eviction_event,
         houseguest_lookup=houseguest_lookup,
         connection=connection,
-        rng=rng,
+        rng=_narrative_rng(
+            season_id=season.id,
+            week_number=week_number,
+            event_id=eviction_event.id,
+            channel=1,
+        ),
     )
     for cast_vote_result in vote_result.votes:
         if cast_vote_result.voted_to_evict_id != week.evicted_id:
@@ -909,6 +1017,27 @@ def run_week(
             )
 
     is_double = check_double_eviction(season, week, connection=connection)
+    drift_summary = apply_weekly_personality_drift(
+        season.houseguests,
+        season_id=season.id,
+        week_id=week.id,
+        week_number=week_number,
+        hoh_id=week.hoh_id,
+        nominee_ids=[week.nominee_1_id, week.nominee_2_id, saved_nominee_id],
+        replacement_nominee_id=week.replacement_nominee_id,
+        evicted_id=week.evicted_id,
+        connection=connection,
+        rng=rng,
+    )
+    jury_perception_summary = evolve_jury_perception_week(
+        season.houseguests,
+        season_id=season.id,
+        week_id=week.id,
+        week_number=week_number,
+        relationships=relationships,
+        connection=connection,
+        rng=rng,
+    )
     if event_callback is not None:
         event_callback(
             "modifier_applied",
@@ -928,6 +1057,22 @@ def run_week(
                     "twist_type": "double_eviction",
                 },
             )
+        event_callback(
+            "drift_processed",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "houseguest_updates": drift_summary,
+            },
+        )
+        event_callback(
+            "jury_perception_updated",
+            {
+                "season_id": season.id,
+                "week_number": week_number,
+                "juror_updates": jury_perception_summary,
+            },
+        )
 
     if event_callback is not None:
         # This event category is emitted every week so frontend queues stay predictable.

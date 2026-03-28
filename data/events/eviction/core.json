@@ -1,0 +1,115 @@
+{
+  "category": "eviction",
+  "templates": [
+    {
+      "id": "evict_specific_blindside",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": [
+        "eviction",
+        "blindside"
+      ],
+      "conditions": {
+        "vote_style": "blindside"
+      },
+      "continuity_refs": [],
+      "state_changes": [
+        {
+          "type": "jury_bitterness_shift",
+          "scope": "jury",
+          "magnitude": 2.0
+        }
+      ],
+      "text": "Blindside complete. By a {vote_count_for}-{vote_count_against} vote, {evicted_name} is evicted and trust fractures all over the house."
+    },
+    {
+      "id": "evict_specific_unanimous",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": [
+        "eviction",
+        "unanimous"
+      ],
+      "conditions": {
+        "vote_style": "unanimous"
+      },
+      "continuity_refs": [],
+      "state_changes": [
+        {
+          "type": "jury_bitterness_shift",
+          "scope": "jury",
+          "magnitude": 1.0
+        }
+      ],
+      "text": "The house moves as one: {evicted_name} exits unanimously at {vote_count_for}-{vote_count_against}, and alliances immediately reposition."
+    },
+    {
+      "id": "evict_standard_close",
+      "tier": "standard",
+      "priority": 70,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "eviction",
+        "close_vote"
+      ],
+      "conditions": {
+        "vote_style": "close"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Every vote mattered. {evicted_name} exits by a narrow {vote_count_for}-{vote_count_against} result."
+    },
+    {
+      "id": "evict_standard_landslide",
+      "tier": "standard",
+      "priority": 66,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "eviction",
+        "landslide"
+      ],
+      "conditions": {
+        "vote_style": "landslide"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The margin is decisive: {evicted_name} is evicted {vote_count_for}-{vote_count_against} with little resistance."
+    },
+    {
+      "id": "evict_fallback_generic",
+      "tier": "fallback",
+      "priority": 20,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "By a vote of {vote_count_for} to {vote_count_against}, {evicted_name} has been evicted from the Big Brother house."
+    },
+    {
+      "id": "evict_fallback_house_decides",
+      "tier": "fallback",
+      "priority": 18,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{evicted_name} leaves after a {vote_count_for}-{vote_count_against} tally, and the game moves into its next power cycle."
+    }
+  ]
+}

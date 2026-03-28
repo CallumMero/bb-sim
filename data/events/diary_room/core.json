@@ -1,0 +1,103 @@
+{
+  "category": "diary_room",
+  "templates": [
+    {
+      "id": "dr_specific_comp_beast",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "diary_room",
+        "comp_beast"
+      ],
+      "conditions": {
+        "archetype": "COMP_BEAST"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"After {event_desc}, I am locked in. Winning out is still on the table.\""
+    },
+    {
+      "id": "dr_specific_strategist",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "diary_room",
+        "strategist"
+      ],
+      "conditions": {
+        "archetype": "STRATEGIST"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"{event_desc} changes the win tree. I'm already rerouting my endgame lines.\""
+    },
+    {
+      "id": "dr_standard_manipulator",
+      "tier": "standard",
+      "priority": 65,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "diary_room",
+        "manipulator"
+      ],
+      "conditions": {
+        "archetype": "MANIPULATOR"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"{event_desc} looked messy, but the best games are built in messy moments.\""
+    },
+    {
+      "id": "dr_standard_social_butterfly",
+      "tier": "standard",
+      "priority": 62,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "diary_room",
+        "social_butterfly"
+      ],
+      "conditions": {
+        "archetype": "SOCIAL_BUTTERFLY"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"After {event_desc}, every conversation matters even more. I need people calm and close.\""
+    },
+    {
+      "id": "dr_fallback_generic",
+      "tier": "fallback",
+      "priority": 20,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"{event_desc} changes the board. I need to adapt before anyone else does.\""
+    },
+    {
+      "id": "dr_fallback_pressure",
+      "tier": "fallback",
+      "priority": 18,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"This game never slows down. {event_desc} means I have to stay one step ahead.\""
+    }
+  ]
+}

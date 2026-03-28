@@ -90,6 +90,9 @@ CREATE TABLE IF NOT EXISTS houseguests (
     status TEXT NOT NULL CHECK (status IN ('active', 'evicted', 'jury')),
     eviction_week INTEGER NULL,
     finish_position INTEGER NULL,
+    threat_heat REAL NOT NULL DEFAULT 0 CHECK (threat_heat >= 0 AND threat_heat <= 100),
+    winning_streak INTEGER NOT NULL DEFAULT 0 CHECK (winning_streak >= 0),
+    streak_last_win_week INTEGER NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (season_id) REFERENCES seasons (id) ON DELETE CASCADE,
     FOREIGN KEY (global_houseguest_id) REFERENCES global_houseguests (id) ON DELETE SET NULL
@@ -143,6 +146,13 @@ CREATE TABLE IF NOT EXISTS alliances (
     formation_week INTEGER NOT NULL CHECK (formation_week >= 0),
     strength REAL NOT NULL,
     secrecy REAL NOT NULL,
+    integrity REAL NOT NULL DEFAULT 75 CHECK (integrity >= 0 AND integrity <= 100),
+    fracture_risk REAL NOT NULL DEFAULT 0 CHECK (fracture_risk >= 0 AND fracture_risk <= 1),
+    last_fracture_week INTEGER NULL,
+    last_fracture_outcome TEXT NULL CHECK (
+        last_fracture_outcome IN ('departure', 'subgroup_split', 'dissolution', 'confrontation')
+        OR last_fracture_outcome IS NULL
+    ),
     status TEXT NOT NULL CHECK (status IN ('active', 'dissolved')),
     dissolved_week INTEGER NULL,
     FOREIGN KEY (season_id) REFERENCES seasons (id) ON DELETE CASCADE
@@ -262,6 +272,51 @@ CREATE TABLE IF NOT EXISTS narrative_log (
     FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE SET NULL,
     FOREIGN KEY (week_id) REFERENCES weeks (id) ON DELETE SET NULL,
     FOREIGN KEY (houseguest_id) REFERENCES houseguests (id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS personality_drift_log (
+    id INTEGER PRIMARY KEY,
+    season_id INTEGER NOT NULL,
+    week_id INTEGER NOT NULL,
+    week_number INTEGER NOT NULL CHECK (week_number >= 1),
+    houseguest_id INTEGER NOT NULL,
+    stat_name TEXT NOT NULL,
+    delta_value REAL NOT NULL,
+    old_base_value INTEGER NOT NULL CHECK (old_base_value BETWEEN 1 AND 100),
+    new_base_value INTEGER NOT NULL CHECK (new_base_value BETWEEN 1 AND 100),
+    drift_reason TEXT NOT NULL DEFAULT 'weekly',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (season_id) REFERENCES seasons (id) ON DELETE CASCADE,
+    FOREIGN KEY (week_id) REFERENCES weeks (id) ON DELETE CASCADE,
+    FOREIGN KEY (houseguest_id) REFERENCES houseguests (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS jury_respect (
+    id INTEGER PRIMARY KEY,
+    season_id INTEGER NOT NULL,
+    juror_id INTEGER NOT NULL,
+    finalist_id INTEGER NOT NULL,
+    respect REAL NOT NULL DEFAULT 50 CHECK (respect >= 0 AND respect <= 100),
+    last_updated_week INTEGER NULL CHECK (last_updated_week >= 1),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (season_id) REFERENCES seasons (id) ON DELETE CASCADE,
+    FOREIGN KEY (juror_id) REFERENCES houseguests (id) ON DELETE CASCADE,
+    FOREIGN KEY (finalist_id) REFERENCES houseguests (id) ON DELETE CASCADE,
+    UNIQUE (season_id, juror_id, finalist_id)
+);
+
+CREATE TABLE IF NOT EXISTS jury_bitterness (
+    id INTEGER PRIMARY KEY,
+    season_id INTEGER NOT NULL,
+    juror_id INTEGER NOT NULL,
+    finalist_id INTEGER NOT NULL,
+    bitterness REAL NOT NULL DEFAULT 35 CHECK (bitterness >= 0 AND bitterness <= 100),
+    last_updated_week INTEGER NULL CHECK (last_updated_week >= 1),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (season_id) REFERENCES seasons (id) ON DELETE CASCADE,
+    FOREIGN KEY (juror_id) REFERENCES houseguests (id) ON DELETE CASCADE,
+    FOREIGN KEY (finalist_id) REFERENCES houseguests (id) ON DELETE CASCADE,
+    UNIQUE (season_id, juror_id, finalist_id)
 );
 
 CREATE TABLE IF NOT EXISTS jury_votes (

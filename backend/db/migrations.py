@@ -30,6 +30,11 @@ INDEX_STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX IF NOT EXISTS idx_global_attributes_global_houseguest_id ON global_attributes (global_houseguest_id);",
     "CREATE INDEX IF NOT EXISTS idx_season_appearances_season_id ON season_appearances (season_id);",
     "CREATE INDEX IF NOT EXISTS idx_reputation_scores_updated_after_season ON reputation_scores (updated_after_season_id);",
+    "CREATE INDEX IF NOT EXISTS idx_personality_drift_season_houseguest_week ON personality_drift_log (season_id, houseguest_id, week_number);",
+    "CREATE INDEX IF NOT EXISTS idx_jury_respect_season_juror ON jury_respect (season_id, juror_id);",
+    "CREATE INDEX IF NOT EXISTS idx_jury_bitterness_season_juror ON jury_bitterness (season_id, juror_id);",
+    "CREATE INDEX IF NOT EXISTS idx_jury_respect_season_finalist ON jury_respect (season_id, finalist_id);",
+    "CREATE INDEX IF NOT EXISTS idx_jury_bitterness_season_finalist ON jury_bitterness (season_id, finalist_id);",
 )
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 MIGRATION_FILE_PATTERN = re.compile(r"^(?P<version>\d+)_.*\.sql$")

@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import random
-from pathlib import Path
 
 import pytest
 
 from backend.app.engine.correlation_matrix import ARCHETYPE_ANCHORS, CORRELATION_RULES
 from backend.app.engine.correlations import (
-    ArchetypeAnchor,
     BellCurveCorrelation,
     CoinFlipCorrelation,
     StandardCorrelation,
@@ -17,9 +15,6 @@ from backend.app.engine.correlations import (
 from backend.app.generation.archetypes import ARCHETYPES, get_archetype
 from backend.app.generation.generator import generate_attributes
 from backend.app.models.attributes import AttributeName
-from backend.db.migrations import init_database
-from backend.db.queries import insert_season
-from backend.app.database import transaction
 
 
 # ---------------------------------------------------------------------------
@@ -50,13 +45,23 @@ def test_standard_correlation_zero_deviation_no_nudge() -> None:
     assert rule.compute_nudge(source_deviation=0.0, rng=rng) == 0.0
 
 
-def test_bell_curve_amplifies_at_extremes() -> None:
-    """BellCurve nudge at max deviation should exceed StandardCorrelation at same strength."""
-    std = StandardCorrelation(AttributeName.INTELLIGENCE, AttributeName.GAME_AWARENESS, strength=0.55)
-    bell = BellCurveCorrelation(AttributeName.INTELLIGENCE, AttributeName.GAME_AWARENESS, strength=0.55)
+def test_bell_curve_inverts_at_extremes() -> None:
+    """BellCurve should be positive at peak, near-zero at cross, then negative."""
+    bell = BellCurveCorrelation(
+        AttributeName.INTELLIGENCE,
+        AttributeName.GAME_AWARENESS,
+        strength=0.55,
+        peak_deviation=0.60,
+        zero_cross_deviation=0.85,
+    )
     rng = random.Random(1)
-    deviation = 1.0
-    assert bell.compute_nudge(deviation, rng) >= std.compute_nudge(deviation, rng)
+    peak_nudge = bell.compute_nudge(0.60, rng)
+    cross_nudge = bell.compute_nudge(0.85, rng)
+    extreme_nudge = bell.compute_nudge(0.95, rng)
+
+    assert peak_nudge > 0.0
+    assert cross_nudge == pytest.approx(0.0, abs=1e-9)
+    assert extreme_nudge < 0.0
 
 
 def test_bell_curve_weaker_at_midrange() -> None:

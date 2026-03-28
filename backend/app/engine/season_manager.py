@@ -13,8 +13,10 @@ from backend.app.database import get_connection, transaction
 from backend.app.engine.aging import age_all_houseguests
 from backend.app.engine.aging import get_current_age, get_effective_attributes
 from backend.app.engine.between_seasons import process_all_between_season, resolve_all_active_showmances_after_season
+from backend.app.engine.jury_perception import build_jury_vote_tickets
 from backend.app.engine.mortality import run_mortality_check_for_universe
-from backend.app.engine.probability import calculate_probability_distribution, weighted_random_select
+from backend.app.engine.probability import weighted_random_select
+from backend.app.engine.personality_drift import load_houseguest_drift_summary_map
 from backend.app.engine.reputation import (
     apply_alliance_magnet_effect,
     apply_confidence_modifier,
@@ -47,6 +49,7 @@ EventCallback = Callable[[str, dict[str, Any]], None]
 
 def _load_houseguests(connection: sqlite3.Connection, season_id: int) -> list[Houseguest]:
     """Load all houseguests + attributes for one season."""
+    drift_summary_map = load_houseguest_drift_summary_map(connection, season_id=season_id)
     houseguest_rows = connection.execute(
         """
         SELECT *
@@ -88,6 +91,23 @@ def _load_houseguests(connection: sqlite3.Connection, season_id: int) -> list[Ho
                 status=HouseguestStatus(str(row["status"])),
                 eviction_week=int(row["eviction_week"]) if row["eviction_week"] is not None else None,
                 finish_position=int(row["finish_position"]) if row["finish_position"] is not None else None,
+                threat_heat=float(row["threat_heat"]) if row["threat_heat"] is not None else 0.0,
+                winning_streak=int(row["winning_streak"]) if row["winning_streak"] is not None else 0,
+                streak_last_win_week=(
+                    int(row["streak_last_win_week"]) if row["streak_last_win_week"] is not None else None
+                ),
+                drift_total_delta=float(drift_summary_map.get(int(row["id"]), {}).get("drift_total_delta", 0.0)),
+                drift_total_magnitude=float(
+                    drift_summary_map.get(int(row["id"]), {}).get("drift_total_magnitude", 0.0)
+                ),
+                drift_last_week_magnitude=float(
+                    drift_summary_map.get(int(row["id"]), {}).get("drift_last_week_magnitude", 0.0)
+                ),
+                drift_last_week=(
+                    int(drift_summary_map.get(int(row["id"]), {}).get("drift_last_week"))
+                    if drift_summary_map.get(int(row["id"]), {}).get("drift_last_week") is not None
+                    else None
+                ),
                 attributes=AttributeSet(attributes=attributes),
             )
         )
@@ -167,6 +187,12 @@ def _load_alliances(connection: sqlite3.Connection, season_id: int) -> list[Alli
                 member_ids=[int(member_row["houseguest_id"]) for member_row in member_rows],
                 strength=float(row["strength"]),
                 secrecy=float(row["secrecy"]),
+                integrity=float(row["integrity"]) if row["integrity"] is not None else 75.0,
+                fracture_risk=float(row["fracture_risk"]) if row["fracture_risk"] is not None else 0.0,
+                last_fracture_week=(
+                    int(row["last_fracture_week"]) if row["last_fracture_week"] is not None else None
+                ),
+                last_fracture_outcome=row["last_fracture_outcome"],
                 status=AllianceStatus(str(row["status"])),
                 dissolved_week=int(row["dissolved_week"]) if row["dissolved_week"] is not None else None,
             )
@@ -617,26 +643,6 @@ def run_next_week(
     return completed_week
 
 
-def _jury_vote_scores(
-    juror: Houseguest,
-    finalists: Sequence[Houseguest],
-    *,
-    relationships: RelationshipNetwork,
-    comp_wins: Mapping[int, int],
-) -> list[tuple[int, float]]:
-    """Build jury vote scores for one juror over finalists."""
-    scores: list[tuple[int, float]] = []
-    for finalist in finalists:
-        relationship = relationships.get_relationship(juror.id, finalist.id)
-        affinity = ((relationship.personal_affinity if relationship is not None else 0.0) + 100.0) / 2.0
-        trust = ((relationship.trust if relationship is not None else 0.0) + 100.0) / 2.0
-        strategic = ((relationship.strategic_assessment if relationship is not None else 0.0) + 100.0) / 2.0
-        comp_score = float(comp_wins.get(finalist.id, 0))
-        score = (strategic * 0.45) + (affinity * 0.25) + (trust * 0.20) + (comp_score * 2.0)
-        scores.append((finalist.id, max(0.1, score)))
-    return scores
-
-
 def run_finale(
     season: Season,
     *,
@@ -683,8 +689,15 @@ def run_finale(
         jury_tally: dict[int, int] = defaultdict(int)
         jury_vote_rows: list[dict[str, Any]] = []
         for juror in jurors:
-            scores = _jury_vote_scores(juror, finalists, relationships=relationships, comp_wins=comp_wins)
-            distribution, _ = calculate_probability_distribution(scores, minimum_floor=0.01)
+            distribution, factor_debug = build_jury_vote_tickets(
+                juror,
+                finalists,
+                season_id=season.id,
+                week_number=max(1, int(season_state.current_week)),
+                relationships=relationships,
+                comp_wins=comp_wins,
+                connection=connection,
+            )
             voted_for_id, roll_value = weighted_random_select(distribution, rng=random_generator)
             jury_tally[voted_for_id] += 1
             connection.execute(
@@ -705,6 +718,7 @@ def run_finale(
                     "juror_id": juror.id,
                     "voted_for_id": voted_for_id,
                     "distribution": distribution,
+                    "factors": factor_debug,
                     "roll_value": roll_value,
                 }
             )
@@ -965,6 +979,8 @@ def restore_snapshot(
 
         # Finale data must be cleared when rewinding into an active season.
         connection.execute("DELETE FROM jury_votes WHERE season_id = ?;", (season_id,))
+        connection.execute("DELETE FROM jury_respect WHERE season_id = ?;", (season_id,))
+        connection.execute("DELETE FROM jury_bitterness WHERE season_id = ?;", (season_id,))
 
         season_payload = snapshot_payload.get("season", {})
         connection.execute(
@@ -989,7 +1005,10 @@ def restore_snapshot(
                 SET age = ?,
                     status = ?,
                     eviction_week = ?,
-                    finish_position = ?
+                    finish_position = ?,
+                    threat_heat = ?,
+                    winning_streak = ?,
+                    streak_last_win_week = ?
                 WHERE id = ? AND season_id = ?;
                 """,
                 (
@@ -997,6 +1016,9 @@ def restore_snapshot(
                     str(houseguest_payload.get("status", HouseguestStatus.ACTIVE.value)),
                     houseguest_payload.get("eviction_week"),
                     houseguest_payload.get("finish_position"),
+                    float(houseguest_payload.get("threat_heat", 0.0)),
+                    int(houseguest_payload.get("winning_streak", 0)),
+                    houseguest_payload.get("streak_last_win_week"),
                     int(houseguest_payload["id"]),
                     season_id,
                 ),
@@ -1055,10 +1077,14 @@ def restore_snapshot(
                     formation_week,
                     strength,
                     secrecy,
+                    integrity,
+                    fracture_risk,
+                    last_fracture_week,
+                    last_fracture_outcome,
                     status,
                     dissolved_week
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """,
                 (
                     int(alliance_payload["id"]),
@@ -1067,6 +1093,10 @@ def restore_snapshot(
                     int(alliance_payload.get("formation_week", 1)),
                     float(alliance_payload.get("strength", 50.0)),
                     float(alliance_payload.get("secrecy", 50.0)),
+                    float(alliance_payload.get("integrity", 75.0)),
+                    float(alliance_payload.get("fracture_risk", 0.0)),
+                    alliance_payload.get("last_fracture_week"),
+                    alliance_payload.get("last_fracture_outcome"),
                     str(alliance_payload.get("status", AllianceStatus.ACTIVE.value)),
                     alliance_payload.get("dissolved_week"),
                 ),

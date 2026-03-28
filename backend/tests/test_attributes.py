@@ -112,7 +112,7 @@ def test_get_effective_attributes_clamps_to_100() -> None:
 
 
 def test_get_competition_scores_endurance_uses_expected_weights() -> None:
-    """ENDURANCE category should use the roadmap weight split."""
+    """ENDURANCE category should use ticket blended weights."""
     houseguest = _build_houseguest(houseguest_id=1, name="Comp Score Test")
     houseguest.attributes.set_base(AttributeName.ENDURANCE, 80)
     houseguest.attributes.set_base(AttributeName.STAMINA, 60)
@@ -126,7 +126,7 @@ def test_get_competition_scores_endurance_uses_expected_weights() -> None:
     )
 
     assert scores[0][0] == houseguest.id
-    assert scores[0][1] == pytest.approx(58.0, abs=1e-10)
+    assert scores[0][1] == pytest.approx(65.0, abs=1e-10)
 
 
 def test_get_vote_scores_produce_reasonable_eviction_probabilities() -> None:

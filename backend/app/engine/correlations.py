@@ -34,23 +34,56 @@ class StandardCorrelation:
 @dataclass(frozen=True)
 class BellCurveCorrelation:
     """
-    Extreme-amplified correlation: nudge grows quadratically with source deviation.
+    Non-linear correlation that peaks, fades, and can invert at high positive values.
 
-    Useful for traits where midrange values have little predictive power but
-    extremes strongly predict another attribute (e.g. genius-level intelligence
-    reliably boosts game awareness; average intelligence barely moves it).
+    Useful for traits where moderate-high values help, but extreme values can
+    become a liability. Example: high intelligence can boost game awareness,
+    but at the absolute extreme can overfit into analysis paralysis and hurt
+    practical reads.
+
+    Behavior:
+      1. Positive-side rise: grows smoothly up to `peak_deviation`.
+      2. Positive-side fade: declines to zero by `zero_cross_deviation`.
+      3. Positive-side inversion: becomes negative past `zero_cross_deviation`.
+      4. Negative side: remains monotonic negative (no inversion).
+
+    `source_deviation` is expected in [-1.0, 1.0].
     strength range: -1.0 to 1.0.
     """
 
     source: AttributeName
     target: AttributeName
     strength: float
+    peak_deviation: float = 0.60
+    zero_cross_deviation: float = 0.85
 
     def compute_nudge(self, source_deviation: float, rng: Random) -> float:
-        """Return point adjustment amplified quadratically at extremes."""
-        sign = 1.0 if source_deviation >= 0 else -1.0
-        amplified = (source_deviation ** 2) * sign
-        return amplified * self.strength * CORRELATION_NUDGE_SCALE
+        """Return point adjustment with bell-curve rise/fade/inversion shape."""
+        _ = rng  # API parity with other correlation types.
+
+        x = max(-1.0, min(1.0, source_deviation))
+        peak = max(0.05, min(0.95, self.peak_deviation))
+        zero_cross = max(peak + 0.01, min(1.0, self.zero_cross_deviation))
+
+        if x < 0.0:
+            normalized = min(1.0, abs(x) / peak)
+            response = -(normalized**2)
+            return response * self.strength * CORRELATION_NUDGE_SCALE
+
+        if x <= peak:
+            normalized = x / peak
+            response = normalized**2
+            return response * self.strength * CORRELATION_NUDGE_SCALE
+
+        if x <= zero_cross:
+            falloff = (x - peak) / (zero_cross - peak)
+            response = 1.0 - falloff
+            return response * self.strength * CORRELATION_NUDGE_SCALE
+
+        inversion_span = max(1e-6, 1.0 - zero_cross)
+        response = -((x - zero_cross) / inversion_span)
+        response = max(-1.0, response)
+        return response * self.strength * CORRELATION_NUDGE_SCALE
 
 
 @dataclass(frozen=True)

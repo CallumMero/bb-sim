@@ -1,0 +1,115 @@
+{
+  "category": "veto_ceremony",
+  "templates": [
+    {
+      "id": "veto_specific_used",
+      "tier": "specific",
+      "priority": 85,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "veto_ceremony",
+        "used"
+      ],
+      "conditions": {
+        "veto_used": true
+      },
+      "continuity_refs": [],
+      "state_changes": [
+        {
+          "type": "nomination_reset",
+          "scope": "block",
+          "magnitude": 1.0
+        }
+      ],
+      "text": "{veto_winner_name} uses the veto, saving {saved_name}. {replacement_name} takes the replacement seat on the block."
+    },
+    {
+      "id": "veto_specific_hoh_plan_hit",
+      "tier": "specific",
+      "priority": 82,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "veto_ceremony",
+        "used"
+      ],
+      "conditions": {
+        "veto_used": true
+      },
+      "continuity_refs": [],
+      "state_changes": [
+        {
+          "type": "nomination_reset",
+          "scope": "block",
+          "magnitude": 1.0
+        }
+      ],
+      "text": "Veto shake-up: {veto_winner_name} changes the board, pulling down {saved_name} and forcing {replacement_name} into danger."
+    },
+    {
+      "id": "veto_standard_unused",
+      "tier": "standard",
+      "priority": 65,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "veto_ceremony",
+        "unused"
+      ],
+      "conditions": {
+        "veto_used": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{veto_winner_name} keeps nominations the same, and both nominees remain in danger."
+    },
+    {
+      "id": "veto_standard_locked_block",
+      "tier": "standard",
+      "priority": 63,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "veto_ceremony",
+        "unused"
+      ],
+      "conditions": {
+        "veto_used": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "No veto move this week: {veto_winner_name} stands down and the block stays frozen."
+    },
+    {
+      "id": "veto_fallback_generic",
+      "tier": "fallback",
+      "priority": 20,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "veto_ceremony",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The veto ceremony ends with the block now set for eviction night."
+    },
+    {
+      "id": "veto_fallback_final_board",
+      "tier": "fallback",
+      "priority": 18,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "veto_ceremony",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "With veto decisions complete, the house turns to final campaign mode before eviction."
+    }
+  ]
+}

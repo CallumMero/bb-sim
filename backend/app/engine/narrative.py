@@ -9,6 +9,7 @@ import re
 import sqlite3
 from typing import Any, Mapping
 
+from backend.app.engine.event_engine import generate_diary_confessional, generate_event_narrative
 from backend.app.models.event import Event, EventType
 from backend.app.models.houseguest import Houseguest
 
@@ -244,6 +245,18 @@ def generate_narrative(
     """
     Generate and optionally persist one narrative line for an event.
     """
+    try:
+        return generate_event_narrative(
+            event,
+            houseguest_lookup=houseguest_lookup,
+            connection=connection,
+            rng=rng,
+            persist=True,
+        ).text
+    except ValueError:
+        # Graceful compatibility fallback while templates transition from data/templates -> data/events.
+        pass
+
     event_type = event.event_type.value if isinstance(event.event_type, EventType) else str(event.event_type)
 
     if event_type == EventType.COMPETITION.value:
@@ -282,6 +295,18 @@ def generate_confessional(
     """
     Generate and optionally persist one archetype-specific diary room confessional.
     """
+    try:
+        return generate_diary_confessional(
+            houseguest,
+            event,
+            connection=connection,
+            rng=rng,
+            persist=True,
+        ).text
+    except ValueError:
+        # Graceful compatibility fallback while templates transition from data/templates -> data/events.
+        pass
+
     template_text = select_template(
         event_type="diary_room",
         conditions={"archetype": houseguest.archetype.upper()},

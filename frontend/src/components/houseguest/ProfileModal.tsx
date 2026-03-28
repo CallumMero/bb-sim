@@ -50,6 +50,26 @@ export function ProfileModal({ open, houseguest, relationships, onClose }: Profi
           </div>
         </section>
 
+        <section className="mb-5">
+          <h4 className="panel-title mb-2">Personality Drift</h4>
+          <div className="grid gap-2 md:grid-cols-3">
+            <div className="rounded-lg border border-[var(--line)] bg-[rgba(35,42,56,0.55)] p-2 text-sm">
+              <p className="panel-subtle">Net Drift</p>
+              <p>{houseguest.drift_total_delta.toFixed(2)}</p>
+            </div>
+            <div className="rounded-lg border border-[var(--line)] bg-[rgba(35,42,56,0.55)] p-2 text-sm">
+              <p className="panel-subtle">Total Magnitude</p>
+              <p>{houseguest.drift_total_magnitude.toFixed(2)}</p>
+            </div>
+            <div className="rounded-lg border border-[var(--line)] bg-[rgba(35,42,56,0.55)] p-2 text-sm">
+              <p className="panel-subtle">Last Week Shift</p>
+              <p>
+                W{houseguest.drift_last_week ?? "-"} | {houseguest.drift_last_week_magnitude.toFixed(2)}
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section>
           <h4 className="panel-title mb-2">3-Scale Relationships</h4>
           <div className="space-y-2">

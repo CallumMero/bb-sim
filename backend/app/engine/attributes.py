@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from backend.app.engine.probability import CONTEXT_WEIGHTS, calculate_raw_score
+from backend.app.engine.probability import CONTEXT_WEIGHTS
+from backend.app.engine.ticket_calculations import calculate_blended_tickets
+from backend.app.engine.ticket_contexts import (
+    COMPETITION_TICKET_WEIGHTS,
+    CRAPSHOOT_BASE_TICKETS,
+    CRAPSHOOT_COMPOSURE_MAX_BONUS,
+)
 from backend.app.models.alliance import Alliance
 from backend.app.models.attributes import (
     MAX_ATTRIBUTE_VALUE,
@@ -104,14 +110,7 @@ def get_competition_scores(
     category: CompetitionCategory,
     modifier_map: Mapping[int, Sequence[Modifier]] | None = None,
 ) -> list[tuple[int, float]]:
-    """
-    Return probability-engine-ready competition raw scores.
-
-    Scores are computed from category-specific CONTEXT_WEIGHTS using effective
-    attributes after active modifiers.
-    """
-    context_key = COMPETITION_CONTEXT_BY_CATEGORY[category]
-    weights = CONTEXT_WEIGHTS[context_key]
+    """Return ticket-system base scores for one competition category."""
     modifiers_by_houseguest = modifier_map or {}
     scores: list[tuple[int, float]] = []
 
@@ -120,8 +119,20 @@ def get_competition_scores(
             houseguest=houseguest,
             modifiers=modifiers_by_houseguest.get(houseguest.id, []),
         )
-        raw_score = calculate_raw_score(effective_attributes, weights)
-        scores.append((houseguest.id, raw_score))
+        attribute_values = {
+            attribute_name: effective_attributes.get(attribute_name).effective_value
+            for attribute_name in AttributeName
+        }
+
+        if category == CompetitionCategory.CRAPSHOOT:
+            composure = attribute_values[AttributeName.COMPOSURE]
+            composure_bonus = max(0.0, ((composure - 50.0) / 50.0) * CRAPSHOOT_COMPOSURE_MAX_BONUS)
+            base_tickets = CRAPSHOOT_BASE_TICKETS + composure_bonus
+        else:
+            weights = COMPETITION_TICKET_WEIGHTS[category]
+            base_tickets = calculate_blended_tickets(attribute_values, weights)
+
+        scores.append((houseguest.id, base_tickets))
 
     return scores
 
