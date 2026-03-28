@@ -130,7 +130,7 @@ def test_edge_case_all_zero_scores_is_equal_distribution() -> None:
 
 
 def test_calculate_raw_score_endurance_weights_matches_hand_math() -> None:
-    """endurance_comp raw score should match a manual weighted sum."""
+    """endurance_comp raw score should match pure-endurance weighting."""
     attribute_set = _build_attribute_set(houseguest_id=1)
     attribute_set.attributes[AttributeName.ENDURANCE].current_value = 80.0
     attribute_set.attributes[AttributeName.STAMINA].current_value = 60.0
@@ -138,6 +138,6 @@ def test_calculate_raw_score_endurance_weights_matches_hand_math() -> None:
     attribute_set.attributes[AttributeName.FOCUS].current_value = 20.0
 
     score = calculate_raw_score(attribute_set, CONTEXT_WEIGHTS["endurance_comp"])
-    expected = (80.0 * 0.40) + (60.0 * 0.25) + (40.0 * 0.20) + (20.0 * 0.15)
+    expected = 80.0
 
     assert score == pytest.approx(expected, abs=1e-10)

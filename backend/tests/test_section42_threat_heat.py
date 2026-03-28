@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 import random
 
+import pytest
+
 from backend.app.database import get_connection
 from backend.app.engine.season_manager import create_season, run_next_week
 from backend.app.engine.threat_heat import (
@@ -57,10 +59,10 @@ def test_weekly_heat_updates_accumulate_and_reset_streaks() -> None:
         veto_winner_id=2,
         nominee_ids=[3, 4],
     )
-    assert week_1[1] == 8.0
+    assert week_1[1] == 6.0
     assert week_1[2] == 5.0
-    assert week_1[3] == 3.0
-    assert week_1[4] == 3.0
+    assert week_1[3] == 4.0
+    assert week_1[4] == 4.0
     assert houseguests[0].winning_streak == 1
     assert houseguests[1].winning_streak == 1
 
@@ -71,8 +73,8 @@ def test_weekly_heat_updates_accumulate_and_reset_streaks() -> None:
         veto_winner_id=2,
         nominee_ids=[3, 4],
     )
-    assert week_2[1] == 18.0
-    assert week_2[2] == 12.0
+    assert week_2[1] == pytest.approx(15.6)
+    assert week_2[2] == 13.0
     assert houseguests[0].winning_streak == 2
     assert houseguests[1].winning_streak == 2
 
@@ -83,9 +85,9 @@ def test_weekly_heat_updates_accumulate_and_reset_streaks() -> None:
         veto_winner_id=3,
         nominee_ids=[2, 4],
     )
-    assert week_3[1] == 14.0  # quiet week decay
-    assert houseguests[0].winning_streak == 0
-    assert houseguests[1].winning_streak == 0
+    assert week_3[1] == pytest.approx(10.6)  # quiet week decay after streak momentum
+    assert houseguests[0].winning_streak == 2
+    assert houseguests[1].winning_streak == 2
 
 
 def test_heat_bounds_are_enforced() -> None:
@@ -101,7 +103,7 @@ def test_heat_bounds_are_enforced() -> None:
         veto_used=True,
     )
     assert 0.0 <= updated[1] <= 100.0
-    assert updated[1] == 99.0
+    assert updated[1] == 100.0
 
 
 def test_threat_multipliers_move_in_expected_direction() -> None:

@@ -21,8 +21,21 @@ from backend.app.generation.demographics import (
     load_name_pools,
     load_occupations,
 )
-from backend.app.engine.correlation_matrix import ARCHETYPE_ANCHORS, CORRELATION_RULES
-from backend.app.engine.correlations import ArchetypeAnchor
+from backend.app.engine.correlation_matrix import (
+    ARCHETYPE_ANCHORS,
+    ARCHETYPE_PRIMARY_ANCHORS,
+    CORRELATION_FIRST_PASS_RULES,
+    CORRELATION_SECOND_PASS_RULES,
+    CORRELATION_THIRD_PASS_RULES,
+    SPEC_CORRELATION_CLUSTERS,
+)
+from backend.app.engine.correlations import (
+    ArchetypeAnchor,
+    BellCurveCorrelation,
+    CoinFlipCorrelation,
+    CorrelationRule,
+    StandardCorrelation,
+)
 from backend.app.models.attributes import (
     MAX_ATTRIBUTE_VALUE,
     MIN_ATTRIBUTE_VALUE,
@@ -33,7 +46,8 @@ from backend.app.models.attributes import (
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
 from backend.db.queries import insert_attribute, insert_houseguest
 
-ATTRIBUTE_STDDEV_FACTOR = 0.15
+ATTRIBUTE_STDDEV_FACTOR = 0.50
+MULTIPLE_CORRELATION_RULE = "strongest"
 MAX_ARCHETYPE_OCCURRENCES_PER_CAST = 2
 
 
@@ -46,41 +60,160 @@ def _clamp_attribute_value(value: int, minimum_value: int, maximum_value: int) -
     )
 
 
+def _sample_archetype_value(
+    minimum_value: int,
+    maximum_value: int,
+    *,
+    rng: random.Random,
+) -> float:
+    """Sample one independent archetype value using spec SD scaling."""
+    range_width = maximum_value - minimum_value
+    midpoint = (minimum_value + maximum_value) / 2.0
+    stddev = max(1.0, range_width * ATTRIBUTE_STDDEV_FACTOR)
+    return rng.normalvariate(midpoint, stddev)
+
+
+def _pick_nudge_to_apply(nudges: list[float]) -> float:
+    """Apply strongest pull by absolute magnitude (spec rule)."""
+    if not nudges:
+        return 0.0
+    if MULTIPLE_CORRELATION_RULE == "strongest":
+        return max(nudges, key=abs)
+    return sum(nudges) / len(nudges)
+
+
+def _compute_rule_nudge(
+    rule: CorrelationRule,
+    *,
+    source_value: float,
+    rng: random.Random,
+    generated_values: dict[AttributeName, float],
+    archetype_name: str,
+    age: int | None,
+) -> float:
+    """Compute nudge for any rule type with shared context."""
+    if isinstance(rule, (StandardCorrelation, BellCurveCorrelation, CoinFlipCorrelation)):
+        return rule.compute_nudge(
+            source_value=source_value,
+            rng=rng,
+            generated_values=generated_values,
+            archetype_name=archetype_name,
+            age=age,
+        )
+    raise TypeError(f"Unsupported correlation rule type: {type(rule)!r}")
+
+
 def generate_attributes(
-    archetype: ArchetypeDefinition, houseguest_id: int, rng: random.Random
+    archetype: ArchetypeDefinition,
+    houseguest_id: int,
+    rng: random.Random,
+    *,
+    age: int | None = None,
 ) -> AttributeSet:
-    """Generate a correlated AttributeSet for a houseguest using archetype ranges.
-
-    Pipeline:
-      1. Sample each attribute independently from its archetype normal distribution.
-      2. Apply correlation nudges: each rule adjusts a target attribute based on
-         the source attribute's deviation from its archetype midpoint.
-      3. Clamp all values to archetype bounds and global [1, 100] limits.
-    """
-    # Step 1: Independent baseline sampling.
-    raw_values: dict[AttributeName, float] = {}
-    for attribute_name, (minimum_value, maximum_value) in archetype.attribute_ranges.items():
-        range_width = maximum_value - minimum_value
-        midpoint = (minimum_value + maximum_value) / 2.0
-        stddev = max(1.0, range_width * ATTRIBUTE_STDDEV_FACTOR)
-        raw_values[attribute_name] = rng.normalvariate(midpoint, stddev)
-
-    # Step 2: Apply correlation nudges.
+    """Generate a correlated AttributeSet using anchor-first, ordered pass logic."""
     anchor: ArchetypeAnchor = ARCHETYPE_ANCHORS.get(archetype.name, ArchetypeAnchor())
-    adjusted_values: dict[AttributeName, float] = dict(raw_values)
+    available_attributes = [attribute_name for attribute_name in AttributeName if attribute_name in archetype.attribute_ranges]
+    primary_anchors = [
+        attribute_name
+        for attribute_name in ARCHETYPE_PRIMARY_ANCHORS.get(archetype.name, ())
+        if attribute_name in archetype.attribute_ranges
+    ]
+    if not primary_anchors:
+        primary_anchors = available_attributes[:3]
+    anchor_set = set(primary_anchors)
 
-    for rule in CORRELATION_RULES:
-        if rule.source not in archetype.attribute_ranges or rule.target not in archetype.attribute_ranges:
-            continue
-        source_min, source_max = archetype.attribute_ranges[rule.source]
-        source_half_range = max(1.0, (source_max - source_min) / 2.0)
-        source_midpoint = (source_min + source_max) / 2.0
-        source_deviation = (raw_values[rule.source] - source_midpoint) / source_half_range
-        source_deviation = max(-1.0, min(1.0, source_deviation))
-        nudge = rule.compute_nudge(source_deviation, rng) * anchor.correlation_scale
-        adjusted_values[rule.target] = adjusted_values[rule.target] + nudge
+    # Step 1: Generate anchor stats first.
+    generated_values: dict[AttributeName, float] = {}
+    for attribute_name in primary_anchors:
+        minimum_value, maximum_value = archetype.attribute_ranges[attribute_name]
+        generated_values[attribute_name] = _sample_archetype_value(
+            minimum_value,
+            maximum_value,
+            rng=rng,
+        )
 
-    # Step 3: Clamp and build AttributeSet.
+    # Step 2: Generate all remaining stats independently.
+    remaining_attributes = [attribute_name for attribute_name in available_attributes if attribute_name not in anchor_set]
+    for attribute_name in remaining_attributes:
+        minimum_value, maximum_value = archetype.attribute_ranges[attribute_name]
+        generated_values[attribute_name] = _sample_archetype_value(
+            minimum_value,
+            maximum_value,
+            rng=rng,
+        )
+
+    adjusted_values: dict[AttributeName, float] = dict(generated_values)
+
+    # Step 3: First pass (anchor-driven same-cluster standard + bell-curve).
+    for target in remaining_attributes:
+        nudges: list[float] = []
+        for rule in CORRELATION_FIRST_PASS_RULES:
+            if rule.target != target:
+                continue
+            if rule.source not in adjusted_values:
+                continue
+            if rule.source not in anchor_set:
+                continue
+            if SPEC_CORRELATION_CLUSTERS.get(rule.source) != SPEC_CORRELATION_CLUSTERS.get(rule.target):
+                continue
+            nudges.append(
+                _compute_rule_nudge(
+                    rule,
+                    source_value=adjusted_values[rule.source],
+                    rng=rng,
+                    generated_values=adjusted_values,
+                    archetype_name=archetype.name,
+                    age=age,
+                )
+                * anchor.correlation_scale
+            )
+        adjusted_values[target] += _pick_nudge_to_apply(nudges)
+
+    # Step 4: Second pass (cross-cluster standard correlations).
+    for target in remaining_attributes:
+        nudges = []
+        for rule in CORRELATION_SECOND_PASS_RULES:
+            if rule.target != target:
+                continue
+            if rule.source not in adjusted_values:
+                continue
+            if SPEC_CORRELATION_CLUSTERS.get(rule.source) == SPEC_CORRELATION_CLUSTERS.get(rule.target):
+                continue
+            nudges.append(
+                _compute_rule_nudge(
+                    rule,
+                    source_value=adjusted_values[rule.source],
+                    rng=rng,
+                    generated_values=adjusted_values,
+                    archetype_name=archetype.name,
+                    age=age,
+                )
+                * anchor.correlation_scale
+            )
+        adjusted_values[target] += _pick_nudge_to_apply(nudges)
+
+    # Step 5: Third pass (character-driven coin-flips).
+    for target in remaining_attributes:
+        nudges = []
+        for rule in CORRELATION_THIRD_PASS_RULES:
+            if rule.target != target:
+                continue
+            if rule.source not in adjusted_values:
+                continue
+            nudges.append(
+                _compute_rule_nudge(
+                    rule,
+                    source_value=adjusted_values[rule.source],
+                    rng=rng,
+                    generated_values=adjusted_values,
+                    archetype_name=archetype.name,
+                    age=age,
+                )
+                * anchor.correlation_scale
+            )
+        adjusted_values[target] += _pick_nudge_to_apply(nudges)
+
+    # Step 6: Clamp and build AttributeSet.
     attributes: dict[AttributeName, Attribute] = {}
     for attribute_name, (minimum_value, maximum_value) in archetype.attribute_ranges.items():
         clamped_value = _clamp_attribute_value(
@@ -132,6 +265,7 @@ def _generate_houseguest_with_connection(
         archetype=archetype_definition,
         houseguest_id=houseguest_id,
         rng=rng,
+        age=age,
     )
 
     for attribute in attribute_set.attributes.values():

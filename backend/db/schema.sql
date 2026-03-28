@@ -197,7 +197,21 @@ CREATE TABLE IF NOT EXISTS competitions (
     id INTEGER PRIMARY KEY,
     week_id INTEGER NOT NULL,
     comp_type TEXT NOT NULL CHECK (comp_type IN ('hoh', 'veto', 'special')),
-    category TEXT NOT NULL CHECK (category IN ('endurance', 'physical', 'mental', 'skill', 'social', 'crapshoot')),
+    category TEXT NOT NULL CHECK (
+        category IN (
+            'pure_strength',
+            'endurance',
+            'physical',
+            'obstacle',
+            'mental',
+            'skill',
+            'endurance_mental',
+            'physical_mental',
+            'social',
+            'full_blend',
+            'crapshoot'
+        )
+    ),
     winner_id INTEGER NULL,
     probability_distribution_json TEXT NOT NULL,
     roll_value REAL NOT NULL,

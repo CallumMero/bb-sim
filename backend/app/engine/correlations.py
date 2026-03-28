@@ -2,111 +2,150 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from random import Random
-from typing import Union
+from typing import Callable, Union
 
 from backend.app.models.attributes import AttributeName
 
-# Max absolute points of nudge a full-strength (1.0) StandardCorrelation applies.
-CORRELATION_NUDGE_SCALE = 12.0
+
+ProbabilityAdjuster = Callable[[Mapping[AttributeName, float], str | None, int | None], float]
 
 
 @dataclass(frozen=True)
 class StandardCorrelation:
     """
-    Linear correlation: source deviation drives a proportional nudge on target.
+    Linear correlation using a randomized pull intensity.
 
-    strength > 0: positive correlation (source high -> target nudged up).
-    strength < 0: negative correlation (source high -> target nudged down).
-    strength range: -1.0 to 1.0.
+    `source_value` should be in the 1..100 stat range.
     """
 
     source: AttributeName
     target: AttributeName
-    strength: float
+    intensity_min: float
+    intensity_max: float
 
-    def compute_nudge(self, source_deviation: float, rng: Random) -> float:
+    def compute_nudge(
+        self,
+        *,
+        source_value: float,
+        rng: Random,
+        generated_values: Mapping[AttributeName, float] | None = None,
+        archetype_name: str | None = None,
+        age: int | None = None,
+    ) -> float:
         """Return point adjustment to apply to the target attribute."""
-        return source_deviation * self.strength * CORRELATION_NUDGE_SCALE
+        del generated_values, archetype_name, age
+        source_deviation = float(source_value) - 50.0
+        intensity = rng.uniform(self.intensity_min, self.intensity_max)
+        return source_deviation * intensity
 
 
 @dataclass(frozen=True)
 class BellCurveCorrelation:
     """
-    Non-linear correlation that peaks, fades, and can invert at high positive values.
+    Smooth bell-curve-style pull that inverts at extreme source values.
 
-    Useful for traits where moderate-high values help, but extreme values can
-    become a liability. Example: high intelligence can boost game awareness,
-    but at the absolute extreme can overfit into analysis paralysis and hurt
-    practical reads.
-
-    Behavior:
-      1. Positive-side rise: grows smoothly up to `peak_deviation`.
-      2. Positive-side fade: declines to zero by `zero_cross_deviation`.
-      3. Positive-side inversion: becomes negative past `zero_cross_deviation`.
-      4. Negative side: remains monotonic negative (no inversion).
-
-    `source_deviation` is expected in [-1.0, 1.0].
-    strength range: -1.0 to 1.0.
+    This follows the spec shape:
+    - Rise toward a positive peak.
+    - Fade to zero across a transition width.
+    - Invert into negative pull beyond the transition edge.
     """
 
     source: AttributeName
     target: AttributeName
-    strength: float
-    peak_deviation: float = 0.60
-    zero_cross_deviation: float = 0.85
+    peak_center: float
+    peak_width: float
+    max_positive_intensity_min: float
+    max_positive_intensity_max: float
+    inversion_rate: float
 
-    def compute_nudge(self, source_deviation: float, rng: Random) -> float:
-        """Return point adjustment with bell-curve rise/fade/inversion shape."""
-        _ = rng  # API parity with other correlation types.
+    def compute_nudge(
+        self,
+        *,
+        source_value: float,
+        rng: Random,
+        generated_values: Mapping[AttributeName, float] | None = None,
+        archetype_name: str | None = None,
+        age: int | None = None,
+    ) -> float:
+        """Return point adjustment using bell-curve rise/fade/inversion."""
+        del generated_values, archetype_name, age
 
-        x = max(-1.0, min(1.0, source_deviation))
-        peak = max(0.05, min(0.95, self.peak_deviation))
-        zero_cross = max(peak + 0.01, min(1.0, self.zero_cross_deviation))
+        anchor = max(1.0, min(100.0, float(source_value)))
+        anchor_deviation_abs = abs(anchor - 50.0)
+        intensity = rng.uniform(self.max_positive_intensity_min, self.max_positive_intensity_max)
 
-        if x < 0.0:
-            normalized = min(1.0, abs(x) / peak)
-            response = -(normalized**2)
-            return response * self.strength * CORRELATION_NUDGE_SCALE
+        if anchor <= self.peak_center:
+            denominator = max(1e-6, self.peak_center - 50.0)
+            pull_factor = (anchor - 50.0) / denominator
+        elif anchor <= self.peak_center + self.peak_width:
+            transition_progress = (anchor - self.peak_center) / max(1e-6, self.peak_width)
+            pull_factor = 1.0 - transition_progress
+        else:
+            overshoot = anchor - (self.peak_center + self.peak_width)
+            pull_factor = -(overshoot * self.inversion_rate)
 
-        if x <= peak:
-            normalized = x / peak
-            response = normalized**2
-            return response * self.strength * CORRELATION_NUDGE_SCALE
-
-        if x <= zero_cross:
-            falloff = (x - peak) / (zero_cross - peak)
-            response = 1.0 - falloff
-            return response * self.strength * CORRELATION_NUDGE_SCALE
-
-        inversion_span = max(1e-6, 1.0 - zero_cross)
-        response = -((x - zero_cross) / inversion_span)
-        response = max(-1.0, response)
-        return response * self.strength * CORRELATION_NUDGE_SCALE
+        pull_factor = max(-1.0, min(1.0, pull_factor))
+        return anchor_deviation_abs * intensity * pull_factor
 
 
 @dataclass(frozen=True)
 class CoinFlipCorrelation:
     """
-    Probabilistic correlation: when source exceeds a threshold deviation a
-    biased coin flip decides whether the target receives a fixed bonus.
+    Character-driven coin flip correlation with bounded probability.
 
-    Useful for rare talent combinations (e.g. occasionally an elite physical
-    athlete also has exceptional composure under pressure).
+    The coin controls whether we apply a positive or negative intensity range.
+    If one range is omitted, that side is treated as a "no-impact" result.
     """
 
     source: AttributeName
     target: AttributeName
-    threshold: float   # normalised deviation [0..1] that activates the flip
-    bonus: float       # flat points added to target when flip succeeds
-    probability: float  # probability of bonus applying once threshold exceeded
+    base_positive_probability: float = 0.5
+    positive_intensity_min: float | None = None
+    positive_intensity_max: float | None = None
+    negative_intensity_min: float | None = None
+    negative_intensity_max: float | None = None
+    min_probability: float = 0.20
+    max_probability: float = 0.80
+    probability_adjuster: ProbabilityAdjuster | None = None
 
-    def compute_nudge(self, source_deviation: float, rng: Random) -> float:
-        """Return bonus points if threshold exceeded and coin flip succeeds."""
-        if source_deviation >= self.threshold and rng.random() < self.probability:
-            return self.bonus
-        return 0.0
+    def _pick_intensity(self, *, positive_side: bool, rng: Random) -> float:
+        """Return sampled intensity for selected side or 0.0 for no-impact."""
+        if positive_side:
+            if self.positive_intensity_min is None or self.positive_intensity_max is None:
+                return 0.0
+            return rng.uniform(self.positive_intensity_min, self.positive_intensity_max)
+        if self.negative_intensity_min is None or self.negative_intensity_max is None:
+            return 0.0
+        return rng.uniform(self.negative_intensity_min, self.negative_intensity_max)
+
+    def compute_nudge(
+        self,
+        *,
+        source_value: float,
+        rng: Random,
+        generated_values: Mapping[AttributeName, float] | None = None,
+        archetype_name: str | None = None,
+        age: int | None = None,
+    ) -> float:
+        """Return point adjustment derived from a weighted coin outcome."""
+        source_deviation = float(source_value) - 50.0
+        adjusted_probability = self.base_positive_probability
+        if self.probability_adjuster is not None:
+            adjusted_probability += self.probability_adjuster(
+                generated_values or {},
+                archetype_name,
+                age,
+            )
+        adjusted_probability = max(
+            self.min_probability,
+            min(self.max_probability, adjusted_probability),
+        )
+        positive_side = rng.random() < adjusted_probability
+        intensity = self._pick_intensity(positive_side=positive_side, rng=rng)
+        return source_deviation * intensity
 
 
 CorrelationRule = Union[StandardCorrelation, BellCurveCorrelation, CoinFlipCorrelation]
@@ -114,13 +153,7 @@ CorrelationRule = Union[StandardCorrelation, BellCurveCorrelation, CoinFlipCorre
 
 @dataclass(frozen=True)
 class ArchetypeAnchor:
-    """
-    Per-archetype multiplier applied to all correlation nudge magnitudes.
-
-    Higher values make an archetype's attributes more internally consistent.
-    Lower values introduce more chaos between correlated traits (e.g. WILDCARD).
-    Default of 1.0 leaves all nudges at their base strength.
-    """
+    """Per-archetype multiplier applied to correlation nudge magnitudes."""
 
     correlation_scale: float = 1.0
 
@@ -128,8 +161,8 @@ class ArchetypeAnchor:
 __all__ = [
     "ArchetypeAnchor",
     "BellCurveCorrelation",
-    "CORRELATION_NUDGE_SCALE",
     "CoinFlipCorrelation",
     "CorrelationRule",
+    "ProbabilityAdjuster",
     "StandardCorrelation",
 ]

@@ -860,6 +860,7 @@ def run_week(
         nominee_ids=[week.nominee_1_id, week.nominee_2_id, saved_nominee_id],
         replacement_nominee_id=week.replacement_nominee_id,
         veto_used=week.veto_used,
+        evicted_id=week.evicted_id,
         connection=connection,
     )
     evicted_houseguest.eviction_week = week.week_number
@@ -1000,13 +1001,20 @@ def run_week(
         )
 
     # Phase 10: post-eviction processing.
+    impacted_houseguest_ids: set[int] = set()
+    highest_affinity_id: int | None = None
+    highest_affinity_value = float("-inf")
     for houseguest in season.houseguests:
         if houseguest.status != HouseguestStatus.ACTIVE or houseguest.id == week.evicted_id:
             continue
         relationship = relationships.get_relationship(houseguest.id, week.evicted_id)
         if relationship is None:
             continue
-        if relationship.personal_affinity > 40.0:
+        affinity = float(relationship.personal_affinity)
+        if affinity > highest_affinity_value:
+            highest_affinity_value = affinity
+            highest_affinity_id = houseguest.id
+        if affinity > 40.0:
             apply_modifier(
                 houseguest_id=houseguest.id,
                 stat_name=AttributeName.COMPOSURE,
@@ -1015,6 +1023,17 @@ def run_week(
                 source_event_id=eviction_event.id,
                 connection=connection,
             )
+            impacted_houseguest_ids.add(houseguest.id)
+    if highest_affinity_id is not None and highest_affinity_id not in impacted_houseguest_ids:
+        # Safety valve: ensure at least one emotional-aftershock modifier per eviction.
+        apply_modifier(
+            houseguest_id=highest_affinity_id,
+            stat_name=AttributeName.COMPOSURE,
+            magnitude=-2.0,
+            duration_days=1,
+            source_event_id=eviction_event.id,
+            connection=connection,
+        )
 
     is_double = check_double_eviction(season, week, connection=connection)
     drift_summary = apply_weekly_personality_drift(

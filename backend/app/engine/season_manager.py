@@ -14,6 +14,7 @@ from backend.app.engine.aging import age_all_houseguests
 from backend.app.engine.aging import get_current_age, get_effective_attributes
 from backend.app.engine.between_seasons import process_all_between_season, resolve_all_active_showmances_after_season
 from backend.app.engine.jury_perception import build_jury_vote_tickets
+from backend.app.engine.ticket_calculations import tickets_to_probability_distribution
 from backend.app.engine.mortality import run_mortality_check_for_universe
 from backend.app.engine.probability import weighted_random_select
 from backend.app.engine.personality_drift import load_houseguest_drift_summary_map
@@ -295,6 +296,88 @@ def _derive_finale_rng(season: Season) -> Random:
     """Return deterministic RNG stream for finale resolution."""
     seed = _resolve_season_seed(season)
     return Random((seed * 1_000_003) + 999_983 + int(season.current_week))
+
+
+def _strongest_relationship_amplifier(
+    *,
+    juror: Houseguest,
+    finalist: Houseguest,
+    relationships: RelationshipNetwork,
+) -> float:
+    """
+    Return tie-break amplifier for the juror's strongest relationship factor.
+
+    Spec target: x1.5 amplifier on strongest relationship factor.
+    We map strongest signed relationship value in [-100, 100] to [0.5, 1.5].
+    """
+    relationship = relationships.get_relationship(juror.id, finalist.id)
+    if relationship is None:
+        return 1.0
+    strongest_raw = relationship.personal_affinity
+    if abs(float(relationship.trust)) > abs(float(strongest_raw)):
+        strongest_raw = relationship.trust
+    multiplier = 1.0 + ((float(strongest_raw) / 100.0) * 0.5)
+    return max(0.5, min(1.5, multiplier))
+
+
+def _resolve_jury_tie_with_last_juror(
+    *,
+    jurors: Sequence[Houseguest],
+    finalists: Sequence[Houseguest],
+    tied_finalist_ids: set[int],
+    season_id: int,
+    week_number: int,
+    relationships: RelationshipNetwork,
+    comp_wins: dict[int, int],
+    connection: sqlite3.Connection,
+    rng: Random,
+) -> tuple[int, dict[str, Any] | None]:
+    """Resolve jury tie using last-juror deciding vote with relationship amplification."""
+    tie_finalists = [finalist for finalist in finalists if finalist.id in tied_finalist_ids]
+    if len(tie_finalists) < 2 or not jurors:
+        return tie_finalists[0].id if tie_finalists else finalists[0].id, None
+
+    last_juror = max(
+        jurors,
+        key=lambda juror: (
+            int(juror.eviction_week) if juror.eviction_week is not None else -1,
+            juror.id,
+        ),
+    )
+
+    base_distribution, _ = build_jury_vote_tickets(
+        last_juror,
+        tie_finalists,
+        season_id=season_id,
+        week_number=week_number,
+        relationships=relationships,
+        comp_wins=comp_wins,
+        connection=connection,
+    )
+    adjusted_ticket_pool: dict[int, float] = {}
+    amplifiers: dict[int, float] = {}
+    for finalist_id, probability in base_distribution:
+        finalist = next(finalist for finalist in tie_finalists if finalist.id == finalist_id)
+        amplifier = _strongest_relationship_amplifier(
+            juror=last_juror,
+            finalist=finalist,
+            relationships=relationships,
+        )
+        amplifiers[finalist_id] = amplifier
+        # Probability is proportional to tickets, so this is safe to re-weight.
+        adjusted_ticket_pool[finalist_id] = max(1.0, float(probability) * 1000.0 * amplifier)
+
+    deciding_distribution = tickets_to_probability_distribution(adjusted_ticket_pool)
+    deciding_vote_id, deciding_roll = weighted_random_select(deciding_distribution, rng=rng)
+    debug_payload = {
+        "juror_id": last_juror.id,
+        "base_distribution": base_distribution,
+        "amplifiers": amplifiers,
+        "deciding_distribution": deciding_distribution,
+        "roll_value": deciding_roll,
+        "voted_for_id": deciding_vote_id,
+    }
+    return deciding_vote_id, debug_payload
 
 
 def _extract_draft_global_ids(config: Mapping[str, Any]) -> list[int]:
@@ -723,16 +806,32 @@ def run_finale(
                 }
             )
 
+        jury_tie_break: dict[str, Any] | None = None
         if not jury_tally:
             # No jury votes recorded; fall back to comp record.
             finalists_sorted = sorted(finalists, key=lambda finalist: comp_wins.get(finalist.id, 0), reverse=True)
             winner_id = finalists_sorted[0].id
         else:
-            winner_id = max(jury_tally, key=jury_tally.get)
-            if len({jury_tally.get(finalist.id, 0) for finalist in finalists}) == 1:
-                # Tie fallback: finalist with better comp record.
-                finalists_sorted = sorted(finalists, key=lambda finalist: comp_wins.get(finalist.id, 0), reverse=True)
-                winner_id = finalists_sorted[0].id
+            vote_counts = {finalist.id: jury_tally.get(finalist.id, 0) for finalist in finalists}
+            top_count = max(vote_counts.values())
+            tied_finalist_ids = {finalist_id for finalist_id, count in vote_counts.items() if count == top_count}
+            if len(tied_finalist_ids) == 1:
+                winner_id = next(iter(tied_finalist_ids))
+            else:
+                deciding_vote_id, tie_debug = _resolve_jury_tie_with_last_juror(
+                    jurors=jurors,
+                    finalists=finalists,
+                    tied_finalist_ids=tied_finalist_ids,
+                    season_id=season.id,
+                    week_number=max(1, int(season_state.current_week)),
+                    relationships=relationships,
+                    comp_wins=comp_wins,
+                    connection=connection,
+                    rng=random_generator,
+                )
+                jury_tally[deciding_vote_id] += 1
+                winner_id = deciding_vote_id
+                jury_tie_break = tie_debug
 
         runner_up_ids = [finalist.id for finalist in finalists if finalist.id != winner_id]
         runner_up_id = runner_up_ids[0] if runner_up_ids else None
@@ -800,6 +899,7 @@ def run_finale(
         "runner_up_id": runner_up_id,
         "jury_tally": dict(jury_tally),
         "jury_votes": jury_vote_rows,
+        "jury_tie_break": jury_tie_break,
     }
     if event_callback is not None:
         event_callback(

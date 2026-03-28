@@ -24,25 +24,40 @@ from backend.app.models.attributes import AttributeName
 
 def test_standard_correlation_positive_nudge() -> None:
     """Positive strength should nudge target upward when source is above midpoint."""
-    rule = StandardCorrelation(AttributeName.STRENGTH, AttributeName.ENDURANCE, strength=0.5)
+    rule = StandardCorrelation(
+        AttributeName.STRENGTH,
+        AttributeName.ENDURANCE,
+        intensity_min=0.5,
+        intensity_max=0.5,
+    )
     rng = random.Random(1)
-    nudge = rule.compute_nudge(source_deviation=1.0, rng=rng)
+    nudge = rule.compute_nudge(source_value=80.0, rng=rng)
     assert nudge > 0
 
 
 def test_standard_correlation_negative_nudge() -> None:
     """Negative strength should nudge target downward when source is above midpoint."""
-    rule = StandardCorrelation(AttributeName.EMPATHY, AttributeName.DECEPTIVENESS, strength=-0.5)
+    rule = StandardCorrelation(
+        AttributeName.EMPATHY,
+        AttributeName.DECEPTIVENESS,
+        intensity_min=-0.5,
+        intensity_max=-0.5,
+    )
     rng = random.Random(1)
-    nudge = rule.compute_nudge(source_deviation=1.0, rng=rng)
+    nudge = rule.compute_nudge(source_value=80.0, rng=rng)
     assert nudge < 0
 
 
 def test_standard_correlation_zero_deviation_no_nudge() -> None:
     """Zero deviation produces zero nudge regardless of strength."""
-    rule = StandardCorrelation(AttributeName.STRENGTH, AttributeName.ENDURANCE, strength=0.9)
+    rule = StandardCorrelation(
+        AttributeName.STRENGTH,
+        AttributeName.ENDURANCE,
+        intensity_min=0.9,
+        intensity_max=0.9,
+    )
     rng = random.Random(1)
-    assert rule.compute_nudge(source_deviation=0.0, rng=rng) == 0.0
+    assert rule.compute_nudge(source_value=50.0, rng=rng) == 0.0
 
 
 def test_bell_curve_inverts_at_extremes() -> None:
@@ -50,14 +65,16 @@ def test_bell_curve_inverts_at_extremes() -> None:
     bell = BellCurveCorrelation(
         AttributeName.INTELLIGENCE,
         AttributeName.GAME_AWARENESS,
-        strength=0.55,
-        peak_deviation=0.60,
-        zero_cross_deviation=0.85,
+        peak_center=78.0,
+        peak_width=10.0,
+        max_positive_intensity_min=0.55,
+        max_positive_intensity_max=0.55,
+        inversion_rate=0.04,
     )
     rng = random.Random(1)
-    peak_nudge = bell.compute_nudge(0.60, rng)
-    cross_nudge = bell.compute_nudge(0.85, rng)
-    extreme_nudge = bell.compute_nudge(0.95, rng)
+    peak_nudge = bell.compute_nudge(source_value=78.0, rng=rng)
+    cross_nudge = bell.compute_nudge(source_value=88.0, rng=rng)
+    extreme_nudge = bell.compute_nudge(source_value=95.0, rng=rng)
 
     assert peak_nudge > 0.0
     assert cross_nudge == pytest.approx(0.0, abs=1e-9)
@@ -66,41 +83,66 @@ def test_bell_curve_inverts_at_extremes() -> None:
 
 def test_bell_curve_weaker_at_midrange() -> None:
     """BellCurve nudge at small deviation should be weaker than StandardCorrelation."""
-    std = StandardCorrelation(AttributeName.INTELLIGENCE, AttributeName.GAME_AWARENESS, strength=0.55)
-    bell = BellCurveCorrelation(AttributeName.INTELLIGENCE, AttributeName.GAME_AWARENESS, strength=0.55)
+    std = StandardCorrelation(
+        AttributeName.INTELLIGENCE,
+        AttributeName.GAME_AWARENESS,
+        intensity_min=0.55,
+        intensity_max=0.55,
+    )
+    bell = BellCurveCorrelation(
+        AttributeName.INTELLIGENCE,
+        AttributeName.GAME_AWARENESS,
+        peak_center=78.0,
+        peak_width=10.0,
+        max_positive_intensity_min=0.55,
+        max_positive_intensity_max=0.55,
+        inversion_rate=0.04,
+    )
     rng = random.Random(1)
-    deviation = 0.3
-    assert bell.compute_nudge(deviation, rng) < std.compute_nudge(deviation, rng)
+    assert bell.compute_nudge(source_value=62.0, rng=rng) < std.compute_nudge(source_value=62.0, rng=rng)
 
 
 def test_coin_flip_below_threshold_no_nudge() -> None:
-    """CoinFlip should return 0 when source_deviation is below threshold."""
+    """CoinFlip should return 0 when source value is at midpoint (no deviation)."""
     rule = CoinFlipCorrelation(
-        AttributeName.STRENGTH, AttributeName.COMPOSURE,
-        threshold=0.70, bonus=10.0, probability=1.0,
+        AttributeName.STRENGTH,
+        AttributeName.COMPOSURE,
+        base_positive_probability=1.0,
+        positive_intensity_min=0.6,
+        positive_intensity_max=0.6,
     )
     rng = random.Random(1)
-    assert rule.compute_nudge(source_deviation=0.50, rng=rng) == 0.0
+    assert rule.compute_nudge(source_value=50.0, rng=rng) == 0.0
 
 
 def test_coin_flip_above_threshold_can_fire() -> None:
-    """CoinFlip with probability=1.0 always fires when threshold is exceeded."""
+    """CoinFlip with positive_prob=1.0 always uses positive intensity branch."""
     rule = CoinFlipCorrelation(
-        AttributeName.STRENGTH, AttributeName.COMPOSURE,
-        threshold=0.70, bonus=10.0, probability=1.0,
+        AttributeName.STRENGTH,
+        AttributeName.COMPOSURE,
+        base_positive_probability=1.0,
+        positive_intensity_min=0.5,
+        positive_intensity_max=0.5,
     )
     rng = random.Random(1)
-    assert rule.compute_nudge(source_deviation=0.80, rng=rng) == 10.0
+    assert rule.compute_nudge(source_value=80.0, rng=rng) == pytest.approx(15.0)
 
 
 def test_coin_flip_probability_zero_never_fires() -> None:
-    """CoinFlip with probability=0.0 never fires even above threshold."""
+    """CoinFlip with positive_prob=0.0 always uses the negative branch."""
     rule = CoinFlipCorrelation(
-        AttributeName.STRENGTH, AttributeName.COMPOSURE,
-        threshold=0.70, bonus=10.0, probability=0.0,
+        AttributeName.STRENGTH,
+        AttributeName.COMPOSURE,
+        base_positive_probability=0.0,
+        positive_intensity_min=0.5,
+        positive_intensity_max=0.5,
+        negative_intensity_min=-0.4,
+        negative_intensity_max=-0.4,
+        min_probability=0.0,
+        max_probability=1.0,
     )
     rng = random.Random(1)
-    assert rule.compute_nudge(source_deviation=1.0, rng=rng) == 0.0
+    assert rule.compute_nudge(source_value=80.0, rng=rng) == pytest.approx(-12.0)
 
 
 # ---------------------------------------------------------------------------

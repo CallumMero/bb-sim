@@ -10,11 +10,16 @@ from pydantic import BaseModel, Field
 class CompetitionCategory(str, Enum):
     """Competition categories used by the probability engine."""
 
+    PURE_STRENGTH = "pure_strength"
     ENDURANCE = "endurance"
     PHYSICAL = "physical"
+    OBSTACLE = "obstacle"
     MENTAL = "mental"
     SKILL = "skill"
+    ENDURANCE_MENTAL = "endurance_mental"
+    PHYSICAL_MENTAL = "physical_mental"
     SOCIAL = "social"
+    FULL_BLEND = "full_blend"
     CRAPSHOOT = "crapshoot"
 
 

@@ -10,8 +10,8 @@ import sqlite3
 from backend.app.models.attributes import AttributeName, MAX_ATTRIBUTE_VALUE, MIN_ATTRIBUTE_VALUE
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
 
-DRIFT_WEEKLY_CAP_PER_STAT: float = 2.5
-DRIFT_SEASON_CAP_PER_STAT: float = 12.0
+DRIFT_WEEKLY_CAP_PER_STAT: float = 3.0
+DRIFT_SEASON_CAP_PER_STAT: float = 15.0
 DRIFT_MIN_EFFECTIVE_DELTA: float = 0.10
 
 DRIFT_TARGET_STATS: tuple[AttributeName, ...] = (

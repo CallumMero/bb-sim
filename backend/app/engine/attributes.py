@@ -9,6 +9,7 @@ from backend.app.engine.ticket_calculations import calculate_blended_tickets
 from backend.app.engine.ticket_contexts import (
     COMPETITION_TICKET_WEIGHTS,
     CRAPSHOOT_BASE_TICKETS,
+    CRAPSHOOT_COMPOSURE_DIVISOR,
     CRAPSHOOT_COMPOSURE_MAX_BONUS,
 )
 from backend.app.models.alliance import Alliance
@@ -44,11 +45,16 @@ HIDDEN_ATTRIBUTES: set[AttributeName] = {
 REVEALABLE_ATTRIBUTES: set[AttributeName] = set(AttributeName) - VISIBLE_ATTRIBUTES - HIDDEN_ATTRIBUTES
 
 COMPETITION_CONTEXT_BY_CATEGORY: dict[CompetitionCategory, str] = {
+    CompetitionCategory.PURE_STRENGTH: "pure_strength_comp",
     CompetitionCategory.ENDURANCE: "endurance_comp",
     CompetitionCategory.PHYSICAL: "physical_comp",
+    CompetitionCategory.OBSTACLE: "obstacle_comp",
     CompetitionCategory.MENTAL: "mental_comp",
     CompetitionCategory.SKILL: "skill_comp",
+    CompetitionCategory.ENDURANCE_MENTAL: "endurance_mental_comp",
+    CompetitionCategory.PHYSICAL_MENTAL: "physical_mental_comp",
     CompetitionCategory.SOCIAL: "social_comp",
+    CompetitionCategory.FULL_BLEND: "full_blend_comp",
     CompetitionCategory.CRAPSHOOT: "crapshoot_comp",
 }
 
@@ -126,7 +132,10 @@ def get_competition_scores(
 
         if category == CompetitionCategory.CRAPSHOOT:
             composure = attribute_values[AttributeName.COMPOSURE]
-            composure_bonus = max(0.0, ((composure - 50.0) / 50.0) * CRAPSHOOT_COMPOSURE_MAX_BONUS)
+            composure_bonus = min(
+                CRAPSHOOT_COMPOSURE_MAX_BONUS,
+                max(0.0, composure / CRAPSHOOT_COMPOSURE_DIVISOR),
+            )
             base_tickets = CRAPSHOOT_BASE_TICKETS + composure_bonus
         else:
             weights = COMPETITION_TICKET_WEIGHTS[category]

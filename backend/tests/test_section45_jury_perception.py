@@ -236,3 +236,149 @@ def test_finale_uses_jury_perception_ticket_distribution_and_logs_votes(tmp_path
         distribution = json.loads(str(row["probability_distribution_json"]))
         probability_by_finalist = {int(item["houseguest_id"]): float(item["probability"]) for item in distribution}
         assert probability_by_finalist[preferred_finalist] > probability_by_finalist[other_finalist]
+
+
+def test_finale_jury_tie_uses_last_juror_deciding_vote(tmp_path: Path) -> None:
+    """A tied jury should resolve via last-juror amplified deciding vote."""
+    db_path = tmp_path / "section45_finale_tie.db"
+    season = create_season(
+        {
+            "name": "Section 45 Finale Tie",
+            "houseguest_count": 4,
+            "jury_start": 3,
+            "finale_threshold": 2,
+        },
+        db_path=db_path,
+        rng=random.Random(4581),
+    )
+
+    while True:
+        connection = get_connection(db_path=db_path)
+        try:
+            active_count = _active_count(connection, season.id)
+        finally:
+            connection.close()
+        if active_count <= 2:
+            break
+        run_next_week(season, db_path=db_path, rng=random.Random(4582 + active_count))
+
+    connection = get_connection(db_path=db_path)
+    try:
+        finalists = [
+            int(row["id"])
+            for row in connection.execute(
+                "SELECT id FROM houseguests WHERE season_id = ? AND status = 'active' ORDER BY id ASC;",
+                (season.id,),
+            ).fetchall()
+        ]
+        jurors = [
+            (int(row["id"]), int(row["eviction_week"]))
+            for row in connection.execute(
+                "SELECT id, eviction_week FROM houseguests WHERE season_id = ? AND status = 'jury' ORDER BY eviction_week ASC, id ASC;",
+                (season.id,),
+            ).fetchall()
+        ]
+    finally:
+        connection.close()
+
+    assert len(finalists) == 2
+    assert len(jurors) == 2
+    finalist_a, finalist_b = finalists
+    first_juror_id = jurors[0][0]
+    last_juror_id = jurors[-1][0]
+
+    with transaction(db_path=db_path) as connection:
+        connection.execute("DELETE FROM jury_respect WHERE season_id = ?;", (season.id,))
+        connection.execute("DELETE FROM jury_bitterness WHERE season_id = ?;", (season.id,))
+
+        # Force a 1-1 base split.
+        connection.execute(
+            """
+            INSERT INTO jury_respect (season_id, juror_id, finalist_id, respect, last_updated_week)
+            VALUES (?, ?, ?, 95, ?), (?, ?, ?, 5, ?);
+            """,
+            (
+                season.id,
+                first_juror_id,
+                finalist_a,
+                max(1, season.current_week),
+                season.id,
+                first_juror_id,
+                finalist_b,
+                max(1, season.current_week),
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO jury_bitterness (season_id, juror_id, finalist_id, bitterness, last_updated_week)
+            VALUES (?, ?, ?, 5, ?), (?, ?, ?, 95, ?);
+            """,
+            (
+                season.id,
+                first_juror_id,
+                finalist_a,
+                max(1, season.current_week),
+                season.id,
+                first_juror_id,
+                finalist_b,
+                max(1, season.current_week),
+            ),
+        )
+
+        connection.execute(
+            """
+            INSERT INTO jury_respect (season_id, juror_id, finalist_id, respect, last_updated_week)
+            VALUES (?, ?, ?, 5, ?), (?, ?, ?, 95, ?);
+            """,
+            (
+                season.id,
+                last_juror_id,
+                finalist_a,
+                max(1, season.current_week),
+                season.id,
+                last_juror_id,
+                finalist_b,
+                max(1, season.current_week),
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO jury_bitterness (season_id, juror_id, finalist_id, bitterness, last_updated_week)
+            VALUES (?, ?, ?, 95, ?), (?, ?, ?, 5, ?);
+            """,
+            (
+                season.id,
+                last_juror_id,
+                finalist_a,
+                max(1, season.current_week),
+                season.id,
+                last_juror_id,
+                finalist_b,
+                max(1, season.current_week),
+            ),
+        )
+
+        # Strengthen the deciding juror's relationship contrast.
+        connection.execute(
+            """
+            UPDATE relationships
+            SET personal_affinity = -100, trust = -100
+            WHERE season_id = ? AND houseguest_a_id = ? AND houseguest_b_id = ?;
+            """,
+            (season.id, last_juror_id, finalist_a),
+        )
+        connection.execute(
+            """
+            UPDATE relationships
+            SET personal_affinity = 100, trust = 100
+            WHERE season_id = ? AND houseguest_a_id = ? AND houseguest_b_id = ?;
+            """,
+            (season.id, last_juror_id, finalist_b),
+        )
+
+    finale_result = run_finale(season, db_path=db_path, rng=random.Random(4588))
+    tie_break = finale_result["jury_tie_break"]
+    assert tie_break is not None
+    assert int(tie_break["juror_id"]) == last_juror_id
+    assert int(tie_break["voted_for_id"]) == finalist_b
+    assert int(finale_result["winner_id"]) == finalist_b

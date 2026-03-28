@@ -6,7 +6,6 @@ from collections import defaultdict
 import sqlite3
 from typing import Sequence
 
-from backend.app.engine.probability import CONTEXT_WEIGHTS
 from backend.app.engine.ticket_calculations import apply_floor, tickets_to_probability_distribution
 from backend.app.models.attributes import AttributeName
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
@@ -46,15 +45,14 @@ def _relationship_between(
 
 def _comp_record_score(comp_wins: dict[int, int], finalist_id: int) -> float:
     """Convert competition wins to a normalized respect signal."""
-    return _clamp(float(comp_wins.get(finalist_id, 0)) * 18.0, 0.0, 100.0)
+    return _clamp(float(comp_wins.get(finalist_id, 0)) * 3.0, 0.0, 100.0)
 
 
 def _speech_quality(finalist: Houseguest) -> float:
     """Approximate finale speech quality using social/composure attributes."""
     persuasion = finalist.attributes.get(AttributeName.PERSUASION).effective_value
     charisma = finalist.attributes.get(AttributeName.CHARISMA).effective_value
-    composure = finalist.attributes.get(AttributeName.COMPOSURE).effective_value
-    return _clamp((persuasion * 0.45) + (charisma * 0.35) + (composure * 0.20), 0.0, 100.0)
+    return _clamp((persuasion * 0.65) + (charisma * 0.35), 0.0, 100.0)
 
 
 def _load_comp_wins_by_houseguest(
@@ -158,15 +156,27 @@ def initialize_jury_perception(
             strategic = (
                 _normalize_relationship_scale(relationship.strategic_assessment) if relationship is not None else 50.0
             )
-            comp_respect = _comp_record_score(comp_wins, finalist.id)
-
+            finalist_ga = finalist.attributes.get(AttributeName.GAME_AWARENESS).effective_value
+            smart_move_bonus = 0.0
+            if strategic > 50.0:
+                smart_move_bonus = 5.0 + (((strategic - 50.0) / 50.0) * 10.0)
             respect = _clamp(
-                (strategic * 0.45) + (trust * 0.25) + (comp_respect * 0.20) + 10.0,
+                30.0
+                + (finalist_ga / 5.0)
+                + _comp_record_score(comp_wins, finalist.id)
+                + smart_move_bonus,
                 JURY_RESPECT_MIN,
                 JURY_RESPECT_MAX,
             )
+
+            if affinity < 40.0:
+                bitterness_base = 50.0 + (((40.0 - affinity) / 40.0) * 20.0)
+            else:
+                bitterness_base = 10.0 + (((100.0 - affinity) / 60.0) * 15.0)
+            if relationship is not None and relationship.personal_affinity < -30.0:
+                bitterness_base += 15.0
             bitterness = _clamp(
-                ((100.0 - affinity) * 0.60) + ((100.0 - trust) * 0.30) - (juror_empathy * 0.15),
+                bitterness_base - (juror_empathy * 0.08) - (trust * 0.05),
                 JURY_BITTERNESS_MIN,
                 JURY_BITTERNESS_MAX,
             )
@@ -194,11 +204,25 @@ def apply_personality_decay(
     composure = juror.attributes.get(AttributeName.COMPOSURE).effective_value
     perceptiveness = juror.attributes.get(AttributeName.PERCEPTIVENESS).effective_value
 
-    bitterness_decay_rate = 0.04 + (((empathy * 0.60) + (composure * 0.40)) / 100.0) * 0.10
-    decayed_bitterness = bitterness * (1.0 - bitterness_decay_rate)
+    if empathy > 65.0:
+        bitterness_decay_points = 5.0 + (((empathy - 65.0) / 35.0) * 3.0)
+    elif empathy < 35.0:
+        bitterness_decay_points = 1.0 + (((35.0 - empathy) / 35.0) * 2.0)
+    else:
+        bitterness_decay_points = 3.0 + (((empathy - 35.0) / 30.0) * 2.0)
 
-    respect_reversion_rate = 0.02 + ((perceptiveness / 100.0) * 0.04)
-    decayed_respect = respect - ((respect - 50.0) * respect_reversion_rate)
+    if composure > 65.0:
+        bitterness_decay_points += 1.0
+    elif composure < 35.0:
+        bitterness_decay_points -= 1.0
+    bitterness_decay_points = max(0.0, bitterness_decay_points)
+    decayed_bitterness = max(0.0, bitterness - bitterness_decay_points)
+
+    respect_reversion_points = 2.0 + ((perceptiveness / 100.0) * 3.0)
+    if respect > 50.0:
+        decayed_respect = max(50.0, respect - respect_reversion_points)
+    else:
+        decayed_respect = min(50.0, respect + respect_reversion_points)
     return decayed_respect, decayed_bitterness
 
 
@@ -399,7 +423,6 @@ def build_jury_vote_tickets(
         connection=connection,
     )
 
-    weights = CONTEXT_WEIGHTS["jury_vote"]
     ticket_pool: dict[int, float] = {}
     factor_debug: dict[int, dict[str, float]] = {}
     for finalist in finalists:
@@ -412,24 +435,41 @@ def build_jury_vote_tickets(
         relationship = _relationship_between(network, juror.id, finalist.id)
         if relationship is None:
             emotional_bond = 50.0
+            decayed_pa = 0.0
         else:
             emotional_bond = (
                 _normalize_relationship_scale(relationship.personal_affinity)
                 + _normalize_relationship_scale(relationship.trust)
             ) / 2.0
+            decayed_pa = relationship.personal_affinity * 0.70
+
+        speech_quality = _speech_quality(finalist)
+        juror_perceptiveness = juror.attributes.get(AttributeName.PERCEPTIVENESS).effective_value
+        speech_delta = speech_quality - juror_perceptiveness
+        if speech_delta >= 15.0:
+            speech_multiplier = 1.10 + (min(1.0, (speech_delta - 15.0) / 35.0) * 0.20)
+        elif speech_delta <= -15.0:
+            speech_multiplier = 0.95 - (min(1.0, (-speech_delta - 15.0) / 35.0) * 0.10)
+        else:
+            speech_multiplier = 1.0 + (speech_delta / 300.0)
 
         factors = {
             "gameplay_respect": respect,
             "resentment_inverse": 100.0 - bitterness,
             "emotional_bond": emotional_bond,
-            "comp_record_respect": _comp_record_score(comp_wins, finalist.id),
-            "speech_quality": _speech_quality(finalist),
+            "decayed_pa": decayed_pa,
+            "speech_quality": speech_quality,
+            "speech_multiplier": speech_multiplier,
         }
-        weighted_score = sum(float(weights[key]) * factors[key] for key in factors)
-        ticket_pool[finalist.id] = max(1.0, weighted_score)
+        tickets = 50.0
+        tickets *= 1.0 + (respect / 60.0)
+        tickets *= max(0.05, 1.0 - (bitterness / 140.0))
+        tickets *= 1.0 + (decayed_pa / 200.0)
+        tickets *= speech_multiplier
+        ticket_pool[finalist.id] = max(1.0, tickets)
         factor_debug[finalist.id] = factors
 
-    floored = apply_floor(ticket_pool, floor_percentage=0.02, absolute_min=1.0)
+    floored = apply_floor(ticket_pool, floor_percentage=0.02, absolute_min=3.0)
     distribution = tickets_to_probability_distribution(floored)
     return distribution, factor_debug
 

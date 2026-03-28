@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import exp
 from random import Random
 import sqlite3
 from typing import Mapping, Sequence
@@ -10,9 +11,21 @@ from typing import Mapping, Sequence
 from backend.app.engine.attributes import get_vote_scores
 from backend.app.engine.ticket_calculations import apply_floor, tickets_to_probability_distribution
 from backend.app.engine.ticket_contexts import (
+    ALLIANCE_DIRECTIVE_MULTIPLIER_MAX,
+    ALLIANCE_DIRECTIVE_MULTIPLIER_MIN,
+    ALLIANCE_VOTE_PROTECTION_MULTIPLIER_MAX,
+    ALLIANCE_VOTE_PROTECTION_MULTIPLIER_MIN,
     CAMPAIGN_STRENGTH_WEIGHTS,
+    CHARISMA_SYMPATHY_MULTIPLIER,
+    CHARISMA_SYMPATHY_THRESHOLD,
     HINKY_BASE_RATE,
+    HINKY_HIGH_COMPOSURE_REDUCTION,
+    HINKY_HIGH_RISK_BONUS,
+    HINKY_LOPSIDED_BONUS,
+    HINKY_LOW_LOYALTY_BONUS,
     HINKY_MAX_RATE,
+    HOH_PRESSURE_MULTIPLIER_MAX,
+    HOH_PRESSURE_MULTIPLIER_MIN,
     VOTE_ABSOLUTE_MIN_TICKETS,
     VOTE_BUCKET_BASE_TICKETS,
     VOTE_FLOOR_PERCENTAGE,
@@ -181,20 +194,49 @@ def calculate_vote_probability(
     )
 
     # Better campaigns reduce eviction pressure for that nominee.
-    tickets_a *= 1.0 - (campaign_a * 0.40)
-    tickets_b *= 1.0 - (campaign_b * 0.40)
+    tickets_a *= 1.15 - (campaign_a * 0.45)
+    tickets_b *= 1.15 - (campaign_b * 0.45)
+
+    if nominee_a.attributes.get(AttributeName.CHARISMA).effective_value > CHARISMA_SYMPATHY_THRESHOLD:
+        tickets_a *= CHARISMA_SYMPATHY_MULTIPLIER
+    if nominee_b.attributes.get(AttributeName.CHARISMA).effective_value > CHARISMA_SYMPATHY_THRESHOLD:
+        tickets_b *= CHARISMA_SYMPATHY_MULTIPLIER
 
     # Alliance directives reduce pressure against ally nominees.
     if _shares_active_alliance(voter.id, nominee_a.id, alliances) and not _shares_active_alliance(
         voter.id, nominee_b.id, alliances
     ):
-        tickets_a *= 0.70
-        tickets_b *= 1.15
+        loyalty = voter.attributes.get(AttributeName.LOYALTY).effective_value / 100.0
+        protection = ALLIANCE_VOTE_PROTECTION_MULTIPLIER_MAX - (
+            (ALLIANCE_VOTE_PROTECTION_MULTIPLIER_MAX - ALLIANCE_VOTE_PROTECTION_MULTIPLIER_MIN) * loyalty
+        )
+        directive = ALLIANCE_DIRECTIVE_MULTIPLIER_MIN + (
+            (ALLIANCE_DIRECTIVE_MULTIPLIER_MAX - ALLIANCE_DIRECTIVE_MULTIPLIER_MIN) * loyalty
+        )
+        tickets_a *= protection
+        tickets_b *= directive
     elif _shares_active_alliance(voter.id, nominee_b.id, alliances) and not _shares_active_alliance(
         voter.id, nominee_a.id, alliances
     ):
-        tickets_b *= 0.70
-        tickets_a *= 1.15
+        loyalty = voter.attributes.get(AttributeName.LOYALTY).effective_value / 100.0
+        protection = ALLIANCE_VOTE_PROTECTION_MULTIPLIER_MAX - (
+            (ALLIANCE_VOTE_PROTECTION_MULTIPLIER_MAX - ALLIANCE_VOTE_PROTECTION_MULTIPLIER_MIN) * loyalty
+        )
+        directive = ALLIANCE_DIRECTIVE_MULTIPLIER_MIN + (
+            (ALLIANCE_DIRECTIVE_MULTIPLIER_MAX - ALLIANCE_DIRECTIVE_MULTIPLIER_MIN) * loyalty
+        )
+        tickets_b *= protection
+        tickets_a *= directive
+
+    # Mild HoH-pressure analogue via strategic passivity (lower GA means more sway).
+    voter_game_awareness = voter.attributes.get(AttributeName.GAME_AWARENESS).effective_value / 100.0
+    hoh_pressure = HOH_PRESSURE_MULTIPLIER_MIN + (
+        (HOH_PRESSURE_MULTIPLIER_MAX - HOH_PRESSURE_MULTIPLIER_MIN) * (1.0 - voter_game_awareness)
+    )
+    if tickets_a > tickets_b:
+        tickets_a *= hoh_pressure
+    else:
+        tickets_b *= hoh_pressure
 
     distribution = tickets_to_probability_distribution(
         apply_floor(
@@ -210,41 +252,50 @@ def calculate_vote_probability(
     return lookup[nominee_a.id], lookup[nominee_b.id]
 
 
-def _hinky_probability(voter: Houseguest) -> float:
+def _hinky_probability(voter: Houseguest, *, lopsided_vote: bool) -> float:
     """Return capped hinky-vote probability for one voter."""
     risk_tolerance = voter.attributes.get(AttributeName.RISK_TOLERANCE).effective_value
-    deceptiveness = voter.attributes.get(AttributeName.DECEPTIVENESS).effective_value
-    game_awareness = voter.attributes.get(AttributeName.GAME_AWARENESS).effective_value
     loyalty = voter.attributes.get(AttributeName.LOYALTY).effective_value
+    composure = voter.attributes.get(AttributeName.COMPOSURE).effective_value
 
-    modifier = 0.0
-    modifier += max(0.0, (risk_tolerance - 50.0) / 100.0) * 0.05
-    modifier += max(0.0, (deceptiveness - 50.0) / 100.0) * 0.04
-    modifier += max(0.0, (game_awareness - 50.0) / 100.0) * 0.03
-    modifier -= max(0.0, (loyalty - 50.0) / 100.0) * 0.04
-    return max(0.0, min(HINKY_MAX_RATE, HINKY_BASE_RATE + modifier))
+    positive_bonus = 0.0
+    if loyalty < 35.0:
+        positive_bonus += HINKY_LOW_LOYALTY_BONUS
+    if risk_tolerance > 70.0:
+        positive_bonus += HINKY_HIGH_RISK_BONUS
+    if lopsided_vote:
+        positive_bonus += HINKY_LOPSIDED_BONUS
+
+    negative_bonus = 0.0
+    if composure > 70.0:
+        negative_bonus -= HINKY_HIGH_COMPOSURE_REDUCTION
+
+    base = HINKY_BASE_RATE + negative_bonus
+    if positive_bonus <= 0.0:
+        return max(0.0, min(HINKY_MAX_RATE, base))
+
+    max_bonus = max(0.0, HINKY_MAX_RATE - HINKY_BASE_RATE)
+    if max_bonus <= 0.0:
+        return max(0.0, min(HINKY_MAX_RATE, base))
+    diminished_bonus = max_bonus * (1.0 - exp(-positive_bonus / max_bonus))
+    return max(0.0, min(HINKY_MAX_RATE, base + diminished_bonus))
 
 
 def _resolve_hinky_override(
     voter: Houseguest,
+    voted_to_evict_id: int,
     nominee_a: Houseguest,
     nominee_b: Houseguest,
-    alliances: Sequence[Alliance] | None,
+    probability_evict_a: float,
+    probability_evict_b: float,
     *,
     rng: Random,
 ) -> int | None:
     """Return a forced hinky vote target id or None."""
-    shares_a = _shares_active_alliance(voter.id, nominee_a.id, alliances)
-    shares_b = _shares_active_alliance(voter.id, nominee_b.id, alliances)
-    if shares_a == shares_b:
+    lopsided_vote = abs(probability_evict_a - probability_evict_b) >= 0.45
+    if rng.random() > _hinky_probability(voter, lopsided_vote=lopsided_vote):
         return None
-
-    if rng.random() > _hinky_probability(voter):
-        return None
-
-    if shares_a:
-        return nominee_a.id
-    return nominee_b.id
+    return nominee_b.id if voted_to_evict_id == nominee_a.id else nominee_a.id
 
 
 def cast_vote(
@@ -274,9 +325,11 @@ def cast_vote(
 
     hinky_override = _resolve_hinky_override(
         voter,
+        voted_to_evict_id,
         nominee_a,
         nominee_b,
-        alliances,
+        probability_evict_a,
+        probability_evict_b,
         rng=rng,
     )
     if hinky_override is not None and hinky_override != voted_to_evict_id:

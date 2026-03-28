@@ -12,10 +12,10 @@ from backend.app.models.alliance import AllianceFractureOutcome
 from backend.app.models.relationship import Relationship, RelationshipNetwork
 
 FRACTURE_OUTCOME_BASE_WEIGHTS: dict[AllianceFractureOutcome, float] = {
-    AllianceFractureOutcome.DEPARTURE: 0.45,
-    AllianceFractureOutcome.SUBGROUP_SPLIT: 0.20,
-    AllianceFractureOutcome.DISSOLUTION: 0.20,
-    AllianceFractureOutcome.CONFRONTATION: 0.15,
+    AllianceFractureOutcome.DEPARTURE: 0.40,
+    AllianceFractureOutcome.SUBGROUP_SPLIT: 0.35,
+    AllianceFractureOutcome.DISSOLUTION: 0.15,
+    AllianceFractureOutcome.CONFRONTATION: 0.10,
 }
 
 
@@ -72,29 +72,18 @@ def calculate_alliance_integrity(
     member_ids: Sequence[int],
     relationships: RelationshipNetwork | Sequence[Relationship],
 ) -> float:
-    """Calculate integrity from trust structure (mean + variance) and strategic cohesion."""
+    """Calculate integrity as average trust minus variance pressure."""
     if len(member_ids) < 2:
         return 0.0
 
     network = _as_network(relationships)
     mutual_trust_raw = _mutual_scores(member_ids, network, field="trust")
-    mutual_strategic_raw = _mutual_scores(member_ids, network, field="strategic_assessment")
-
     trust_scores = [_normalize_relationship_scale(value) for value in mutual_trust_raw]
-    strategic_scores = [_normalize_relationship_scale(value) for value in mutual_strategic_raw]
     mean_trust = _average(trust_scores)
-    mean_strategic = _average(strategic_scores)
 
-    # High variance means brittle cohesion even if the average is acceptable.
     variance = _average([(score - mean_trust) ** 2 for score in trust_scores]) if len(trust_scores) > 1 else 0.0
     std_dev = sqrt(variance)
-    variance_penalty_score = 100.0 - _clamp(std_dev * 2.2, 0.0, 100.0)
-
-    integrity = (
-        (mean_trust * 0.60)
-        + (mean_strategic * 0.25)
-        + (variance_penalty_score * 0.15)
-    )
+    integrity = mean_trust - (std_dev * 2.0)
     return _clamp(integrity, 0.0, 100.0)
 
 
@@ -103,12 +92,26 @@ def calculate_fracture_risk(
     integrity: float,
     secrecy: float,
     member_count: int,
+    vote_betrayal: bool = False,
+    side_alliance_exposed: bool = False,
+    high_threat_member: bool = False,
+    alliance_exposed: bool = False,
+    major_argument: bool = False,
 ) -> float:
-    """Calculate per-check fracture risk in [0, 1] from integrity-first factors."""
-    integrity_factor = (100.0 - _clamp(integrity, 0.0, 100.0)) / 100.0
-    secrecy_factor = 1.0 - (_clamp(secrecy, 0.0, 100.0) / 100.0)
-    size_factor = _clamp((max(0, int(member_count) - 2) * 0.02), 0.0, 0.10)
-    risk = (integrity_factor * 0.78) + (secrecy_factor * 0.12) + size_factor
+    """Calculate per-check fracture risk in [0, 1] using spec baseline + triggers."""
+    del secrecy, member_count
+    normalized_integrity = _clamp(integrity, 0.0, 100.0)
+    risk = max(0.0, (50.0 - normalized_integrity) / 100.0)
+    if vote_betrayal:
+        risk += 0.15
+    if side_alliance_exposed:
+        risk += 0.20
+    if high_threat_member:
+        risk += 0.10
+    if alliance_exposed:
+        risk += 0.10
+    if major_argument:
+        risk += 0.12
     return _clamp(risk, 0.0, 0.95)
 
 

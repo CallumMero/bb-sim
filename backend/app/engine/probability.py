@@ -17,35 +17,49 @@ WeightKey = AttributeName | str
 
 
 CONTEXT_WEIGHTS: dict[str, Mapping[WeightKey, float]] = {
+    "pure_strength_comp": {
+        AttributeName.STRENGTH: 1.0,
+    },
     "endurance_comp": {
-        AttributeName.ENDURANCE: 0.40,
-        AttributeName.STAMINA: 0.25,
-        AttributeName.COMPOSURE: 0.20,
-        AttributeName.FOCUS: 0.15,
+        AttributeName.ENDURANCE: 1.0,
     },
     "physical_comp": {
-        AttributeName.STRENGTH: 0.30,
-        AttributeName.AGILITY: 0.30,
-        AttributeName.ENDURANCE: 0.20,
-        AttributeName.FOCUS: 0.20,
+        AttributeName.STRENGTH: 0.50,
+        AttributeName.AGILITY: 0.50,
+    },
+    "obstacle_comp": {
+        AttributeName.STRENGTH: 0.50,
+        AttributeName.AGILITY: 0.50,
     },
     "mental_comp": {
-        AttributeName.INTELLIGENCE: 0.35,
-        AttributeName.MEMORY: 0.30,
-        AttributeName.FOCUS: 0.25,
-        AttributeName.CREATIVITY: 0.10,
+        AttributeName.INTELLIGENCE: 0.55,
+        AttributeName.MEMORY: 0.45,
     },
     "skill_comp": {
-        AttributeName.FOCUS: 0.35,
-        AttributeName.AGILITY: 0.25,
+        AttributeName.FOCUS: 0.40,
+        AttributeName.AGILITY: 0.35,
         AttributeName.COMPOSURE: 0.25,
-        AttributeName.STAMINA: 0.15,
+    },
+    "endurance_mental_comp": {
+        AttributeName.ENDURANCE: 0.60,
+        AttributeName.INTELLIGENCE: 0.40,
+    },
+    "physical_mental_comp": {
+        AttributeName.STRENGTH: 0.40,
+        AttributeName.AGILITY: 0.25,
+        AttributeName.INTELLIGENCE: 0.35,
     },
     "social_comp": {
-        AttributeName.CHARISMA: 0.30,
-        AttributeName.PERSUASION: 0.30,
-        AttributeName.DECEPTIVENESS: 0.20,
-        AttributeName.EMPATHY: 0.20,
+        AttributeName.CHARISMA: 0.45,
+        AttributeName.PERSUASION: 0.55,
+    },
+    "full_blend_comp": {
+        AttributeName.STRENGTH: 0.20,
+        AttributeName.ENDURANCE: 0.20,
+        AttributeName.AGILITY: 0.15,
+        AttributeName.INTELLIGENCE: 0.20,
+        AttributeName.FOCUS: 0.15,
+        AttributeName.COMPOSURE: 0.10,
     },
     "crapshoot_comp": {
         "flat_random": 0.90,

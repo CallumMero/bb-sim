@@ -5,22 +5,25 @@ from __future__ import annotations
 from collections.abc import Sequence
 import sqlite3
 
+from backend.app.models.attributes import AttributeName
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
 
 THREAT_HEAT_MIN: float = 0.0
 THREAT_HEAT_MAX: float = 100.0
 
-HOH_WIN_HEAT_GAIN: float = 9.0
-VETO_WIN_HEAT_GAIN: float = 6.0
-NOMINATION_HEAT_GAIN: float = 4.0
-REPLACEMENT_NOMINATION_EXTRA_GAIN: float = 2.0
-HOH_REPLACEMENT_BIG_MOVE_GAIN: float = 3.0
+THREAT_HEAT_COMP_WIN_BASE: float = 5.0
+THREAT_HEAT_WIN_HOH: float = 6.0
+THREAT_HEAT_STREAK_EXPONENT: float = 1.6
+THREAT_HEAT_STREAK_RESET_WEEKS: int = 2
+THREAT_HEAT_SURVIVE_BLOCK: float = 4.0
+THREAT_HEAT_BIG_MOVE_MIN: float = 8.0
+THREAT_HEAT_BIG_MOVE_MAX: float = 12.0
 
-VISIBLE_WEEK_DECAY: float = 1.0
-QUIET_WEEK_DECAY: float = 4.0
-
-STREAK_BONUS_PER_WIN: float = 2.0
-STREAK_BONUS_MAX: float = 8.0
+THREAT_HEAT_WEEKLY_DECAY: float = 5.0
+THREAT_HEAT_ACCELERATED_DECAY_WEEKS: int = 3
+THREAT_HEAT_ACCELERATED_DECAY: float = 10.0
+THREAT_HEAT_HIGH_GA_DECAY_BONUS_MIN: float = 0.20
+THREAT_HEAT_HIGH_GA_DECAY_BONUS_MAX: float = 0.40
 
 
 def clamp_heat(value: float) -> float:
@@ -33,9 +36,25 @@ def apply_heat_delta(current_heat: float, delta: float) -> float:
     return clamp_heat(float(current_heat) + float(delta))
 
 
-def decay_threat_heat(current_heat: float, *, quiet_week: bool) -> float:
-    """Apply one week of threat-heat decay."""
-    decay_amount = QUIET_WEEK_DECAY if quiet_week else VISIBLE_WEEK_DECAY
+def decay_threat_heat(
+    current_heat: float,
+    *,
+    quiet_week: bool,
+    quiet_weeks_in_row: int = 0,
+    game_awareness: float | None = None,
+) -> float:
+    """Apply one week of threat-heat decay with accelerated/GA-aware logic."""
+    if not quiet_week:
+        return clamp_heat(current_heat)
+    decay_amount = THREAT_HEAT_WEEKLY_DECAY
+    if quiet_weeks_in_row >= THREAT_HEAT_ACCELERATED_DECAY_WEEKS:
+        decay_amount = THREAT_HEAT_ACCELERATED_DECAY
+    if game_awareness is not None and game_awareness > 65.0:
+        lay_low_strength = min(1.0, (game_awareness - 65.0) / 35.0)
+        decay_bonus = THREAT_HEAT_HIGH_GA_DECAY_BONUS_MIN + (
+            (THREAT_HEAT_HIGH_GA_DECAY_BONUS_MAX - THREAT_HEAT_HIGH_GA_DECAY_BONUS_MIN) * lay_low_strength
+        )
+        decay_amount *= 1.0 + decay_bonus
     return clamp_heat(float(current_heat) - decay_amount)
 
 
@@ -46,34 +65,35 @@ def update_winning_streak(
     current_week: int,
 ) -> tuple[int, int]:
     """Return updated streak and last-win week after a competition win."""
-    if streak_last_win_week is not None and (current_week - streak_last_win_week) == 1:
+    if (
+        streak_last_win_week is not None
+        and (current_week - streak_last_win_week) <= THREAT_HEAT_STREAK_RESET_WEEKS
+    ):
         new_streak = max(1, int(winning_streak) + 1)
     else:
         new_streak = 1
     return new_streak, current_week
 
 
-def reset_winning_streak() -> int:
-    """Return streak reset value for non-winning weeks."""
-    return 0
+def reset_winning_streak(
+    *,
+    winning_streak: int,
+    streak_last_win_week: int | None,
+    current_week: int,
+) -> int:
+    """Return streak value for non-winning weeks with 2-week reset window."""
+    if streak_last_win_week is None:
+        return 0
+    if (current_week - streak_last_win_week) >= THREAT_HEAT_STREAK_RESET_WEEKS:
+        return 0
+    return int(winning_streak)
 
 
 def competition_win_heat_delta(*, is_hoh: bool, resulting_streak: int) -> float:
     """Return heat gain from a competition win, including streak bonus."""
-    base_gain = HOH_WIN_HEAT_GAIN if is_hoh else VETO_WIN_HEAT_GAIN
-    streak_bonus = min(
-        STREAK_BONUS_MAX,
-        max(0, int(resulting_streak) - 1) * STREAK_BONUS_PER_WIN,
-    )
-    return base_gain + streak_bonus
-
-
-def nomination_visibility_heat_delta(*, is_replacement_nominee: bool) -> float:
-    """Return nomination visibility heat gain for a nominee."""
-    delta = NOMINATION_HEAT_GAIN
-    if is_replacement_nominee:
-        delta += REPLACEMENT_NOMINATION_EXTRA_GAIN
-    return delta
+    base_gain = THREAT_HEAT_WIN_HOH if is_hoh else THREAT_HEAT_COMP_WIN_BASE
+    streak = max(1, int(resulting_streak))
+    return base_gain * (THREAT_HEAT_STREAK_EXPONENT ** (streak - 1))
 
 
 def nomination_heat_multiplier(
@@ -82,9 +102,8 @@ def nomination_heat_multiplier(
     hoh_game_awareness: float,
 ) -> float:
     """Return nomination-ticket multiplier from perceived public threat."""
-    heat_factor = clamp_heat(threat_heat) / 100.0
-    awareness_factor = max(0.0, min(1.0, (float(hoh_game_awareness) - 30.0) / 70.0))
-    return 1.0 + (heat_factor * awareness_factor * 0.75)
+    del hoh_game_awareness
+    return 1.0 + (clamp_heat(threat_heat) / 80.0)
 
 
 def voting_heat_multiplier(
@@ -94,11 +113,8 @@ def voting_heat_multiplier(
     voter_perceptiveness: float,
 ) -> float:
     """Return eviction-ticket multiplier from a nominee's threat heat."""
-    heat_factor = clamp_heat(threat_heat) / 100.0
-    game_awareness = max(0.0, min(100.0, float(voter_game_awareness)))
-    perceptiveness = max(0.0, min(100.0, float(voter_perceptiveness)))
-    sensitivity = ((game_awareness * 0.60) + (perceptiveness * 0.40)) / 100.0
-    return 1.0 + (heat_factor * sensitivity * 0.60)
+    del voter_game_awareness, voter_perceptiveness
+    return 1.0 + (clamp_heat(threat_heat) / 150.0)
 
 
 def alliance_formation_heat_multiplier(member_heats: Sequence[float]) -> float:
@@ -107,10 +123,10 @@ def alliance_formation_heat_multiplier(member_heats: Sequence[float]) -> float:
         return 1.0
     normalized = [clamp_heat(value) for value in member_heats]
     average_heat = sum(normalized) / len(normalized)
-    if average_heat <= 25.0:
+    if average_heat < 60.0:
         return 1.0
-    penalty = ((average_heat - 25.0) / 75.0) * 0.45
-    return max(0.55, 1.0 - penalty)
+    penalty = min(0.50, average_heat / 200.0)
+    return max(0.50, 1.0 - penalty)
 
 
 def persist_houseguest_threat_state(connection: sqlite3.Connection, houseguest: Houseguest) -> None:
@@ -141,6 +157,7 @@ def update_threat_heat_for_week(
     nominee_ids: Sequence[int | None],
     replacement_nominee_id: int | None = None,
     veto_used: bool = False,
+    evicted_id: int | None = None,
     connection: sqlite3.Connection | None = None,
 ) -> dict[int, float]:
     """Apply weekly threat-heat updates/decay and optionally persist to DB."""
@@ -153,11 +170,10 @@ def update_threat_heat_for_week(
     if veto_winner_id is not None:
         winner_ids.add(int(veto_winner_id))
 
-    nomination_visibility_ids = {int(houseguest_id) for houseguest_id in nominee_ids if houseguest_id is not None}
-    if replacement_nominee_id is not None:
-        nomination_visibility_ids.add(int(replacement_nominee_id))
+    nominee_id_set = {int(houseguest_id) for houseguest_id in nominee_ids if houseguest_id is not None}
+    surviving_nominee_ids = {houseguest_id for houseguest_id in nominee_id_set if houseguest_id != evicted_id}
 
-    visible_ids = set(nomination_visibility_ids)
+    visible_ids = set(nominee_id_set)
     visible_ids.update(winner_ids)
     if hoh_id is not None:
         visible_ids.add(int(hoh_id))
@@ -181,12 +197,16 @@ def update_threat_heat_for_week(
                 competition_win_heat_delta(is_hoh=houseguest.id == hoh_id, resulting_streak=streak),
             )
         else:
-            houseguest.winning_streak = reset_winning_streak()
+            houseguest.winning_streak = reset_winning_streak(
+                winning_streak=houseguest.winning_streak,
+                streak_last_win_week=houseguest.streak_last_win_week,
+                current_week=week_number,
+            )
 
-        if houseguest.id in nomination_visibility_ids:
+        if houseguest.id in surviving_nominee_ids:
             houseguest.threat_heat = apply_heat_delta(
                 houseguest.threat_heat,
-                nomination_visibility_heat_delta(is_replacement_nominee=houseguest.id == replacement_nominee_id),
+                THREAT_HEAT_SURVIVE_BLOCK,
             )
 
         if (
@@ -195,14 +215,21 @@ def update_threat_heat_for_week(
             and hoh_id is not None
             and houseguest.id == hoh_id
         ):
+            big_move_gain = (THREAT_HEAT_BIG_MOVE_MIN + THREAT_HEAT_BIG_MOVE_MAX) / 2.0
             houseguest.threat_heat = apply_heat_delta(
                 houseguest.threat_heat,
-                HOH_REPLACEMENT_BIG_MOVE_GAIN,
+                big_move_gain,
             )
 
+        quiet_weeks_in_row = 0
+        if houseguest.streak_last_win_week is not None and houseguest.id not in visible_ids:
+            quiet_weeks_in_row = max(0, week_number - houseguest.streak_last_win_week)
+        game_awareness = houseguest.attributes.get(AttributeName.GAME_AWARENESS).effective_value
         houseguest.threat_heat = decay_threat_heat(
             houseguest.threat_heat,
             quiet_week=houseguest.id not in visible_ids,
+            quiet_weeks_in_row=quiet_weeks_in_row,
+            game_awareness=game_awareness,
         )
         updated_heat[houseguest.id] = houseguest.threat_heat
 
@@ -219,7 +246,6 @@ __all__ = [
     "competition_win_heat_delta",
     "decay_threat_heat",
     "nomination_heat_multiplier",
-    "nomination_visibility_heat_delta",
     "persist_houseguest_threat_state",
     "reset_winning_streak",
     "update_threat_heat_for_week",

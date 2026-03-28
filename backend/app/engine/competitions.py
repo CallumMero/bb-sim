@@ -14,6 +14,7 @@ from backend.app.engine.ticket_calculations import (
     resolve_outcome,
     tickets_to_probability_distribution,
 )
+from backend.app.models.attributes import AttributeName
 from backend.app.models.competition import Competition, CompetitionCategory, CompetitionEntry, CompetitionType
 from backend.app.models.event import Event, EventType
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
@@ -195,6 +196,41 @@ def _insert_competition_entries(
         )
 
 
+def _apply_exact_tie_break_adjustments(
+    ticket_pool: dict[int, float],
+    competitors: Sequence[Houseguest],
+    *,
+    rng: Random,
+) -> dict[int, float]:
+    """
+    Break exact ticket ties with spec tiebreakers:
+    1) higher composure, 2) higher focus, 3) random.
+    """
+    competitor_by_id = {houseguest.id: houseguest for houseguest in competitors}
+    grouped_by_value: dict[float, list[int]] = {}
+    for houseguest_id, tickets in ticket_pool.items():
+        grouped_by_value.setdefault(round(float(tickets), 8), []).append(houseguest_id)
+
+    adjusted_pool = dict(ticket_pool)
+    for tied_ids in grouped_by_value.values():
+        if len(tied_ids) <= 1:
+            continue
+        shuffled = list(tied_ids)
+        rng.shuffle(shuffled)
+        ranked = sorted(
+            shuffled,
+            key=lambda houseguest_id: (
+                competitor_by_id[houseguest_id].attributes.get(AttributeName.COMPOSURE).effective_value,
+                competitor_by_id[houseguest_id].attributes.get(AttributeName.FOCUS).effective_value,
+            ),
+            reverse=True,
+        )
+        count = len(ranked)
+        for index, houseguest_id in enumerate(ranked, start=1):
+            adjusted_pool[houseguest_id] += (count - index + 1) * 1e-6
+    return adjusted_pool
+
+
 def resolve_competition(
     competitors: Sequence[Houseguest],
     category: CompetitionCategory,
@@ -221,6 +257,11 @@ def resolve_competition(
         base_ticket_pool,
         floor_percentage=minimum_floor,
         absolute_min=3.0,
+    )
+    floored_ticket_pool = _apply_exact_tie_break_adjustments(
+        floored_ticket_pool,
+        competitors,
+        rng=rng,
     )
     probability_distribution = tickets_to_probability_distribution(floored_ticket_pool)
     winner_id, roll_value = resolve_outcome(probability_distribution, rng=rng)
