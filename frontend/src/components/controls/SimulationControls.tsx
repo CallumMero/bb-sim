@@ -22,6 +22,7 @@ interface SimulationControlsProps {
 export function SimulationControls({ seasonId, currentPhase, currentDay }: SimulationControlsProps) {
   const [skipCount, setSkipCount] = useState(2);
   const [requestInFlight, setRequestInFlight] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const loadSeason = useSeasonStore((state) => state.loadSeason);
   const autoAdvanceEnabled = useSimulationStore((state) => state.autoAdvanceEnabled);
   const autoAdvanceDelaySeconds = useSimulationStore((state) => state.autoAdvanceDelaySeconds);
@@ -32,18 +33,29 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
   const setWheelAnimationEnabled = useSimulationStore((state) => state.setWheelAnimationEnabled);
   const setRunning = useSimulationStore((state) => state.setRunning);
 
+  const parseBoundedInteger = (rawValue: string, min: number, max: number): number => {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) {
+      return min;
+    }
+    const normalized = Math.trunc(parsed);
+    return Math.max(min, Math.min(max, normalized));
+  };
+
   const runAction = useCallback(async (runner: () => Promise<unknown>): Promise<void> => {
     if (seasonId === null || requestInFlight || running) {
       return;
     }
     setRequestInFlight(true);
     setRunning(true);
+    setActionError(null);
     try {
       await runner();
       await loadSeason(seasonId);
-    } catch {
-      setRunning(false);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Failed to apply simulation action.");
     } finally {
+      setRunning(false);
       setRequestInFlight(false);
     }
   }, [loadSeason, requestInFlight, running, seasonId, setRunning]);
@@ -62,13 +74,41 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
     <div className="space-y-3">
       <PacingButtons
         disabled={requestInFlight || seasonId === null || running}
-        onNextEvent={() => void runAction(() => pacingNextEvent(seasonId!))}
-        onNextCompetition={() => void runAction(() => pacingNextCompetition(seasonId!))}
-        onNextCeremony={() => void runAction(() => pacingNextCeremony(seasonId!))}
-        onEndDay={() => void runAction(() => pacingEndDay(seasonId!))}
-        onEndWeek={() => void runAction(() => pacingEndWeek(seasonId!))}
-        onSkipWeeks={() => void runAction(() => pacingSkipWeeks(seasonId!, skipCount))}
-        onEndSeason={() => void runAction(() => pacingEndSeason(seasonId!))}
+        onNextEvent={() => {
+          if (seasonId !== null) {
+            void runAction(() => pacingNextEvent(seasonId));
+          }
+        }}
+        onNextCompetition={() => {
+          if (seasonId !== null) {
+            void runAction(() => pacingNextCompetition(seasonId));
+          }
+        }}
+        onNextCeremony={() => {
+          if (seasonId !== null) {
+            void runAction(() => pacingNextCeremony(seasonId));
+          }
+        }}
+        onEndDay={() => {
+          if (seasonId !== null) {
+            void runAction(() => pacingEndDay(seasonId));
+          }
+        }}
+        onEndWeek={() => {
+          if (seasonId !== null) {
+            void runAction(() => pacingEndWeek(seasonId));
+          }
+        }}
+        onSkipWeeks={() => {
+          if (seasonId !== null) {
+            void runAction(() => pacingSkipWeeks(seasonId, skipCount));
+          }
+        }}
+        onEndSeason={() => {
+          if (seasonId !== null) {
+            void runAction(() => pacingEndSeason(seasonId));
+          }
+        }}
       />
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -79,7 +119,7 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
             min={1}
             max={12}
             value={skipCount}
-            onChange={(event) => setSkipCount(Number(event.target.value))}
+            onChange={(event) => setSkipCount(parseBoundedInteger(event.target.value, 1, 12))}
             className="w-16 rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1"
           />
         </label>
@@ -100,7 +140,7 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
             min={1}
             max={5}
             value={autoAdvanceDelaySeconds}
-            onChange={(event) => setAutoAdvanceDelaySeconds(Number(event.target.value))}
+            onChange={(event) => setAutoAdvanceDelaySeconds(parseBoundedInteger(event.target.value, 1, 5))}
             className="w-16 rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1"
           />
         </label>
@@ -120,6 +160,11 @@ export function SimulationControls({ seasonId, currentPhase, currentDay }: Simul
         <p>Current day: {currentDay}</p>
       </div>
       {(requestInFlight || running) && <p className="panel-subtle">Applying simulation action...</p>}
+      {actionError !== null && (
+        <p className="rounded border border-[var(--accent-rose)] bg-[rgba(242,95,92,0.1)] px-2 py-1 text-xs text-[var(--accent-rose)]">
+          {actionError}
+        </p>
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { modifyAttribute } from "../../services/api";
 import type { Houseguest } from "../../types/simulation";
@@ -13,24 +13,48 @@ export function AttributeEditor({ seasonId, houseguests }: AttributeEditorProps)
   const [selectedStat, setSelectedStat] = useState("strength");
   const [selectedValue, setSelectedValue] = useState(50);
   const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const selectedHouseguest = useMemo(
     () => houseguests.find((houseguest) => houseguest.id === selectedHouseguestId) ?? null,
     [houseguests, selectedHouseguestId],
   );
   const statNames = selectedHouseguest !== null ? Object.keys(selectedHouseguest.attributes) : [];
+  const resolvedStat = statNames.includes(selectedStat) ? selectedStat : (statNames[0] ?? "");
+  const hasSelection = selectedHouseguestId !== null && resolvedStat !== "";
 
-  const submit = async (): Promise<void> => {
-    if (selectedHouseguestId === null) {
+  useEffect(() => {
+    if (selectedHouseguest === null || resolvedStat === "") {
       return;
     }
-    await modifyAttribute(seasonId, {
-      houseguest_id: selectedHouseguestId,
-      stat_name: selectedStat,
-      new_value: selectedValue,
-      update_base: false,
-    });
-    setStatus("Attribute updated.");
+    const stat = selectedHouseguest.attributes[resolvedStat];
+    const nextValue = Number(stat?.effective_value ?? stat?.current_value ?? 50);
+    if (!Number.isFinite(nextValue)) {
+      setSelectedValue(50);
+      return;
+    }
+    setSelectedValue(Math.max(1, Math.min(100, Math.round(nextValue))));
+  }, [resolvedStat, selectedHouseguest]);
+
+  const submit = async (): Promise<void> => {
+    if (!hasSelection) {
+      setStatus("Select a houseguest and attribute first.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await modifyAttribute(seasonId, {
+        houseguest_id: selectedHouseguestId,
+        stat_name: resolvedStat,
+        new_value: selectedValue,
+        update_base: false,
+      });
+      setStatus("Attribute updated.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Failed to update attribute.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -39,7 +63,8 @@ export function AttributeEditor({ seasonId, houseguests }: AttributeEditorProps)
       <div className="grid gap-2 md:grid-cols-4">
         <select
           value={selectedHouseguestId ?? ""}
-          onChange={(event) => setSelectedHouseguestId(Number(event.target.value))}
+          onChange={(event) => setSelectedHouseguestId(event.target.value === "" ? null : Number(event.target.value))}
+          disabled={busy}
           className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
         >
           <option value="">Select HG</option>
@@ -50,8 +75,9 @@ export function AttributeEditor({ seasonId, houseguests }: AttributeEditorProps)
           ))}
         </select>
         <select
-          value={selectedStat}
+          value={resolvedStat}
           onChange={(event) => setSelectedStat(event.target.value)}
+          disabled={busy || statNames.length === 0}
           className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
         >
           {statNames.map((stat) => (
@@ -66,10 +92,12 @@ export function AttributeEditor({ seasonId, houseguests }: AttributeEditorProps)
           max={100}
           value={selectedValue}
           onChange={(event) => setSelectedValue(Number(event.target.value))}
+          disabled={busy || !hasSelection}
         />
         <button
           type="button"
           onClick={() => void submit()}
+          disabled={busy || !hasSelection}
           className="rounded border border-[var(--accent-gold)] px-3 py-1 text-sm text-[var(--accent-gold)]"
         >
           Apply

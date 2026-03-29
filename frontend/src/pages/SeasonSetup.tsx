@@ -12,26 +12,74 @@ export function SeasonSetupPage() {
   const [seedInput, setSeedInput] = useState("");
   const [draftSearch, setDraftSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [recentSeasons, setRecentSeasons] = useState<SeasonMeta[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
+  const [recentLoadFailed, setRecentLoadFailed] = useState(false);
   const [rosterLoading, setRosterLoading] = useState(false);
+  const [rosterLoadFailed, setRosterLoadFailed] = useState(false);
   const [availableRoster, setAvailableRoster] = useState<GlobalRosterEntry[]>([]);
   const [selectedVeteranIds, setSelectedVeteranIds] = useState<number[]>([]);
 
+  const parseBoundedInteger = (rawValue: string, min: number, max: number): number => {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) {
+      return min;
+    }
+    const normalized = Math.trunc(parsed);
+    return Math.max(min, Math.min(max, normalized));
+  };
+
   useEffect(() => {
+    let cancelled = false;
     setRecentLoading(true);
     void listSeasons()
-      .then(setRecentSeasons)
-      .catch(() => setRecentSeasons([]))
-      .finally(() => setRecentLoading(false));
+      .then((seasons) => {
+        if (!cancelled) {
+          setRecentSeasons(seasons);
+          setRecentLoadFailed(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRecentSeasons([]);
+          setRecentLoadFailed(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setRecentLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     setRosterLoading(true);
     void getRoster({ page_size: 200, status: "available" })
-      .then((response) => setAvailableRoster(response.items))
-      .catch(() => setAvailableRoster([]))
-      .finally(() => setRosterLoading(false));
+      .then((response) => {
+        if (!cancelled) {
+          setAvailableRoster(response.items);
+          setRosterLoadFailed(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAvailableRoster([]);
+          setRosterLoadFailed(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setRosterLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -67,12 +115,18 @@ export function SeasonSetupPage() {
   };
 
   const submit = async (): Promise<void> => {
+    const normalizedName = name.trim();
+    if (normalizedName.length === 0) {
+      setError("Season name cannot be empty.");
+      return;
+    }
     setLoading(true);
+    setError(null);
     try {
       const parsedSeed = seedInput.trim() === "" ? null : Number(seedInput);
       const seed = parsedSeed !== null && Number.isFinite(parsedSeed) ? parsedSeed : null;
       const response = await createSeason({
-        name,
+        name: normalizedName,
         houseguest_count: houseguestCount,
         config: {
           animation_enabled: true,
@@ -83,6 +137,8 @@ export function SeasonSetupPage() {
         },
       });
       navigate(`/dashboard/${response.season.id}`);
+    } catch (caughtError: unknown) {
+      setError(caughtError instanceof Error ? caughtError.message : "Failed to create season.");
     } finally {
       setLoading(false);
     }
@@ -114,7 +170,7 @@ export function SeasonSetupPage() {
                 min={8}
                 max={20}
                 value={houseguestCount}
-                onChange={(event) => setHouseguestCount(Number(event.target.value))}
+                onChange={(event) => setHouseguestCount(parseBoundedInteger(event.target.value, 8, 20))}
                 className="w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-3 py-2"
               />
             </label>
@@ -141,6 +197,16 @@ export function SeasonSetupPage() {
             >
               {loading ? "Creating..." : "Launch Season"}
             </button>
+            {error !== null && (
+              <p className="rounded-md border border-[var(--accent-rose)] bg-[rgba(242,95,92,0.1)] px-2 py-2 text-xs text-[var(--accent-rose)]">
+                {error}
+              </p>
+            )}
+            {(recentLoadFailed || rosterLoadFailed) && (
+              <p className="rounded-md border border-[var(--line)] bg-[rgba(35,42,56,0.6)] px-2 py-2 text-xs text-[var(--text-muted)]">
+                Some setup data could not be loaded. You can still launch a season.
+              </p>
+            )}
           </div>
         </section>
 

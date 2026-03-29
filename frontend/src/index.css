@@ -78,6 +78,11 @@ body {
   border-color: rgba(243, 181, 67, 0.55);
 }
 
+.chip-warn {
+  color: #f7a278;
+  border-color: rgba(247, 162, 120, 0.55);
+}
+
 .chip-evicted {
   color: #c7cfdd;
   border-color: rgba(167, 178, 201, 0.45);

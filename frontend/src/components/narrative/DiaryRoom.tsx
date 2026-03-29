@@ -25,6 +25,19 @@ export function DiaryRoom({ entries, houseguests }: DiaryRoomProps) {
     return entries.filter((entry) => entry.houseguest_id === filterHouseguestId);
   }, [entries, filterHouseguestId]);
 
+  const orderedEntries = useMemo(
+    () =>
+      [...filtered].sort((left, right) => {
+        const leftCreatedAt = Date.parse(left.created_at);
+        const rightCreatedAt = Date.parse(right.created_at);
+        if (Number.isFinite(leftCreatedAt) && Number.isFinite(rightCreatedAt) && leftCreatedAt !== rightCreatedAt) {
+          return leftCreatedAt - rightCreatedAt;
+        }
+        return left.id - right.id;
+      }),
+    [filtered],
+  );
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -49,7 +62,10 @@ export function DiaryRoom({ entries, houseguests }: DiaryRoomProps) {
         </select>
       </div>
       <div className="soft-scrollbar max-h-[560px] space-y-2 overflow-y-auto pr-1">
-        {filtered.map((entry) => (
+        {orderedEntries.length === 0 && (
+          <p className="panel-subtle">No diary entries match this filter yet.</p>
+        )}
+        {orderedEntries.map((entry) => (
           <SpeechBubble
             key={entry.id}
             speaker={entry.houseguest_id !== null ? houseguestById[entry.houseguest_id] ?? `HG ${entry.houseguest_id}` : "Narrator"}

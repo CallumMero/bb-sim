@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-const DEFAULT_PRODUCER_API_KEY = (import.meta.env.VITE_PRODUCER_API_KEY as string | undefined) ?? "dev-producer-key";
+const DEFAULT_PRODUCER_API_KEY = (import.meta.env.VITE_PRODUCER_API_KEY as string | undefined)?.trim() ?? "";
 
 interface ProducerStoreState {
   producerModeEnabled: boolean;

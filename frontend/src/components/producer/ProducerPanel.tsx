@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { adjustProbability, forceNomination, triggerEvent } from "../../services/api";
 import { useProducerStore } from "../../stores/producerStore";
@@ -25,6 +25,27 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
   const [adjustHouseguestId, setAdjustHouseguestId] = useState<number>(houseguests[0]?.id ?? 0);
   const [adjustCategory, setAdjustCategory] = useState("physical");
   const [adjustMagnitude, setAdjustMagnitude] = useState(5);
+  const [busy, setBusy] = useState(false);
+
+  const activeHouseguests = useMemo(
+    () => houseguests.filter((houseguest) => houseguest.status === "active"),
+    [houseguests],
+  );
+  const availableIds = new Set(activeHouseguests.map((houseguest) => houseguest.id));
+  const fallbackA = activeHouseguests[0]?.id ?? 0;
+  const fallbackB = activeHouseguests[1]?.id ?? fallbackA;
+  const resolvedForceHoH = availableIds.has(forceHoH) ? forceHoH : fallbackA;
+  const resolvedForceNomineeA = availableIds.has(forceNomineeA) ? forceNomineeA : fallbackA;
+  const resolvedForceNomineeB = availableIds.has(forceNomineeB) ? forceNomineeB : fallbackB;
+  const resolvedAdjustHouseguestId = availableIds.has(adjustHouseguestId) ? adjustHouseguestId : fallbackA;
+  const hasSelectableHouseguests = houseguests.length > 0 && fallbackA > 0;
+  const parseBoundedNumber = (rawValue: string, min: number, max: number): number => {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) {
+      return min;
+    }
+    return Math.max(min, Math.min(max, parsed));
+  };
 
   if (!producerModeEnabled) {
     return (
@@ -42,35 +63,80 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
   }
 
   const applyForceNomination = async (): Promise<void> => {
-    await forceNomination(seasonId, {
-      hoh_id: forceHoH,
-      nominee_1_id: forceNomineeA,
-      nominee_2_id: forceNomineeB,
-    });
-    setStatus("Forced nomination registered.");
+    if (!hasSelectableHouseguests) {
+      setStatus("No houseguests loaded yet.");
+      return;
+    }
+    if (resolvedForceNomineeA === resolvedForceNomineeB) {
+      setStatus("Nominee A and Nominee B must be different.");
+      return;
+    }
+    if (resolvedForceHoH === resolvedForceNomineeA || resolvedForceHoH === resolvedForceNomineeB) {
+      setStatus("HoH cannot also be a nominee.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await forceNomination(seasonId, {
+        hoh_id: resolvedForceHoH,
+        nominee_1_id: resolvedForceNomineeA,
+        nominee_2_id: resolvedForceNomineeB,
+      });
+      setStatus("Forced nomination registered.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Failed to register forced nomination.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const applyEventTrigger = async (): Promise<void> => {
-    const targets = eventTargets
-      .split(",")
-      .map((entry) => Number(entry.trim()))
-      .filter((value) => Number.isFinite(value) && value > 0);
-    await triggerEvent(seasonId, {
-      event_type: eventType,
-      involved_houseguest_ids: targets,
-      description: `Producer-triggered ${eventType} event.`,
-    });
-    setStatus("Event triggered.");
+    const targets = Array.from(
+      new Set(
+        eventTargets
+          .split(",")
+          .map((entry) => Number(entry.trim()))
+          .filter((value) => Number.isFinite(value) && value > 0),
+      ),
+    );
+    if (eventTargets.trim().length > 0 && targets.length === 0) {
+      setStatus("Enter at least one valid numeric houseguest id (for example: 1,2).");
+      return;
+    }
+    setBusy(true);
+    try {
+      await triggerEvent(seasonId, {
+        event_type: eventType,
+        involved_houseguest_ids: targets.length > 0 ? targets : undefined,
+        description: `Producer-triggered ${eventType} event.`,
+      });
+      setStatus("Event triggered.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Failed to trigger event.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const applyAdjustProbability = async (): Promise<void> => {
-    await adjustProbability(seasonId, {
-      houseguest_id: adjustHouseguestId,
-      competition_category: adjustCategory,
-      magnitude: adjustMagnitude,
-      duration_days: 2,
-    });
-    setStatus("Probability adjustment applied.");
+    if (!hasSelectableHouseguests) {
+      setStatus("No houseguests loaded yet.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await adjustProbability(seasonId, {
+        houseguest_id: resolvedAdjustHouseguestId,
+        competition_category: adjustCategory,
+        magnitude: adjustMagnitude,
+        duration_days: 2,
+      });
+      setStatus("Probability adjustment applied.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Failed to apply probability adjustment.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -91,6 +157,7 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
         <input
           value={producerApiKey}
           onChange={(event) => setProducerApiKey(event.target.value)}
+          disabled={busy}
           className="w-full rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1"
         />
       </label>
@@ -102,33 +169,36 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
         <h4 className="text-sm font-semibold">Force Nomination</h4>
         <div className="grid gap-2 md:grid-cols-4">
           <select
-            value={forceHoH}
+            value={resolvedForceHoH}
             onChange={(event) => setForceHoH(Number(event.target.value))}
+            disabled={busy || !hasSelectableHouseguests}
             className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
           >
-            {houseguests.map((houseguest) => (
+            {activeHouseguests.map((houseguest) => (
               <option key={houseguest.id} value={houseguest.id}>
                 HoH: {houseguest.name}
               </option>
             ))}
           </select>
           <select
-            value={forceNomineeA}
+            value={resolvedForceNomineeA}
             onChange={(event) => setForceNomineeA(Number(event.target.value))}
+            disabled={busy || !hasSelectableHouseguests}
             className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
           >
-            {houseguests.map((houseguest) => (
+            {activeHouseguests.map((houseguest) => (
               <option key={houseguest.id} value={houseguest.id}>
                 Nom A: {houseguest.name}
               </option>
             ))}
           </select>
           <select
-            value={forceNomineeB}
+            value={resolvedForceNomineeB}
             onChange={(event) => setForceNomineeB(Number(event.target.value))}
+            disabled={busy || !hasSelectableHouseguests}
             className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
           >
-            {houseguests.map((houseguest) => (
+            {activeHouseguests.map((houseguest) => (
               <option key={houseguest.id} value={houseguest.id}>
                 Nom B: {houseguest.name}
               </option>
@@ -136,6 +206,7 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
           </select>
           <button
             type="button"
+            disabled={busy || !hasSelectableHouseguests}
             className="rounded border border-[var(--accent-gold)] px-2 py-1 text-sm text-[var(--accent-gold)]"
             onClick={() => void applyForceNomination()}
           >
@@ -150,6 +221,7 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
           <select
             value={eventType}
             onChange={(event) => setEventType(event.target.value)}
+            disabled={busy}
             className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
           >
             <option value="argument">argument</option>
@@ -162,10 +234,12 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
             placeholder="IDs: 1,2"
             value={eventTargets}
             onChange={(event) => setEventTargets(event.target.value)}
+            disabled={busy}
             className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
           />
           <button
             type="button"
+            disabled={busy}
             className="rounded border border-[var(--accent-gold)] px-2 py-1 text-sm text-[var(--accent-gold)]"
             onClick={() => void applyEventTrigger()}
           >
@@ -178,11 +252,12 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
         <h4 className="text-sm font-semibold">Probability Adjuster</h4>
         <div className="grid gap-2 md:grid-cols-4">
           <select
-            value={adjustHouseguestId}
+            value={resolvedAdjustHouseguestId}
             onChange={(event) => setAdjustHouseguestId(Number(event.target.value))}
+            disabled={busy || !hasSelectableHouseguests}
             className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
           >
-            {houseguests.map((houseguest) => (
+            {activeHouseguests.map((houseguest) => (
               <option key={houseguest.id} value={houseguest.id}>
                 {houseguest.name}
               </option>
@@ -191,6 +266,7 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
           <select
             value={adjustCategory}
             onChange={(event) => setAdjustCategory(event.target.value)}
+            disabled={busy}
             className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
           >
             <option value="endurance">endurance</option>
@@ -205,11 +281,13 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
             min={-20}
             max={20}
             value={adjustMagnitude}
-            onChange={(event) => setAdjustMagnitude(Number(event.target.value))}
+            onChange={(event) => setAdjustMagnitude(parseBoundedNumber(event.target.value, -20, 20))}
+            disabled={busy}
             className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
           />
           <button
             type="button"
+            disabled={busy || !hasSelectableHouseguests}
             className="rounded border border-[var(--accent-gold)] px-2 py-1 text-sm text-[var(--accent-gold)]"
             onClick={() => void applyAdjustProbability()}
           >
@@ -217,6 +295,7 @@ export function ProducerPanel({ seasonId, houseguests }: ProducerPanelProps) {
           </button>
         </div>
       </section>
+      {!hasSelectableHouseguests && <p className="panel-subtle">No houseguests are available for producer actions yet.</p>}
       {status && <p className="panel-subtle">{status}</p>}
     </div>
   );

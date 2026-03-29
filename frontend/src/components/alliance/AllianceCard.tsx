@@ -6,7 +6,8 @@ interface AllianceCardProps {
 
 export function AllianceCard({ alliance }: AllianceCardProps) {
   const secrecyPercent = Math.max(0, Math.min(100, alliance.secrecy));
-  const strengthPercent = Math.max(0, Math.min(100, alliance.strength + 50));
+  // Backend alliance strength is centered around -100..100, so convert to a 0..100 meter.
+  const strengthPercent = Math.max(0, Math.min(100, (alliance.strength + 100) / 2));
   const integrityPercent = Math.max(0, Math.min(100, alliance.integrity));
   const fractureRiskPercent = Math.max(0, Math.min(100, alliance.fracture_risk * 100));
   const riskLabel =

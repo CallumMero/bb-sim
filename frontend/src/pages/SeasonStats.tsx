@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { LoadingState } from "../components/system/LoadingState";
@@ -17,8 +17,10 @@ export function SeasonStatsPage() {
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loadRequestRef = useRef(0);
 
   const loadStats = useCallback(async (targetSeasonId: number): Promise<void> => {
+    const requestId = ++loadRequestRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -27,18 +29,34 @@ export function SeasonStatsPage() {
         getCompetitions(targetSeasonId),
         getRelationships(targetSeasonId),
       ]);
+      if (requestId !== loadRequestRef.current) {
+        return;
+      }
       setSeasonState(state);
       setCompetitions(comps);
       setRelationships(rels);
     } catch (caughtError: unknown) {
+      if (requestId !== loadRequestRef.current) {
+        return;
+      }
+      setSeasonState(null);
+      setCompetitions([]);
+      setRelationships([]);
       setError(caughtError instanceof Error ? caughtError.message : "Failed to load season stats.");
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (!Number.isFinite(seasonId) || seasonId <= 0) {
+      setSeasonState(null);
+      setCompetitions([]);
+      setRelationships([]);
+      setError("Invalid season id.");
+      setLoading(false);
       return;
     }
     void loadStats(seasonId);
@@ -97,6 +115,10 @@ export function SeasonStatsPage() {
       {loading ? (
         <section className="card-shell p-3">
           <LoadingState label="Loading season stats..." />
+        </section>
+      ) : error !== null ? null : seasonState === null ? (
+        <section className="card-shell p-3">
+          <p className="panel-subtle">No stats data available for this season.</p>
         </section>
       ) : (
         <Suspense

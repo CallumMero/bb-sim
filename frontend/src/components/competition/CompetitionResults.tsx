@@ -10,7 +10,14 @@ interface CompetitionResultsProps {
 export function CompetitionResults({ competitions }: CompetitionResultsProps) {
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
   const sorted = useMemo(
-    () => [...competitions].sort((left, right) => (left.week_number ?? 0) - (right.week_number ?? 0)),
+    () =>
+      [...competitions].sort((left, right) => {
+        const weekDelta = (left.week_number ?? 0) - (right.week_number ?? 0);
+        if (weekDelta !== 0) {
+          return weekDelta;
+        }
+        return left.id - right.id;
+      }),
     [competitions],
   );
 
@@ -28,8 +35,18 @@ export function CompetitionResults({ competitions }: CompetitionResultsProps) {
 
   return (
     <div className="soft-scrollbar max-h-[340px] space-y-2 overflow-y-auto pr-1">
+      {sorted.length === 0 && <p className="panel-subtle">No competitions have been played yet.</p>}
       {sorted.map((competition) => {
         const open = expandedIds.has(competition.id);
+        const orderedEntries = [...(competition.entries ?? [])].sort((left, right) => {
+          const leftProbability = Number.isFinite(left.probability) ? left.probability : 0;
+          const rightProbability = Number.isFinite(right.probability) ? right.probability : 0;
+          const probabilityDelta = rightProbability - leftProbability;
+          if (probabilityDelta !== 0) {
+            return probabilityDelta;
+          }
+          return left.final_rank - right.final_rank;
+        });
         return (
           <div key={competition.id} className="rounded-lg border border-[var(--line)] bg-[rgba(24,29,41,0.6)]">
             <button
@@ -40,13 +57,13 @@ export function CompetitionResults({ competitions }: CompetitionResultsProps) {
               <span className="font-semibold">
                 Week {competition.week_number ?? "?"} | {competition.comp_type.toUpperCase()} {competition.category}
               </span>
-                <span className="panel-subtle">{open ? "Hide" : "Show"} odds</span>
-              </button>
-              {open && (
-                <div className="space-y-1 border-t border-[var(--line)] px-3 py-2">
-                {(competition.entries ?? []).map((entry) => (
+              <span className="panel-subtle">{open ? "Hide" : "Show"} odds</span>
+            </button>
+            {open && (
+              <div className="space-y-1 border-t border-[var(--line)] px-3 py-2">
+                {orderedEntries.map((entry) => (
                   <div key={`${competition.id}-${entry.houseguest_id}`} className="flex justify-between text-xs">
-                    <span>HG {entry.houseguest_id}</span>
+                    <span>{entry.name ?? `HG ${entry.houseguest_id}`}</span>
                     <span>{asPercent(entry.probability)}</span>
                   </div>
                 ))}

@@ -2,10 +2,19 @@ import type { Relationship } from "../../types/simulation";
 
 interface RelationshipDetailProps {
   relationship: Relationship | null;
+  houseguestNameById?: Record<number, string>;
   onClose: () => void;
 }
 
-export function RelationshipDetail({ relationship, onClose }: RelationshipDetailProps) {
+function displayName(houseguestId: number, houseguestNameById?: Record<number, string>): string {
+  return houseguestNameById?.[houseguestId] ?? `HG ${houseguestId}`;
+}
+
+export function RelationshipDetail({
+  relationship,
+  houseguestNameById,
+  onClose,
+}: RelationshipDetailProps) {
   if (relationship === null) {
     return null;
   }
@@ -17,8 +26,8 @@ export function RelationshipDetail({ relationship, onClose }: RelationshipDetail
           close
         </button>
       </div>
-      <p>A: HG {relationship.houseguest_a_id}</p>
-      <p>B: HG {relationship.houseguest_b_id}</p>
+      <p>A: {displayName(relationship.houseguest_a_id, houseguestNameById)}</p>
+      <p>B: {displayName(relationship.houseguest_b_id, houseguestNameById)}</p>
       <p>Personal: {relationship.personal_affinity.toFixed(1)}</p>
       <p>Strategic: {relationship.strategic_assessment.toFixed(1)}</p>
       <p>Trust: {relationship.trust.toFixed(1)}</p>

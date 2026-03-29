@@ -1,10 +1,26 @@
 import { Link } from "react-router-dom";
 
+import { shortStatus } from "../../utils/format";
+
 interface HeaderProps {
   seasonName: string;
   currentWeek: number;
   remainingCount: number;
   simulationStatus: string;
+}
+
+function statusChipClass(simulationStatus: string): string {
+  const normalized = simulationStatus.trim().toLowerCase();
+  if (normalized === "active") {
+    return "chip-safe";
+  }
+  if (normalized === "setup") {
+    return "chip-hoh";
+  }
+  if (normalized === "complete") {
+    return "chip-evicted";
+  }
+  return "chip-safe";
 }
 
 export function Header({ seasonName, currentWeek, remainingCount, simulationStatus }: HeaderProps) {
@@ -15,7 +31,7 @@ export function Header({ seasonName, currentWeek, remainingCount, simulationStat
         <p className="panel-subtle">Week {currentWeek} | {remainingCount} remaining</p>
       </div>
       <div className="flex items-center gap-3">
-        <span className="chip chip-safe">{simulationStatus}</span>
+        <span className={`chip ${statusChipClass(simulationStatus)}`}>{shortStatus(simulationStatus)}</span>
         <Link
           to="/universe"
           className="rounded-md border border-[var(--line)] px-3 py-1 text-sm text-[var(--text-muted)] transition hover:text-[var(--text-main)]"

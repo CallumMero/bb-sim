@@ -25,6 +25,16 @@ interface GraphLink extends d3.SimulationLinkDatum<GraphNode> {
   relationship: Relationship;
 }
 
+interface PairAccumulator {
+  seasonId: number;
+  aId: number;
+  bId: number;
+  personalSum: number;
+  strategicSum: number;
+  trustSum: number;
+  count: number;
+}
+
 const WIDTH = 980;
 const HEIGHT = 620;
 const SIGNIFICANT_THRESHOLD = 20;
@@ -63,6 +73,10 @@ export function RelationshipWeb({ houseguests, relationships }: RelationshipWebP
   const [mode, setMode] = useState<OverlayMode>("personal_affinity");
   const [selectedNodeId, setSelectedNodeId] = useState<number | null>(null);
   const [selectedRelationship, setSelectedRelationship] = useState<Relationship | null>(null);
+  const houseguestNameById = useMemo(
+    () => Object.fromEntries(houseguests.map((houseguest) => [houseguest.id, houseguest.name])),
+    [houseguests],
+  );
 
   const graph = useMemo(() => {
     const degreeById: Record<number, number> = {};
@@ -70,23 +84,55 @@ export function RelationshipWeb({ houseguests, relationships }: RelationshipWebP
       degreeById[houseguest.id] = 0;
     }
 
-    const links: GraphLink[] = [];
+    const pairAccumulator = new Map<string, PairAccumulator>();
     for (const relationship of relationships) {
-      if (relationship.houseguest_a_id >= relationship.houseguest_b_id) {
+      if (relationship.houseguest_a_id === relationship.houseguest_b_id) {
         continue;
       }
+      const aId = Math.min(relationship.houseguest_a_id, relationship.houseguest_b_id);
+      const bId = Math.max(relationship.houseguest_a_id, relationship.houseguest_b_id);
+      const key = `${aId}-${bId}`;
+      const current = pairAccumulator.get(key);
+      if (current === undefined) {
+        pairAccumulator.set(key, {
+          seasonId: relationship.season_id,
+          aId,
+          bId,
+          personalSum: relationship.personal_affinity,
+          strategicSum: relationship.strategic_assessment,
+          trustSum: relationship.trust,
+          count: 1,
+        });
+        continue;
+      }
+      current.personalSum += relationship.personal_affinity;
+      current.strategicSum += relationship.strategic_assessment;
+      current.trustSum += relationship.trust;
+      current.count += 1;
+    }
+
+    const links: GraphLink[] = [];
+    for (const pair of pairAccumulator.values()) {
+      const relationship: Relationship = {
+        season_id: pair.seasonId,
+        houseguest_a_id: pair.aId,
+        houseguest_b_id: pair.bId,
+        personal_affinity: pair.personalSum / pair.count,
+        strategic_assessment: pair.strategicSum / pair.count,
+        trust: pair.trustSum / pair.count,
+      };
       const value = valueFromMode(relationship, mode);
       if (Math.abs(value) <= SIGNIFICANT_THRESHOLD) {
         continue;
       }
       links.push({
-        source: relationship.houseguest_a_id,
-        target: relationship.houseguest_b_id,
+        source: pair.aId,
+        target: pair.bId,
         value,
         relationship,
       });
-      degreeById[relationship.houseguest_a_id] += 1;
-      degreeById[relationship.houseguest_b_id] += 1;
+      degreeById[pair.aId] += 1;
+      degreeById[pair.bId] += 1;
     }
 
     const nodes: GraphNode[] = houseguests.map((houseguest) => ({
@@ -116,7 +162,7 @@ export function RelationshipWeb({ houseguests, relationships }: RelationshipWebP
         "link",
         d3
           .forceLink<GraphNode, GraphLink>(graph.links)
-          .id((node) => String(node.id))
+          .id((node) => node.id)
           .distance((link) => 90 - Math.min(40, Math.abs(link.value) * 0.3)),
       )
       .force("charge", d3.forceManyBody().strength(-240))
@@ -231,7 +277,11 @@ export function RelationshipWeb({ houseguests, relationships }: RelationshipWebP
       <div className="overflow-hidden rounded-xl border border-[var(--line)] bg-[rgba(24,29,41,0.65)]">
         <svg ref={svgRef} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-[560px] w-full" />
       </div>
-      <RelationshipDetail relationship={selectedRelationship} onClose={() => setSelectedRelationship(null)} />
+      <RelationshipDetail
+        relationship={selectedRelationship}
+        houseguestNameById={houseguestNameById}
+        onClose={() => setSelectedRelationship(null)}
+      />
     </div>
   );
 }

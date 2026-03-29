@@ -68,6 +68,7 @@ export function DashboardPage() {
   const [activePanel, setActivePanel] = useState<DashboardPanel>("house");
   const [profileTarget, setProfileTarget] = useState<Houseguest | null>(null);
   const [rewindBusy, setRewindBusy] = useState(false);
+  const [rewindError, setRewindError] = useState<string | null>(null);
   const handleWheelSpinComplete = useCallback((): void => {
     // Reserved for future UI hooks (e.g. celebratory animation chaining).
   }, []);
@@ -77,7 +78,19 @@ export function DashboardPage() {
       setSeasonId(seasonId);
     }
   }, [seasonId, setSeasonId]);
+
+  useEffect(() => {
+    if (!producerModeEnabled && activePanel === "producer") {
+      setActivePanel("house");
+    }
+  }, [activePanel, producerModeEnabled]);
+
   useSeasonData(Number.isFinite(seasonId) && seasonId > 0 ? seasonId : null);
+
+  const houseguestNameById = useMemo(
+    () => Object.fromEntries(houseguests.map((houseguest) => [houseguest.id, houseguest.name])),
+    [houseguests],
+  );
 
   const remainingCount = useMemo(
     () => houseguests.filter((houseguest) => houseguest.status === "active").length,
@@ -86,7 +99,15 @@ export function DashboardPage() {
 
   const latestCompetition = useMemo(
     () =>
-      [...competitions].sort((left, right) => (left.week_number ?? 0) - (right.week_number ?? 0)).at(-1) ?? null,
+      [...competitions]
+        .sort((left, right) => {
+          const weekDelta = (left.week_number ?? 0) - (right.week_number ?? 0);
+          if (weekDelta !== 0) {
+            return weekDelta;
+          }
+          return left.id - right.id;
+        })
+        .at(-1) ?? null,
     [competitions],
   );
 
@@ -96,11 +117,11 @@ export function DashboardPage() {
     }
     return (latestCompetition.entries ?? []).map((entry, index) => ({
       id: entry.houseguest_id,
-      name: houseguests.find((houseguest) => houseguest.id === entry.houseguest_id)?.name ?? `HG ${entry.houseguest_id}`,
+      name: houseguestNameById[entry.houseguest_id] ?? `HG ${entry.houseguest_id}`,
       probability: entry.probability,
       color: WHEEL_COLORS[index % WHEEL_COLORS.length],
     }));
-  }, [houseguests, latestCompetition]);
+  }, [houseguestNameById, latestCompetition]);
 
   const compWinData = useMemo(() => {
     const tally = new Map<number, number>();
@@ -137,10 +158,13 @@ export function DashboardPage() {
         return;
       }
       setRewindBusy(true);
+      setRewindError(null);
       try {
         await rewindSeason(seasonId, weekNumber);
         await loadSeason(seasonId);
         setSelectedWeek(weekNumber);
+      } catch (error) {
+        setRewindError(error instanceof Error ? error.message : "Failed to rewind season.");
       } finally {
         setRewindBusy(false);
       }
@@ -199,6 +223,7 @@ export function DashboardPage() {
             events={events}
             onSelectWeek={setSelectedWeek}
             onRewindWeek={handleRewindWeek}
+            rewindBusy={rewindBusy}
           />
         );
       case "diary":
@@ -274,6 +299,11 @@ export function DashboardPage() {
             </div>
             <SimulationControls seasonId={seasonId > 0 ? seasonId : null} currentPhase={currentPhase} currentDay={currentDay} />
             {rewindBusy && <p className="panel-subtle">Rewinding season...</p>}
+            {rewindError !== null && (
+              <p className="rounded border border-[var(--accent-rose)] bg-[rgba(242,95,92,0.1)] px-2 py-1 text-xs text-[var(--accent-rose)]">
+                {rewindError}
+              </p>
+            )}
             <p className="panel-subtle">Seed: {String((season?.config?.seed ?? season?.config?.rng_seed ?? "n/a"))}</p>
           </div>
         }
@@ -285,6 +315,7 @@ export function DashboardPage() {
         open={profileTarget !== null}
         houseguest={profileTarget}
         relationships={relationships}
+        houseguestNameById={houseguestNameById}
         onClose={() => setProfileTarget(null)}
       />
     </>

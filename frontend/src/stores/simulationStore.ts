@@ -2,6 +2,8 @@ import { create } from "zustand";
 
 import type { WebSocketEnvelope } from "../types/simulation";
 
+const EVENT_QUEUE_LIMIT = 500;
+
 interface SimulationStoreState {
   running: boolean;
   currentPhase: string;
@@ -35,6 +37,9 @@ export const useSimulationStore = create<SimulationStoreState>((set) => ({
   setAutoAdvanceEnabled: (autoAdvanceEnabled) => set({ autoAdvanceEnabled }),
   setAutoAdvanceDelaySeconds: (autoAdvanceDelaySeconds) => set({ autoAdvanceDelaySeconds }),
   setWheelAnimationEnabled: (wheelAnimationEnabled) => set({ wheelAnimationEnabled }),
-  enqueueEvent: (event) => set((state) => ({ eventQueue: [...state.eventQueue, event] })),
+  enqueueEvent: (event) =>
+    set((state) => ({
+      eventQueue: [...state.eventQueue, event].slice(-EVENT_QUEUE_LIMIT),
+    })),
   clearEventQueue: () => set({ eventQueue: [] }),
 }));

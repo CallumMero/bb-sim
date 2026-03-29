@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { LoadingState } from "../components/system/LoadingState";
@@ -10,20 +10,45 @@ type UniverseTab = "archive" | "roster";
 export function UniverseArchivePage() {
   const [activeTab, setActiveTab] = useState<UniverseTab>("archive");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [archiveSeasons, setArchiveSeasons] = useState<ArchiveSeasonSummary[]>([]);
   const [selectedArchive, setSelectedArchive] = useState<ArchiveSeasonDetail | null>(null);
   const [rosterItems, setRosterItems] = useState<GlobalRosterEntry[]>([]);
   const [selectedRosterProfile, setSelectedRosterProfile] = useState<Record<string, unknown> | null>(null);
   const [rosterSearch, setRosterSearch] = useState("");
   const [memorialOnly, setMemorialOnly] = useState(false);
+  const [archiveBusyId, setArchiveBusyId] = useState<number | null>(null);
+  const [rosterBusyId, setRosterBusyId] = useState<number | null>(null);
+  const archiveRequestRef = useRef(0);
+  const rosterRequestRef = useRef(0);
 
   useEffect(() => {
+    let cancelled = false;
     void Promise.all([getArchive(), getRoster({ page_size: 200 })])
       .then(([archive, roster]) => {
+        if (cancelled) {
+          return;
+        }
         setArchiveSeasons(archive);
         setRosterItems(roster.items);
+        setError(null);
       })
-      .finally(() => setLoading(false));
+      .catch((caughtError: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        setArchiveSeasons([]);
+        setRosterItems([]);
+        setError(caughtError instanceof Error ? caughtError.message : "Failed to load universe data.");
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filteredRoster = useMemo(() => {
@@ -44,13 +69,47 @@ export function UniverseArchivePage() {
   }, [memorialOnly, rosterItems, rosterSearch]);
 
   const openArchiveSeason = async (seasonId: number): Promise<void> => {
-    const detail = await getArchiveSeason(seasonId);
-    setSelectedArchive(detail);
+    const requestId = ++archiveRequestRef.current;
+    setArchiveBusyId(seasonId);
+    try {
+      const detail = await getArchiveSeason(seasonId);
+      if (requestId !== archiveRequestRef.current) {
+        return;
+      }
+      setSelectedArchive(detail);
+      setError(null);
+    } catch (caughtError: unknown) {
+      if (requestId !== archiveRequestRef.current) {
+        return;
+      }
+      setError(caughtError instanceof Error ? caughtError.message : "Failed to load season archive detail.");
+    } finally {
+      if (requestId === archiveRequestRef.current) {
+        setArchiveBusyId(null);
+      }
+    }
   };
 
   const openRosterProfile = async (globalId: number): Promise<void> => {
-    const profile = await getRosterProfile(globalId);
-    setSelectedRosterProfile(profile);
+    const requestId = ++rosterRequestRef.current;
+    setRosterBusyId(globalId);
+    try {
+      const profile = await getRosterProfile(globalId);
+      if (requestId !== rosterRequestRef.current) {
+        return;
+      }
+      setSelectedRosterProfile(profile);
+      setError(null);
+    } catch (caughtError: unknown) {
+      if (requestId !== rosterRequestRef.current) {
+        return;
+      }
+      setError(caughtError instanceof Error ? caughtError.message : "Failed to load roster profile.");
+    } finally {
+      if (requestId === rosterRequestRef.current) {
+        setRosterBusyId(null);
+      }
+    }
   };
 
   return (
@@ -66,6 +125,11 @@ export function UniverseArchivePage() {
       </header>
 
       <section className="card-shell p-4">
+        {error !== null && (
+          <p className="mb-3 rounded border border-[var(--accent-rose)] bg-[rgba(242,95,92,0.08)] px-3 py-2 text-sm text-[var(--accent-rose)]">
+            {error}
+          </p>
+        )}
         <div className="mb-3 flex gap-2">
           <button
             type="button"
@@ -92,12 +156,16 @@ export function UniverseArchivePage() {
                 <button
                   key={season.season_id}
                   type="button"
+                  disabled={archiveBusyId === season.season_id}
                   onClick={() => void openArchiveSeason(season.season_id)}
                   className="w-full rounded-lg border border-[var(--line)] bg-[rgba(24,29,41,0.6)] p-3 text-left hover:border-[var(--accent-cyan)]"
                 >
                   <p className="font-semibold">{season.name}</p>
                   <p className="panel-subtle">Winner: {season.winner_name ?? "TBD"} | Weeks: {season.weeks_played}</p>
-                  <p className="panel-subtle">Key Moments: {season.key_moment_count}</p>
+                  <p className="panel-subtle">
+                    Key Moments: {season.key_moment_count}
+                    {archiveBusyId === season.season_id ? " | Loading..." : ""}
+                  </p>
                 </button>
               ))}
               {archiveSeasons.length === 0 && <p className="panel-subtle">No completed seasons yet.</p>}
@@ -154,6 +222,7 @@ export function UniverseArchivePage() {
                   <button
                     key={item.id}
                     type="button"
+                    disabled={rosterBusyId === item.id}
                     onClick={() => void openRosterProfile(item.id)}
                     className={`w-full rounded-lg border p-3 text-left ${
                       item.status === "deceased"
@@ -166,8 +235,12 @@ export function UniverseArchivePage() {
                       Age {item.current_age} | {item.archetype}
                     </p>
                     <p className="panel-subtle">Status: {item.status}</p>
+                    {rosterBusyId === item.id && <p className="panel-subtle">Loading profile...</p>}
                   </button>
                 ))}
+                {filteredRoster.length === 0 && (
+                  <p className="panel-subtle">No roster profiles match your current filters.</p>
+                )}
               </div>
             </aside>
             <section className="rounded-lg border border-[var(--line)] p-3">

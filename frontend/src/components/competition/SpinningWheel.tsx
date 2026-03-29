@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { asPercent } from "../../utils/format";
 
@@ -46,10 +46,29 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
   const [resolvedWinner, setResolvedWinner] = useState<WheelEntry | null>(null);
   const frameRef = useRef<number | null>(null);
   const rotationRef = useRef(0);
+  const finalRotationRef = useRef<number | null>(null);
   const spinningRef = useRef(false);
+  const lastSpinTokenRef = useRef<string | null>(null);
+  const completedSpinTokenRef = useRef<string | null>(null);
+
+  const normalizedEntries = useMemo((): WheelEntry[] => {
+    if (entries.length === 0) {
+      return [];
+    }
+    const sanitized = entries.map((entry) => ({
+      ...entry,
+      probability: Number.isFinite(entry.probability) && entry.probability > 0 ? entry.probability : 0,
+    }));
+    const total = sanitized.reduce((sum, entry) => sum + entry.probability, 0);
+    if (total <= 0) {
+      const equalProbability = 1 / sanitized.length;
+      return sanitized.map((entry) => ({ ...entry, probability: equalProbability }));
+    }
+    return sanitized.map((entry) => ({ ...entry, probability: entry.probability / total }));
+  }, [entries]);
 
   const segments: Segment[] = useMemo(() => {
-    const reduced = entries.reduce(
+    const reduced = normalizedEntries.reduce(
       (accumulator, entry) => {
         const startProbability = accumulator.cumulativeProbability;
         const endProbability = startProbability + entry.probability;
@@ -67,7 +86,7 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
       { cumulativeProbability: 0, segments: [] as Segment[] },
     );
     return reduced.segments;
-  }, [entries]);
+  }, [normalizedEntries]);
 
   const targetRotation = useMemo(() => {
     if (winnerId === null) {
@@ -82,25 +101,59 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
     return turns + alignDelta;
   }, [segments, winnerId]);
 
-  useEffect(() => {
-    if (targetRotation === null || winnerId === null) {
+  const spinToken = useMemo(() => {
+    if (winnerId === null) {
+      return null;
+    }
+    const entriesToken = normalizedEntries
+      .map((entry) => `${entry.id}:${entry.probability.toFixed(6)}`)
+      .join("|");
+    return `${winnerId}|${entriesToken}`;
+  }, [normalizedEntries, winnerId]);
+
+  const displayWinner = useMemo(() => {
+    if (resolvedWinner === null || winnerId === null || resolvedWinner.id !== winnerId) {
+      return null;
+    }
+    return normalizedEntries.find((entry) => entry.id === resolvedWinner.id) ?? resolvedWinner;
+  }, [normalizedEntries, resolvedWinner, winnerId]);
+
+  const completeSpin = useCallback((token: string | null, winner: WheelEntry | null): void => {
+    const completionKey = token ?? "__no_spin_token__";
+    if (completedSpinTokenRef.current === completionKey) {
       return;
     }
+    completedSpinTokenRef.current = completionKey;
+    setResolvedWinner(winner);
+    onSpinComplete();
+  }, [onSpinComplete]);
+
+  useEffect(() => {
+    if (targetRotation === null || winnerId === null) {
+      finalRotationRef.current = null;
+      lastSpinTokenRef.current = null;
+      return;
+    }
+    if (spinToken !== null && lastSpinTokenRef.current === spinToken) {
+      return;
+    }
+    lastSpinTokenRef.current = spinToken;
+    completedSpinTokenRef.current = null;
     if (frameRef.current !== null) {
       cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
     }
     const startRotation = rotationRef.current % 360;
     const finalRotation = startRotation + targetRotation;
+    finalRotationRef.current = finalRotation;
 
     if (!skipEnabled) {
       rotationRef.current = finalRotation;
       setRotation(finalRotation);
       setIsSpinning(false);
       spinningRef.current = false;
-      const winner = entries.find((entry) => entry.id === winnerId) ?? null;
-      setResolvedWinner(winner);
-      onSpinComplete();
+      const winner = normalizedEntries.find((entry) => entry.id === winnerId) ?? null;
+      completeSpin(spinToken, winner);
       return;
     }
 
@@ -124,9 +177,8 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
       } else {
         setIsSpinning(false);
         spinningRef.current = false;
-        const winner = entries.find((entry) => entry.id === winnerId) ?? null;
-        setResolvedWinner(winner);
-        onSpinComplete();
+        const winner = normalizedEntries.find((entry) => entry.id === winnerId) ?? null;
+        completeSpin(spinToken, winner);
       }
     };
 
@@ -136,7 +188,7 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
         cancelAnimationFrame(frameRef.current);
       }
     };
-  }, [entries, onSpinComplete, skipEnabled, targetRotation, winnerId]);
+  }, [completeSpin, normalizedEntries, skipEnabled, spinToken, targetRotation, winnerId]);
 
   const skipToResult = (): void => {
     if (!skipEnabled || targetRotation === null || winnerId === null) {
@@ -146,14 +198,13 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
       cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
     }
-    const next = rotationRef.current + targetRotation;
+    const next = finalRotationRef.current ?? (rotationRef.current + targetRotation);
     rotationRef.current = next;
     setRotation(next);
     setIsSpinning(false);
     spinningRef.current = false;
-    const winner = entries.find((entry) => entry.id === winnerId) ?? null;
-    setResolvedWinner(winner);
-    onSpinComplete();
+    const winner = normalizedEntries.find((entry) => entry.id === winnerId) ?? null;
+    completeSpin(spinToken, winner);
   };
 
   return (
@@ -163,7 +214,7 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
           <g transform={`rotate(${rotation} ${WHEEL_SIZE / 2} ${WHEEL_SIZE / 2})`}>
             {segments.map((segment) => {
               const labelPoint = polarToCartesian(WHEEL_SIZE / 2, WHEEL_SIZE / 2, RADIUS * 0.62, segment.centerAngle);
-              const selected = resolvedWinner?.id === segment.id;
+              const selected = displayWinner?.id === segment.id;
               return (
                 <g key={segment.id}>
                   <path
@@ -205,12 +256,12 @@ export function SpinningWheel({ entries, winnerId, onSpinComplete, skipEnabled }
         <span className="panel-subtle">{isSpinning ? "Wheel spinning..." : "Result ready"}</span>
       </div>
 
-      {resolvedWinner !== null && (
+      {displayWinner !== null && (
         <div className="rounded-lg border border-[var(--line)] bg-[rgba(26,31,43,0.9)] px-4 py-3 text-center">
-          <p className="text-sm font-semibold text-[var(--accent-gold)]">{resolvedWinner.name} wins</p>
+          <p className="text-sm font-semibold text-[var(--accent-gold)]">{displayWinner.name} wins</p>
           <p className="panel-subtle">
-            Odds: {asPercent(resolvedWinner.probability)}{" "}
-            {resolvedWinner.probability < 0.15 ? "| Upset!" : "| Favored win"}
+            Odds: {asPercent(displayWinner.probability)}{" "}
+            {displayWinner.probability < 0.15 ? "| Upset!" : "| Favored win"}
           </p>
         </div>
       )}

@@ -94,7 +94,18 @@ export interface Competition {
   week_id: number;
   week_number?: number;
   comp_type: "hoh" | "veto" | "special";
-  category: "endurance" | "physical" | "mental" | "skill" | "social" | "crapshoot";
+  category:
+    | "pure_strength"
+    | "endurance"
+    | "physical"
+    | "obstacle"
+    | "mental"
+    | "skill"
+    | "endurance_mental"
+    | "physical_mental"
+    | "social"
+    | "full_blend"
+    | "crapshoot";
   winner_id: number | null;
   roll_value: number;
   probability_distribution: CompetitionDistributionEntry[];

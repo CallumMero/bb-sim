@@ -300,6 +300,7 @@ def test_thousand_competitions_track_expected_distribution_within_three_percent(
                 connection=connection,
                 rng=rng,
             )
+            assert result.competition.winner_id is not None
             wins[result.competition.winner_id] += 1
 
         for houseguest_id, expected_probability in expected.items():

@@ -12,10 +12,26 @@ export function TwistInjector({ seasonId }: TwistInjectorProps) {
   const [twistType, setTwistType] = useState("double_eviction");
   const [targetWeek, setTargetWeek] = useState(1);
   const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const parseWeek = (rawValue: string): number => {
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed)) {
+      return 1;
+    }
+    return Math.max(1, Math.trunc(parsed));
+  };
 
   const submit = async (): Promise<void> => {
-    const response = await injectTwist(seasonId, { twist_type: twistType, target_week: targetWeek });
-    setStatus(`Injected ${String(response.scheduled_twist ? "successfully" : "with warning")}`);
+    setBusy(true);
+    try {
+      const response = await injectTwist(seasonId, { twist_type: twistType, target_week: targetWeek });
+      setStatus(`Injected ${String(response.scheduled_twist ? "successfully" : "with warning")}`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Failed to inject twist.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -25,6 +41,7 @@ export function TwistInjector({ seasonId }: TwistInjectorProps) {
         <select
           value={twistType}
           onChange={(event) => setTwistType(event.target.value)}
+          disabled={busy}
           className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
         >
           {TWISTS.map((twist) => (
@@ -34,14 +51,16 @@ export function TwistInjector({ seasonId }: TwistInjectorProps) {
           ))}
         </select>
         <input
-          type="number"
-          value={targetWeek}
-          min={1}
-          onChange={(event) => setTargetWeek(Number(event.target.value))}
-          className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
-        />
+            type="number"
+            value={targetWeek}
+            min={1}
+            onChange={(event) => setTargetWeek(parseWeek(event.target.value))}
+            disabled={busy}
+            className="rounded border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
+          />
         <button
           type="button"
+          disabled={busy}
           onClick={() => void submit()}
           className="rounded border border-[var(--accent-gold)] px-3 py-1 text-sm text-[var(--accent-gold)]"
         >

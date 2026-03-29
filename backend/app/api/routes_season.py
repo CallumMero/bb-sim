@@ -9,6 +9,7 @@ from pathlib import Path
 import random
 from typing import Any
 
+from fastapi.concurrency import run_in_threadpool
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
@@ -165,10 +166,13 @@ def _event_callback_factory(request: Request, season_id: int):
     """Build a synchronous callback that fans events out to WebSocket viewers."""
 
     manager = request.app.state.connection_manager
+    loop = asyncio.get_running_loop()
 
     def _callback(event_type: str, data: dict[str, Any]) -> None:
-        loop = asyncio.get_running_loop()
-        loop.create_task(manager.broadcast(season_id, event_type, data))
+        def _schedule_broadcast() -> None:
+            loop.create_task(manager.broadcast(season_id, event_type, data))
+
+        loop.call_soon_threadsafe(_schedule_broadcast)
 
     return _callback
 
@@ -280,7 +284,8 @@ async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
             "simulation_started",
             {"season_id": season_id, "mode": "advance_week"},
         )
-        week = run_next_week(
+        week = await run_in_threadpool(
+            run_next_week,
             season,
             db_path=_db_path(),
             rng=_week_rng(season, season.current_week + 1),
@@ -314,7 +319,8 @@ async def run_full(season_id: int, request: Request) -> dict[str, Any]:
             "simulation_started",
             {"season_id": season_id, "mode": "run_full"},
         )
-        finale = run_full_season(
+        finale = await run_in_threadpool(
+            run_full_season,
             season,
             db_path=_db_path(),
             event_callback=callback,
@@ -348,7 +354,12 @@ async def rewind_to_week(season_id: int, week_number: int, request: Request) -> 
         )
     async with lock:
         try:
-            state = restore_snapshot(season_id, week_number, db_path=_db_path())
+            state = await run_in_threadpool(
+                restore_snapshot,
+                season_id,
+                week_number,
+                db_path=_db_path(),
+            )
         except ValueError as error:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
         _pacing_bucket(request).pop(season_id, None)

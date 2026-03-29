@@ -7,15 +7,24 @@ interface ProfileModalProps {
   open: boolean;
   houseguest: Houseguest | null;
   relationships: Relationship[];
+  houseguestNameById?: Record<number, string>;
   onClose: () => void;
 }
 
-export function ProfileModal({ open, houseguest, relationships, onClose }: ProfileModalProps) {
+export function ProfileModal({
+  open,
+  houseguest,
+  relationships,
+  houseguestNameById,
+  onClose,
+}: ProfileModalProps) {
   const relationshipRows = useMemo(() => {
     if (houseguest === null) {
       return [];
     }
-    return relationships.filter((relationship) => relationship.houseguest_a_id === houseguest.id);
+    return relationships
+      .filter((relationship) => relationship.houseguest_a_id === houseguest.id)
+      .sort((left, right) => right.trust - left.trust);
   }, [houseguest, relationships]);
 
   if (!open || houseguest === null) {
@@ -78,7 +87,9 @@ export function ProfileModal({ open, houseguest, relationships, onClose }: Profi
                 key={`${relationship.houseguest_a_id}-${relationship.houseguest_b_id}`}
                 className="rounded-lg border border-[var(--line)] bg-[rgba(35,42,56,0.55)] p-2 text-sm"
               >
-                <p className="panel-subtle">Target HG #{relationship.houseguest_b_id}</p>
+                <p className="panel-subtle">
+                  Target: {houseguestNameById?.[relationship.houseguest_b_id] ?? `HG #${relationship.houseguest_b_id}`}
+                </p>
                 <p>Personal: {relationship.personal_affinity.toFixed(1)}</p>
                 <p>Strategic: {relationship.strategic_assessment.toFixed(1)}</p>
                 <p>Trust: {relationship.trust.toFixed(1)}</p>

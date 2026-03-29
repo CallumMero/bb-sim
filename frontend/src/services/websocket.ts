@@ -2,6 +2,18 @@ import type { WebSocketEnvelope } from "../types/simulation";
 
 type MessageHandler = (message: WebSocketEnvelope) => void;
 
+function defaultWebSocketBase(): string {
+  const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://localhost:8000/api";
+  try {
+    const parsedApiUrl = new URL(apiBase, window.location.origin);
+    const protocol = parsedApiUrl.protocol === "https:" ? "wss:" : "ws:";
+    return `${protocol}//${parsedApiUrl.host}`;
+  } catch {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${protocol}//${window.location.host}`;
+  }
+}
+
 export class SeasonWebSocketClient {
   private socket: WebSocket | null = null;
   private reconnectTimer: number | null = null;
@@ -39,7 +51,8 @@ export class SeasonWebSocketClient {
     if (this.currentSeasonId === null || this.currentOnMessage === null) {
       return;
     }
-    const wsBase = (import.meta.env.VITE_WS_BASE_URL as string | undefined) ?? "ws://localhost:8000";
+    const configuredBase = (import.meta.env.VITE_WS_BASE_URL as string | undefined)?.trim();
+    const wsBase = configuredBase && configuredBase.length > 0 ? configuredBase : defaultWebSocketBase();
     const nextSocket = new WebSocket(`${wsBase}/ws/seasons/${this.currentSeasonId}`);
     this.socket = nextSocket;
 

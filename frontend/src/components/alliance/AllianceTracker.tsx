@@ -8,8 +8,9 @@ interface AllianceTrackerProps {
 export function AllianceTracker({ alliances }: AllianceTrackerProps) {
   const active = alliances.filter((alliance) => alliance.status === "active");
   const dissolved = alliances.filter((alliance) => alliance.status === "dissolved");
-  const averageIntegrity =
+  const averageIntegrityRaw =
     active.length === 0 ? 0 : active.reduce((sum, alliance) => sum + alliance.integrity, 0) / active.length;
+  const averageIntegrity = Number.isFinite(averageIntegrityRaw) ? averageIntegrityRaw : 0;
   const highRiskCount = active.filter((alliance) => alliance.fracture_risk >= 0.67).length;
   return (
     <div className="space-y-4">

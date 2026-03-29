@@ -12,7 +12,11 @@ export function parseEventData(dataJson?: string): Record<string, unknown> {
     return {};
   }
   try {
-    return JSON.parse(dataJson) as Record<string, unknown>;
+    const parsed = JSON.parse(dataJson) as unknown;
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return { value: parsed };
   } catch {
     return {};
   }

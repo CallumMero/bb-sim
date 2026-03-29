@@ -263,7 +263,9 @@ def test_simulate_day_returns_events_and_applies_changes(tmp_path: Path) -> None
             connection=connection,
         )
         pre_days_remaining = modifier.days_remaining
-        pre_affinity = network.get_relationship(houseguests[0].id, houseguests[1].id).personal_affinity
+        pre_relationship = network.get_relationship(houseguests[0].id, houseguests[1].id)
+        assert pre_relationship is not None
+        pre_affinity = pre_relationship.personal_affinity
 
         events = simulate_day(
             day_number=2,
@@ -279,7 +281,9 @@ def test_simulate_day_returns_events_and_applies_changes(tmp_path: Path) -> None
         )
         assert len(events) > 0
 
-        post_affinity = network.get_relationship(houseguests[0].id, houseguests[1].id).personal_affinity
+        post_relationship = network.get_relationship(houseguests[0].id, houseguests[1].id)
+        assert post_relationship is not None
+        post_affinity = post_relationship.personal_affinity
         assert post_affinity != pre_affinity
 
         remaining_modifiers = get_active_modifiers(houseguests[0].id, connection=connection)

@@ -109,7 +109,15 @@ async def season_events_socket(websocket: WebSocket, season_id: int) -> None:
             # Keep the connection alive and support optional client pings.
             received = await websocket.receive_text()
             if received:
-                payload = json.loads(received) if received.strip().startswith("{") else {"message": received}
+                if received.strip().startswith("{"):
+                    try:
+                        decoded = json.loads(received)
+                    except json.JSONDecodeError:
+                        payload = {"message": received, "parse_error": "invalid_json"}
+                    else:
+                        payload = decoded if isinstance(decoded, dict) else {"payload": decoded}
+                else:
+                    payload = {"message": received}
                 await manager.broadcast(season_id, "client_message", payload)
     except WebSocketDisconnect:
         manager.disconnect(websocket, season_id)
