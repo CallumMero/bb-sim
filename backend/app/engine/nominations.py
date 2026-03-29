@@ -26,7 +26,6 @@ from backend.app.engine.ticket_contexts import (
     LOBBYING_MAX_COORDINATED_SUCCESSES,
     LOBBYING_OFFENSIVE_MAX_BONUS_PER_SUCCESS,
     LOBBYING_OFFENSIVE_MIN_BONUS_PER_SUCCESS,
-    LOBBYING_SELF_PROTECTION_MAX_MULTIPLIER,
     LOBBYING_SELF_PROTECTION_MIN_MULTIPLIER,
     LOW_COMPOSURE_FRUSTRATION_THRESHOLD,
     LOW_COMPOSURE_GRUDGE_AMPLIFIER_MAX,
@@ -612,7 +611,6 @@ def calculate_veto_decision_probability(
 
     hoh_relationship = _get_relationship(network, veto_winner.id, hoh.id)
     hoh_trust_raw = hoh_relationship.trust if hoh_relationship is not None else 0.0
-    hoh_trust = _normalize_relationship_scale(hoh_trust_raw)
     winner_game_awareness = _attribute_value(veto_winner, AttributeName.GAME_AWARENESS)
     winner_risk_tolerance = _attribute_value(veto_winner, AttributeName.RISK_TOLERANCE)
     dont_use_multiplier = 1.0

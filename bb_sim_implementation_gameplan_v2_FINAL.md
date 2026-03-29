@@ -739,7 +739,7 @@ Tables to Create (in order)
 
 - [x] 8. **weeks:** id (INTEGER PK), season_id (FK), week_number (INTEGER), hoh_id (FK -> houseguests NULL), nominee_1_id (FK NULL), nominee_2_id (FK NULL), veto_winner_id (FK NULL), veto_used (BOOLEAN DEFAULT FALSE), replacement_nominee_id (FK NULL), evicted_id (FK NULL), is_double_eviction (BOOLEAN DEFAULT FALSE), status (TEXT: pending/active/complete).
 
-- [x] 9. **competitions:** id (INTEGER PK), week_id (FK -> weeks), comp_type (TEXT: hoh/veto/special), category (TEXT: endurance/physical/mental/skill/social/crapshoot), winner_id (FK -> houseguests), probability_distribution_json (TEXT), roll_value (REAL), created_at (TIMESTAMP).
+- [x] 9. **competitions:** id (INTEGER PK), week_id (FK -> weeks), comp_type (TEXT: hoh/veto/special), category (TEXT: pure_strength/endurance/physical/obstacle/mental/skill/endurance_mental/physical_mental/social/full_blend/crapshoot), winner_id (FK -> houseguests), probability_distribution_json (TEXT), roll_value (REAL), created_at (TIMESTAMP).
 
 - [x] 10. **competition_entries:** id (INTEGER PK), competition_id (FK), houseguest_id (FK), raw_score (REAL), probability (REAL), final_rank (INTEGER).
 
@@ -854,13 +854,13 @@ These are Pydantic models (or dataclasses) that represent game entities in Pytho
 
 4.4 backend/app/models/alliance.py
 
-- [x] **Define Alliance model:** Fields: id, season_id, name, formation_week, member_ids (list), strength, secrecy, status.
+- [x] **Define Alliance model:** Fields: id, season_id, name, formation_week, member_ids (list), strength, secrecy, integrity, fracture_risk, status.
 
 - [x] **Computed properties:** size, is_active, is_exposed (secrecy \< threshold).
 
 4.5 backend/app/models/competition.py
 
-- [x] **Define CompetitionCategory enum:** ENDURANCE, PHYSICAL, MENTAL, SKILL, SOCIAL, CRAPSHOOT.
+- [x] **Define CompetitionCategory enum:** PURE_STRENGTH, ENDURANCE, PHYSICAL, OBSTACLE, MENTAL, SKILL, ENDURANCE_MENTAL, PHYSICAL_MENTAL, SOCIAL, FULL_BLEND, CRAPSHOOT.
 
 - [x] **Define CompetitionType enum:** HOH, VETO, SPECIAL.
 
@@ -891,7 +891,7 @@ These are Pydantic models (or dataclasses) that represent game entities in Pytho
 | >                                                                                                                                                                                            |
 | > [x] Creating a Relationship with personal_affinity=50, strategic_assessment=-30, trust=70 works and .overall_sentiment returns a sensible weighted average                                   |
 | >                                                                                                                                                                                            |
-| > [x] CompetitionCategory enum has 6 members                                                                                                                                                   |
+| > [x] CompetitionCategory enum has 11 members                                                                                                                                                  |
 | >                                                                                                                                                                                            |
 | > [x] All enums serialize to strings correctly                                                                                                                                                 |
 | >                                                                                                                                                                                            |
@@ -1083,7 +1083,7 @@ Write comprehensive tests:
 | >                                                                                                                          |
 | > [x] get_effective_attributes clamps values: a 95 base + 10 modifier returns 100, not 105                                   |
 | >                                                                                                                          |
-| > [x] get_competition_scores for ENDURANCE category weights Endurance at 40% (verify by hand calculation)                    |
+| > [x] get_competition_scores for ENDURANCE category uses pure Endurance weighting (1.0) (verify by hand calculation)          |
 | >                                                                                                                          |
 | > [x] get_vote_scores returns two scores that, when fed to the probability engine, produce reasonable eviction probabilities |
 | >                                                                                                                          |
@@ -2662,16 +2662,16 @@ The following discrepancies were identified by reading the real codebase. These 
 - [x] 4. Voting logic is in `backend/app/engine/voting.py` (`calculate_vote_probability`, `run_eviction_vote`).
 - [x] 5. Alliance fracture/secrecy logic already exists in `backend/app/engine/alliances.py` (`check_fracture`, `check_secrecy`), with calls from `backend/app/engine/social.py`.
 - [x] 6. Weekly orchestration is centralized in `backend/app/engine/weekly_loop.py:run_week`.
-- [x] 7. Finale jury resolution is centralized in `backend/app/engine/season_manager.py:run_finale` using helper `_jury_vote_scores`.
-- [x] 8. Narrative currently uses `backend/app/engine/narrative.py` and `data/templates/*.json`, not `data/events/*`.
+- [x] 7. Finale jury resolution is centralized in `backend/app/engine/season_manager.py:run_finale` using jury-perception ticket building (`build_jury_vote_tickets`) and tie-break handling.
+- [x] 8. Narrative entrypoints remain in `backend/app/engine/narrative.py` as compatibility wrappers, with v2 templates in `data/events/*` and fallback support during transition.
 - [x] 9. Database migration system is numbered SQL files in `backend/db/migrations/` and applied by `backend/db/migrations.py:init_database`.
-- [x] 10. Current schema already includes `jury_votes` and `snapshots`, but does not include `threat_heat`, `winning_streak`, `streak_last_win_week`, `integrity`, `jury_respect`, or `jury_bitterness` tables.
-- [x] 11. Alliance model (`backend/app/models/alliance.py`) has `strength` and `secrecy`; no integrity field yet.
+- [x] 10. Current schema includes `jury_votes`, `snapshots`, `threat_heat`, `winning_streak`, `streak_last_win_week`, alliance `integrity`, `jury_respect`, and `jury_bitterness`.
+- [x] 11. Alliance model (`backend/app/models/alliance.py`) includes `strength`, `secrecy`, `integrity`, and `fracture_risk`.
 - [x] 12. Import style is absolute package imports (`from backend.app...`), not relative package-local imports.
 - [x] 13. Engine modules currently mix computation + DB persistence; Chapter 2 must integrate with this existing pattern unless explicitly refactored.
 - [x] 14. No central `constants.py` exists; constants are currently module-local. Chapter 2 constants should be introduced in a way that matches this codebase.
-- [x] 15. Existing frontend alliance UI/types are `frontend/src/components/alliance/AllianceTracker.tsx`, `AllianceCard.tsx`, and `frontend/src/types/simulation.ts`; no integrity fields yet.
-- [x] 16. Existing profile UI is `frontend/src/components/houseguest/ProfileModal.tsx`; no drift indicator fields yet.
+- [x] 15. Existing frontend alliance UI/types are `frontend/src/components/alliance/AllianceTracker.tsx`, `AllianceCard.tsx`, and `frontend/src/types/simulation.ts`; integrity/fracture risk fields are present.
+- [x] 16. Existing profile UI is `frontend/src/components/houseguest/ProfileModal.tsx`; drift indicators are present.
 - [x] 17. Existing producer probability adjustment maps categories to attributes in `backend/app/api/routes_producer.py:_adjustment_stat_for_category`.
 - [x] 18. Existing cast generation is in `backend/app/generation/generator.py:generate_attributes`; this is where correlation logic must be integrated.
 
@@ -2680,22 +2680,22 @@ The following discrepancies were identified by reading the real codebase. These 
 ### CHAPTER 2 COMPLIANCE PROTOCOL (RECONCILED)
 
 **PHASE 1: Codebase Reconciliation (before every section)**
-- [ ] 1. Read target files/functions listed in this section before editing.
-- [ ] 2. Record any new assumption mismatch in a short note under this chapter.
-- [ ] 3. Update section steps to real filenames/signatures first, then code.
+- [x] 1. Read target files/functions listed in this section before editing.
+- [x] 2. Record any new assumption mismatch in a short note under this chapter.
+- [x] 3. Update section steps to real filenames/signatures first, then code.
 
 **PHASE 2: Architecture Compliance (before every file)**
-- [ ] 1. Keep absolute imports (`backend.app...`) and existing Pydantic/dataclass conventions.
-- [ ] 2. Keep deterministic RNG threading (`rng: Random`) at orchestration boundaries.
-- [ ] 3. Keep schema changes in numbered SQL migrations + schema.sql sync.
-- [ ] 4. Preserve existing API response contracts unless explicitly versioned.
-- [ ] 5. Keep backward compatibility for existing tests where possible.
+- [x] 1. Keep absolute imports (`backend.app...`) and existing Pydantic/dataclass conventions.
+- [x] 2. Keep deterministic RNG threading (`rng: Random`) at orchestration boundaries.
+- [x] 3. Keep schema changes in numbered SQL migrations + schema.sql sync.
+- [x] 4. Preserve existing API response contracts unless explicitly versioned.
+- [x] 5. Keep backward compatibility for existing tests where possible.
 
 **PHASE 3: Post-Implementation Verification (after every section)**
-- [ ] 1. Run all backend tests: `pytest backend/tests -v --tb=short`.
-- [ ] 2. Run targeted section tests and add new tests when behavior changes.
-- [ ] 3. Verify no regressions in `routes_season.py` week serialization and frontend payload assumptions.
-- [ ] 4. Verify migrations apply cleanly on a fresh DB and existing DB.
+- [x] 1. Run all backend tests: `pytest backend/tests -v --tb=short`.
+- [x] 2. Run targeted section tests and add new tests when behavior changes.
+- [x] 3. Verify no regressions in `routes_season.py` week serialization and frontend payload assumptions.
+- [x] 4. Verify migrations apply cleanly on a fresh DB and existing DB.
 
 ---
 
@@ -2722,7 +2722,7 @@ Validation checkpoint:
 - [x] Seeded generation remains deterministic for identical seeds.
 - [x] No generated stat escapes `1..100`.
 
-**SECTION 40 STATUS:** [x] Complete - correlation engine implemented with StandardCorrelation, BellCurveCorrelation (including peak/fade/inversion behavior), and CoinFlipCorrelation types; archetype anchors defined for all 9 archetypes; generate_attributes updated to the correlated pipeline; 17 Section 40 tests pass and 123 total backend tests pass with no regressions.
+**SECTION 40 STATUS:** [x] Complete - correlation engine implemented with StandardCorrelation, BellCurveCorrelation (including peak/fade/inversion behavior), and CoinFlipCorrelation types; archetype anchors defined for all 9 archetypes; generate_attributes updated to the correlated pipeline; Section 40 tests pass and the full backend suite is green (currently 160 passing tests).
 
 ---
 

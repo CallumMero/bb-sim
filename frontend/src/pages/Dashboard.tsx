@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { AllianceTracker } from "../components/alliance/AllianceTracker";
 import { CompetitionResults } from "../components/competition/CompetitionResults";
@@ -11,7 +10,6 @@ import { ProfileModal } from "../components/houseguest/ProfileModal";
 import { AppShell } from "../components/layout/AppShell";
 import { DiaryRoom } from "../components/narrative/DiaryRoom";
 import { ProducerPanel } from "../components/producer/ProducerPanel";
-import { RelationshipWeb } from "../components/relationship/RelationshipWeb";
 import { LoadingState } from "../components/system/LoadingState";
 import { WeeklyTimeline } from "../components/timeline/WeeklyTimeline";
 import { useSeasonData } from "../hooks/useSeasonData";
@@ -32,6 +30,18 @@ const PANEL_LOADING_LABELS: Record<DashboardPanel, string> = {
   web: "Loading relationship web...",
   producer: "Loading producer panel...",
 };
+
+const CompWinsMiniChart = lazy(() =>
+  import("../components/stats/CompWinsMiniChart").then((module) => ({ default: module.CompWinsMiniChart })),
+);
+const RelationshipSnapshotChart = lazy(() =>
+  import("../components/stats/RelationshipSnapshotChart").then((module) => ({
+    default: module.RelationshipSnapshotChart,
+  })),
+);
+const RelationshipWeb = lazy(() =>
+  import("../components/relationship/RelationshipWeb").then((module) => ({ default: module.RelationshipWeb })),
+);
 
 export function DashboardPage() {
   const params = useParams();
@@ -112,9 +122,9 @@ export function DashboardPage() {
     const average = (key: "personal_affinity" | "strategic_assessment" | "trust"): number =>
       relationships.reduce((total, relationship) => total + relationship[key], 0) / relationships.length;
     return [
-      { scale: "Personal", value: average("personal_affinity") },
-      { scale: "Strategic", value: average("strategic_assessment") },
-      { scale: "Trust", value: average("trust") },
+      { label: "Personal", value: average("personal_affinity") },
+      { label: "Strategic", value: average("strategic_assessment") },
+      { label: "Trust", value: average("trust") },
     ];
   }, [relationships]);
 
@@ -172,15 +182,9 @@ export function DashboardPage() {
               )}
               <div className="card-shell h-[220px] p-3">
                 <h3 className="panel-title mb-2">Comp Wins</h3>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={compWinData}>
-                    <CartesianGrid stroke="#33415a" strokeDasharray="3 3" />
-                    <XAxis dataKey="name" hide />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="wins" fill="#2ec4b6" />
-                  </BarChart>
-                </ResponsiveContainer>
+                <Suspense fallback={<LoadingState label="Loading competition chart..." />}>
+                  <CompWinsMiniChart data={compWinData} />
+                </Suspense>
               </div>
             </div>
             <CompetitionResults competitions={competitions} />
@@ -207,29 +211,17 @@ export function DashboardPage() {
             <section className="card-shell p-3">
               <h3 className="panel-title mb-2">Comp Wins Over Time</h3>
               <div className="h-[250px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={compWinData}>
-                    <CartesianGrid stroke="#33415a" strokeDasharray="3 3" />
-                    <XAxis dataKey="name" hide />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="wins" fill="#f3b543" />
-                  </BarChart>
-                </ResponsiveContainer>
+                <Suspense fallback={<LoadingState label="Loading competition chart..." />}>
+                  <CompWinsMiniChart data={compWinData} barColor="#f3b543" />
+                </Suspense>
               </div>
             </section>
             <section className="card-shell p-3">
               <h3 className="panel-title mb-2">Relationship Evolution Snapshot</h3>
               <div className="h-[250px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={relationshipAverageData}>
-                    <CartesianGrid stroke="#33415a" strokeDasharray="3 3" />
-                    <XAxis dataKey="scale" />
-                    <YAxis />
-                    <Tooltip />
-                    <Line dataKey="value" stroke="#2ec4b6" strokeWidth={3} />
-                  </LineChart>
-                </ResponsiveContainer>
+                <Suspense fallback={<LoadingState label="Loading relationship chart..." />}>
+                  <RelationshipSnapshotChart data={relationshipAverageData} />
+                </Suspense>
               </div>
               <Link
                 to={`/stats/${seasonId}`}
@@ -241,7 +233,11 @@ export function DashboardPage() {
           </div>
         );
       case "web":
-        return <RelationshipWeb houseguests={houseguests} relationships={relationships} />;
+        return (
+          <Suspense fallback={<LoadingState label="Loading relationship web..." />}>
+            <RelationshipWeb houseguests={houseguests} relationships={relationships} />
+          </Suspense>
+        );
       case "producer":
         return seasonId > 0 ? (
           <ProducerPanel seasonId={seasonId} houseguests={houseguests} />
