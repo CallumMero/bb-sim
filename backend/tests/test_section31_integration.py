@@ -58,6 +58,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
                 "houseguest_count": 14,
                 "config": {"twist_schedule": [{"type": "double_eviction", "week": 4, "params": {}}]},
             },
+            headers=producer_headers,
         )
         assert create_response.status_code == 201
         season_id = int(create_response.json()["season"]["id"])
@@ -81,7 +82,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
             all_ws_types.append(str(first_message["type"]))
 
             # Step-by-step week 1 through Next Event pacing.
-            next_event_response = client.post(f"/api/seasons/{season_id}/pacing/next-event")
+            next_event_response = client.post(f"/api/seasons/{season_id}/pacing/next-event", headers=producer_headers)
             assert next_event_response.status_code == 200
             next_event_payload = next_event_response.json()
             week_one_detail = next_event_payload["week_detail"]
@@ -101,7 +102,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
 
             # Weeks 2-4 via End of Week pacing.
             for expected_week in (2, 3, 4):
-                end_week_response = client.post(f"/api/seasons/{season_id}/pacing/end-week")
+                end_week_response = client.post(f"/api/seasons/{season_id}/pacing/end-week", headers=producer_headers)
                 assert end_week_response.status_code == 200
                 payload = end_week_response.json()
                 assert payload["week"]["week_number"] == expected_week
@@ -121,7 +122,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
             )
             assert inject_response.status_code == 200
 
-            injected_week_response = client.post(f"/api/seasons/{season_id}/pacing/end-week")
+            injected_week_response = client.post(f"/api/seasons/{season_id}/pacing/end-week", headers=producer_headers)
             assert injected_week_response.status_code == 200
             injected_week_payload = injected_week_response.json()
             assert injected_week_payload["week"]["week_number"] == target_week
@@ -136,7 +137,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
 
             # Fast run remainder of season and verify season_complete stream + timing target.
             start = time.perf_counter()
-            end_season_response = client.post(f"/api/seasons/{season_id}/pacing/end-season")
+            end_season_response = client.post(f"/api/seasons/{season_id}/pacing/end-season", headers=producer_headers)
             duration_seconds = time.perf_counter() - start
             assert end_season_response.status_code == 200
             assert duration_seconds < 60
@@ -203,40 +204,46 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
 def test_section31_all_pacing_controls_smoke(tmp_path: Path) -> None:
     """Smoke all pacing endpoints so UI control buttons map to live backend behavior."""
     client = _build_client(tmp_path)
+    producer_headers = {"X-Producer-Key": "dev-producer-key"}
     with client:
         create_response = client.post(
             "/api/seasons",
             json={"name": "Section 31 Pacing Smoke", "houseguest_count": 10, "config": {}},
+            headers=producer_headers,
         )
         assert create_response.status_code == 201
         season_id = int(create_response.json()["season"]["id"])
 
-        next_event = client.post(f"/api/seasons/{season_id}/pacing/next-event")
+        next_event = client.post(f"/api/seasons/{season_id}/pacing/next-event", headers=producer_headers)
         assert next_event.status_code == 200
         assert next_event.json()["mode"] == "next_event"
 
-        next_competition = client.post(f"/api/seasons/{season_id}/pacing/next-competition")
+        next_competition = client.post(f"/api/seasons/{season_id}/pacing/next-competition", headers=producer_headers)
         assert next_competition.status_code == 200
         assert next_competition.json()["mode"] == "next_competition"
 
-        next_ceremony = client.post(f"/api/seasons/{season_id}/pacing/next-ceremony")
+        next_ceremony = client.post(f"/api/seasons/{season_id}/pacing/next-ceremony", headers=producer_headers)
         assert next_ceremony.status_code == 200
         assert next_ceremony.json()["mode"] == "next_ceremony"
 
-        end_day = client.post(f"/api/seasons/{season_id}/pacing/end-day")
+        end_day = client.post(f"/api/seasons/{season_id}/pacing/end-day", headers=producer_headers)
         assert end_day.status_code == 200
         assert end_day.json()["mode"] == "end_day"
 
-        end_week = client.post(f"/api/seasons/{season_id}/pacing/end-week")
+        end_week = client.post(f"/api/seasons/{season_id}/pacing/end-week", headers=producer_headers)
         assert end_week.status_code == 200
         assert end_week.json()["week"]["status"] == "complete"
 
-        skip_weeks = client.post(f"/api/seasons/{season_id}/pacing/skip-weeks", json={"count": 2})
+        skip_weeks = client.post(
+            f"/api/seasons/{season_id}/pacing/skip-weeks",
+            json={"count": 2},
+            headers=producer_headers,
+        )
         assert skip_weeks.status_code == 200
         assert skip_weeks.json()["mode"] == "skip_weeks"
         assert len(skip_weeks.json()["weeks"]) == 2
 
-        end_season = client.post(f"/api/seasons/{season_id}/pacing/end-season")
+        end_season = client.post(f"/api/seasons/{season_id}/pacing/end-season", headers=producer_headers)
         assert end_season.status_code == 200
         assert end_season.json()["mode"] == "end_season"
         assert end_season.json()["state"]["season"]["status"] == "complete"

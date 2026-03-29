@@ -8,7 +8,6 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, status
 
 from backend.app.database import get_connection
-from backend.app.engine.aging import get_current_age
 from backend.app.engine.roster import get_houseguest_history
 
 router = APIRouter(prefix="/api/roster", tags=["roster"])
@@ -53,6 +52,13 @@ def _resolve_current_season_number(connection) -> int:
     return 1
 
 
+def _build_case_insensitive_in_clause(column_name: str, values: set[str]) -> tuple[str, list[str]]:
+    """Build LOWER(column) IN (?, ?, ...) SQL + bound params."""
+    ordered = sorted(value.strip().lower() for value in values if value.strip())
+    placeholders = ", ".join("?" for _ in ordered)
+    return f"LOWER({column_name}) IN ({placeholders})", ordered
+
+
 @router.get("", status_code=status.HTTP_200_OK)
 def list_roster(
     page: int = Query(default=1, ge=1),
@@ -74,53 +80,83 @@ def list_roster(
 
     connection = get_connection(db_path=_db_path())
     try:
-        rows = connection.execute(
-            """
-            SELECT *
-            FROM global_houseguests
-            ORDER BY id ASC;
-            """
-        ).fetchall()
         current_season_number = _resolve_current_season_number(connection)
+
+        where_clauses: list[str] = []
+        where_params: list[Any] = []
+        age_expression = "(birth_age + (? - original_season_id))"
+
+        if search_token is not None:
+            where_clauses.append("LOWER(name) LIKE ?")
+            where_params.append(f"%{search_token}%")
+        if status_tokens is not None:
+            clause, params = _build_case_insensitive_in_clause("status", status_tokens)
+            where_clauses.append(clause)
+            where_params.extend(params)
+        if archetype_tokens is not None:
+            clause, params = _build_case_insensitive_in_clause("archetype", archetype_tokens)
+            where_clauses.append(clause)
+            where_params.extend(params)
+        if min_seasons_played is not None:
+            where_clauses.append("seasons_played >= ?")
+            where_params.append(int(min_seasons_played))
+        if max_seasons_played is not None:
+            where_clauses.append("seasons_played <= ?")
+            where_params.append(int(max_seasons_played))
+        if best_finish_max is not None:
+            where_clauses.append("best_finish IS NOT NULL AND best_finish <= ?")
+            where_params.append(int(best_finish_max))
+        if best_finish_min is not None:
+            where_clauses.append("best_finish IS NOT NULL AND best_finish >= ?")
+            where_params.append(int(best_finish_min))
+        if age_min is not None:
+            where_clauses.append(f"{age_expression} >= ?")
+            where_params.extend([current_season_number, int(age_min)])
+        if age_max is not None:
+            where_clauses.append(f"{age_expression} <= ?")
+            where_params.extend([current_season_number, int(age_max)])
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+
+        total_row = connection.execute(
+            f"""
+            SELECT COUNT(*) AS c
+            FROM global_houseguests
+            {where_sql};
+            """,
+            tuple(where_params),
+        ).fetchone()
+        total = int(total_row["c"]) if total_row is not None else 0
+
+        offset = (page - 1) * page_size
+        rows = connection.execute(
+            f"""
+            SELECT *,
+                   (birth_age + (? - original_season_id)) AS current_age
+            FROM global_houseguests
+            {where_sql}
+            ORDER BY id ASC
+            LIMIT ? OFFSET ?;
+            """,
+            (
+                current_season_number,
+                *where_params,
+                int(page_size),
+                int(offset),
+            ),
+        ).fetchall()
     finally:
         connection.close()
 
-    filtered: list[dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
     for row in rows:
         item = dict(row)
-        item["current_age"] = get_current_age(row, current_season_number)
+        item["current_age"] = int(item.get("current_age", 0))
         item["is_draftable"] = str(item["status"]) == "available"
+        items.append(item)
 
-        if search_token is not None and search_token not in str(item["name"]).lower():
-            continue
-        if status_tokens is not None and str(item["status"]).lower() not in status_tokens:
-            continue
-        if archetype_tokens is not None and str(item["archetype"]).lower() not in archetype_tokens:
-            continue
-        if age_min is not None and int(item["current_age"]) < int(age_min):
-            continue
-        if age_max is not None and int(item["current_age"]) > int(age_max):
-            continue
-
-        seasons_played = int(item.get("seasons_played", 0))
-        if min_seasons_played is not None and seasons_played < int(min_seasons_played):
-            continue
-        if max_seasons_played is not None and seasons_played > int(max_seasons_played):
-            continue
-
-        best_finish = item.get("best_finish")
-        if best_finish_max is not None and (best_finish is None or int(best_finish) > int(best_finish_max)):
-            continue
-        if best_finish_min is not None and (best_finish is None or int(best_finish) < int(best_finish_min)):
-            continue
-
-        filtered.append(item)
-
-    total = len(filtered)
-    start = (page - 1) * page_size
-    end = start + page_size
     return {
-        "items": filtered[start:end],
+        "items": items,
         "total": total,
         "page": page,
         "page_size": page_size,

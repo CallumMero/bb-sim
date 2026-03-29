@@ -13,14 +13,14 @@ from backend.db.migrations import init_database
 from backend.db.queries import get_attributes_by_houseguest, get_houseguests_by_season, insert_season
 
 
-def _create_season(db_path: Path, name: str) -> int:
+def _create_season(db_path: Path, name: str, *, houseguest_count: int = 14) -> int:
     """Create and return a season id for tests."""
     with transaction(db_path=db_path) as connection:
         return insert_season(
             connection=connection,
             name=name,
             status="setup",
-            houseguest_count=14,
+            houseguest_count=houseguest_count,
             config_json="{}",
             current_week=0,
         )
@@ -41,9 +41,6 @@ def test_generate_cast_persists_and_respects_constraints(tmp_path: Path) -> None
 
     assert len(cast) == 14
     assert len({houseguest.name for houseguest in cast}) == 14
-
-    archetype_counts = Counter(houseguest.archetype for houseguest in cast)
-    assert max(archetype_counts.values()) <= 2
 
     for houseguest in cast:
         assert len(houseguest.attributes.attributes) == 18
@@ -104,6 +101,24 @@ def test_generate_cast_seed_determinism(tmp_path: Path) -> None:
             assert hg_a.attributes.get(attr_name).base_value == hg_b.attributes.get(attr_name).base_value, (
                 f"Mismatch on {attr_name.value} for {hg_a.name}"
             )
+
+
+def test_generate_cast_allows_unbounded_archetype_repeats(tmp_path: Path) -> None:
+    """Large casts should allow repeated archetypes beyond two occurrences."""
+    db_path = tmp_path / "unbounded_archetypes.db"
+    init_database(str(db_path))
+    season_id = _create_season(db_path, "Unbounded Archetypes", houseguest_count=24)
+
+    cast = generate_cast(
+        season_id=season_id,
+        count=24,
+        rng=random.Random(4242),
+        db_path=db_path,
+    )
+
+    assert len(cast) == 24
+    archetype_counts = Counter(houseguest.archetype for houseguest in cast)
+    assert max(archetype_counts.values()) >= 3
 
 
 def test_generation_varies_across_multiple_runs(tmp_path: Path) -> None:

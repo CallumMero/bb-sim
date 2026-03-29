@@ -21,6 +21,10 @@ All endpoints are served by the FastAPI backend.
 - `POST /api/seasons/{season_id}/run-full` -> run remaining season
 - `GET /api/seasons/{season_id}/narrative` -> season narrative feed
 
+State-mutating season endpoints require header:
+
+- `X-Producer-Key: <PRODUCER_API_KEY>`
+
 ## Pacing Controls
 
 - `POST /api/seasons/{season_id}/pacing/next-event`
@@ -56,9 +60,16 @@ All endpoints are served by the FastAPI backend.
 - `POST /api/seasons/{season_id}/producer/trigger-event`
 - `POST /api/seasons/{season_id}/producer/adjust-probability`
 
+All producer-control endpoints require:
+
+- `X-Producer-Key: <PRODUCER_API_KEY>`
+
 ## WebSocket
 
 - `GET ws://localhost:8000/ws/seasons/{season_id}`
+
+Client-originated messages are not rebroadcast to all viewers.
+The server only accepts lightweight keepalive-style client messages and may return `client_ack` or `client_error`.
 
 Event envelope:
 

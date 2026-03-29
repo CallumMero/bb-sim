@@ -5,12 +5,15 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 import logging
+import time
 from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+MAX_CLIENT_MESSAGE_BYTES = 2_048
+MIN_CLIENT_MESSAGE_INTERVAL_SECONDS = 0.20
 
 
 class ConnectionManager:
@@ -104,21 +107,72 @@ async def season_events_socket(websocket: WebSocket, season_id: int) -> None:
     manager: ConnectionManager = websocket.app.state.connection_manager
     await manager.connect(websocket, season_id)
     await manager.send_test_message(season_id)
+    last_client_message_at = 0.0
     try:
         while True:
-            # Keep the connection alive and support optional client pings.
+            # Keep the connection alive and support lightweight client pings.
             received = await websocket.receive_text()
-            if received:
-                if received.strip().startswith("{"):
-                    try:
-                        decoded = json.loads(received)
-                    except json.JSONDecodeError:
-                        payload = {"message": received, "parse_error": "invalid_json"}
-                    else:
-                        payload = decoded if isinstance(decoded, dict) else {"payload": decoded}
+            if not received:
+                continue
+
+            if len(received.encode("utf-8")) > MAX_CLIENT_MESSAGE_BYTES:
+                await websocket.send_json(
+                    {
+                        "type": "client_error",
+                        "data": {
+                            "reason": "message_too_large",
+                            "max_bytes": MAX_CLIENT_MESSAGE_BYTES,
+                        },
+                        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+                    }
+                )
+                continue
+
+            now = time.monotonic()
+            if now - last_client_message_at < MIN_CLIENT_MESSAGE_INTERVAL_SECONDS:
+                await websocket.send_json(
+                    {
+                        "type": "client_error",
+                        "data": {
+                            "reason": "rate_limited",
+                            "min_interval_seconds": MIN_CLIENT_MESSAGE_INTERVAL_SECONDS,
+                        },
+                        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+                    }
+                )
+                continue
+            last_client_message_at = now
+
+            if received.strip().startswith("{"):
+                try:
+                    decoded = json.loads(received)
+                except json.JSONDecodeError:
+                    payload = {"message": received, "parse_error": "invalid_json"}
                 else:
-                    payload = {"message": received}
-                await manager.broadcast(season_id, "client_message", payload)
+                    payload = decoded if isinstance(decoded, dict) else {"payload": decoded}
+            else:
+                payload = {"message": received}
+
+            action = str(payload.get("action") or payload.get("type") or "").strip().lower()
+            if action in {"ping", "heartbeat"}:
+                await websocket.send_json(
+                    {
+                        "type": "client_ack",
+                        "data": {"action": action, "status": "ok"},
+                        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+                    }
+                )
+            else:
+                await websocket.send_json(
+                    {
+                        "type": "client_ack",
+                        "data": {
+                            "status": "ignored",
+                            "reason": "client_messages_are_not_rebroadcast",
+                        },
+                        "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+                    }
+                )
     except WebSocketDisconnect:
         manager.disconnect(websocket, season_id)
     except Exception:

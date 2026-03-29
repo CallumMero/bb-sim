@@ -48,6 +48,17 @@ DEFAULT_FINALE_THRESHOLD: int = 2
 EventCallback = Callable[[str, dict[str, Any]], None]
 
 
+def _safe_json_object(payload: str | None) -> dict[str, Any]:
+    """Decode JSON text into dict form with a safe fallback."""
+    if payload is None or payload == "":
+        return {}
+    try:
+        decoded = json.loads(payload)
+    except json.JSONDecodeError:
+        return {}
+    return decoded if isinstance(decoded, dict) else {}
+
+
 def _load_houseguests(connection: sqlite3.Connection, season_id: int) -> list[Houseguest]:
     """Load all houseguests + attributes for one season."""
     drift_summary_map = load_houseguest_drift_summary_map(connection, season_id=season_id)
@@ -252,7 +263,7 @@ def _load_season_model(connection: sqlite3.Connection, season_id: int) -> Season
     row = get_season_row(connection, season_id)
     if row is None:
         raise ValueError(f"Season id {season_id} not found.")
-    config = json.loads(row["config_json"]) if row["config_json"] else {}
+    config = _safe_json_object(row["config_json"])
     if row["rng_seed"] is not None:
         config.setdefault("seed", int(row["rng_seed"]))
         config.setdefault("rng_seed", int(row["rng_seed"]))
@@ -701,6 +712,16 @@ def run_next_week(
 
     with transaction(db_path=db_path) as connection:
         season_state = _load_season_model(connection, season.id)
+        if season_state.status == SeasonStatus.COMPLETE:
+            raise ValueError(f"Season {season.id} is already complete.")
+        active_count = len(
+            [houseguest for houseguest in season_state.houseguests if houseguest.status == HouseguestStatus.ACTIVE]
+        )
+        finale_threshold = int(season_state.config.get("finale_threshold", DEFAULT_FINALE_THRESHOLD))
+        if active_count <= finale_threshold:
+            raise ValueError(
+                f"Season {season.id} has reached finale threshold ({finale_threshold}) and cannot advance weekly."
+            )
         relationships = _load_relationship_network(connection, season.id)
         similarity_map = _load_similarity_map(connection, season.id)
         completed_week = run_week(
@@ -737,6 +758,8 @@ def run_finale(
     random_generator = rng or _derive_finale_rng(season)
     with transaction(db_path=db_path) as connection:
         season_state = _load_season_model(connection, season.id)
+        if season_state.status == SeasonStatus.COMPLETE:
+            raise ValueError(f"Season {season.id} is already complete.")
         relationships = _load_relationship_network(connection, season.id)
         finalists = [houseguest for houseguest in season_state.houseguests if houseguest.status == HouseguestStatus.ACTIVE]
         finale_threshold = int(season_state.config.get("finale_threshold", DEFAULT_FINALE_THRESHOLD))

@@ -45,7 +45,7 @@ See:
 - Per-season concurrency locks (`409` conflict on double-advance)
 - Weekly snapshots + rewind endpoint and UI workflow
 - Persisted `rng_seed` for deterministic replay
-- Lightweight producer API key guard
+- Producer API key guard for all state-mutating season controls
 - Forward-only numbered SQL migration system
 - CI checks for backend + frontend
 
@@ -94,10 +94,10 @@ DATABASE_PATH=data/bb_sim.db
 LOG_LEVEL=INFO
 
 # Producer guard key (backend)
-PRODUCER_API_KEY=dev-producer-key
+PRODUCER_API_KEY=replace-with-a-strong-secret
 
 # Same key used by frontend producer/rewind calls
-VITE_PRODUCER_API_KEY=dev-producer-key
+VITE_PRODUCER_API_KEY=replace-with-a-strong-secret
 
 # Optional CORS override
 # CORS_ORIGINS=http://localhost:3000,http://localhost:5173,https://bb-sim.example.com

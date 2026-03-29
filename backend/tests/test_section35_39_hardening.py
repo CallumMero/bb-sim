@@ -137,16 +137,18 @@ def test_seeded_full_simulation_is_reproducible(tmp_path: Path) -> None:
 def test_rewind_guard_and_roster_archive_endpoints(tmp_path: Path) -> None:
     """Section 38/39 API behavior: rewind key guard + roster/archive availability."""
     client = _build_client(tmp_path, producer_key="rewind-key")
+    producer_headers = {"X-Producer-Key": "rewind-key"}
     with client:
         create_response = client.post(
             "/api/seasons",
             json={"name": "Rewind/API", "houseguest_count": 8, "config": {"seed": 42}},
+            headers=producer_headers,
         )
         assert create_response.status_code == 201
         season_id = int(create_response.json()["season"]["id"])
 
         for _ in range(3):
-            advance = client.post(f"/api/seasons/{season_id}/advance")
+            advance = client.post(f"/api/seasons/{season_id}/advance", headers=producer_headers)
             assert advance.status_code == 200
 
         connection = get_connection(db_path=Path(os.environ["DATABASE_PATH"]))
@@ -179,7 +181,7 @@ def test_rewind_guard_and_roster_archive_endpoints(tmp_path: Path) -> None:
 
         rewind = client.post(
             f"/api/seasons/{season_id}/rewind/1",
-            headers={"X-Producer-Key": "rewind-key"},
+            headers=producer_headers,
         )
         assert rewind.status_code == 200
         assert int(rewind.json()["season"]["current_week"]) == 1
@@ -202,7 +204,7 @@ def test_rewind_guard_and_roster_archive_endpoints(tmp_path: Path) -> None:
         assert future_week_count == 0
         assert orphan_narrative_count == 0
 
-        end_season = client.post(f"/api/seasons/{season_id}/pacing/end-season")
+        end_season = client.post(f"/api/seasons/{season_id}/pacing/end-season", headers=producer_headers)
         assert end_season.status_code == 200
         assert end_season.json()["state"]["season"]["status"] == "complete"
 
@@ -228,8 +230,13 @@ def test_rewind_guard_and_roster_archive_endpoints(tmp_path: Path) -> None:
 def test_season_lock_returns_conflict_when_already_held(tmp_path: Path) -> None:
     """Section 39.1 lock: advancing while season lock is held should return 409."""
     client = _build_client(tmp_path, producer_key="lock-key")
+    producer_headers = {"X-Producer-Key": "lock-key"}
     with client:
-        created = client.post("/api/seasons", json={"name": "Lock Test", "houseguest_count": 8, "config": {}})
+        created = client.post(
+            "/api/seasons",
+            json={"name": "Lock Test", "houseguest_count": 8, "config": {}},
+            headers=producer_headers,
+        )
         assert created.status_code == 201
         season_id = int(created.json()["season"]["id"])
 
@@ -240,13 +247,13 @@ def test_season_lock_returns_conflict_when_already_held(tmp_path: Path) -> None:
 
         client.app.state.season_locks = {season_id: _AlwaysLocked()}
 
-        response = client.post(f"/api/seasons/{season_id}/advance")
+        response = client.post(f"/api/seasons/{season_id}/advance", headers=producer_headers)
         assert response.status_code == 409
 
         producer_response = client.post(
             f"/api/seasons/{season_id}/producer/inject-twist",
             json={"twist_type": "double_eviction", "target_week": 2, "params": {}},
-            headers={"X-Producer-Key": "lock-key"},
+            headers=producer_headers,
         )
         assert producer_response.status_code == 409
 
@@ -254,10 +261,12 @@ def test_season_lock_returns_conflict_when_already_held(tmp_path: Path) -> None:
 def test_force_nomination_validates_inputs_and_still_allows_valid_payload(tmp_path: Path) -> None:
     """Producer forced nominations should validate identity/season/week constraints."""
     client = _build_client(tmp_path, producer_key="force-key")
+    producer_headers = {"X-Producer-Key": "force-key"}
     with client:
         create_response = client.post(
             "/api/seasons",
             json={"name": "Force Nomination Validation", "houseguest_count": 8, "config": {"seed": 7}},
+            headers=producer_headers,
         )
         assert create_response.status_code == 201
         season_payload = create_response.json()
@@ -268,14 +277,14 @@ def test_force_nomination_validates_inputs_and_still_allows_valid_payload(tmp_pa
         same_role = client.post(
             f"/api/seasons/{season_id}/producer/force-nomination",
             json={"hoh_id": active_ids[0], "nominee_1_id": active_ids[0], "nominee_2_id": active_ids[1]},
-            headers={"X-Producer-Key": "force-key"},
+            headers=producer_headers,
         )
         assert same_role.status_code == 422
 
         missing_id = client.post(
             f"/api/seasons/{season_id}/producer/force-nomination",
             json={"hoh_id": active_ids[0], "nominee_1_id": active_ids[1], "nominee_2_id": 999_999},
-            headers={"X-Producer-Key": "force-key"},
+            headers=producer_headers,
         )
         assert missing_id.status_code == 404
 
@@ -287,20 +296,87 @@ def test_force_nomination_validates_inputs_and_still_allows_valid_payload(tmp_pa
                 "nominee_1_id": active_ids[1],
                 "nominee_2_id": active_ids[2],
             },
-            headers={"X-Producer-Key": "force-key"},
+            headers=producer_headers,
         )
         assert non_future_week.status_code == 422
 
         valid_payload = client.post(
             f"/api/seasons/{season_id}/producer/force-nomination",
             json={"hoh_id": active_ids[0], "nominee_1_id": active_ids[1], "nominee_2_id": active_ids[2]},
-            headers={"X-Producer-Key": "force-key"},
+            headers=producer_headers,
         )
         assert valid_payload.status_code == 200
         forced_nomination = valid_payload.json()["forced_nomination"]
         assert int(forced_nomination["hoh_id"]) == active_ids[0]
         assert int(forced_nomination["nominee_1_id"]) == active_ids[1]
         assert int(forced_nomination["nominee_2_id"]) == active_ids[2]
+
+
+def test_malformed_config_json_is_handled_without_500s(tmp_path: Path) -> None:
+    """Season/producers routes should safely handle malformed persisted config JSON."""
+    client = _build_client(tmp_path, producer_key="config-key")
+    producer_headers = {"X-Producer-Key": "config-key"}
+    with client:
+        created = client.post(
+            "/api/seasons",
+            json={"name": "Malformed Config", "houseguest_count": 8, "config": {}},
+            headers=producer_headers,
+        )
+        assert created.status_code == 201
+        season_id = int(created.json()["season"]["id"])
+
+        connection = get_connection(db_path=Path(os.environ["DATABASE_PATH"]))
+        try:
+            connection.execute(
+                "UPDATE seasons SET config_json = ? WHERE id = ?;",
+                ("{bad-json", season_id),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        seasons_response = client.get("/api/seasons")
+        assert seasons_response.status_code == 200
+        matching = [row for row in seasons_response.json()["seasons"] if int(row["id"]) == season_id]
+        assert matching
+        assert matching[0]["config"] == {}
+
+        season_response = client.get(f"/api/seasons/{season_id}")
+        assert season_response.status_code == 200
+        season_config = season_response.json()["season"]["config"]
+        assert isinstance(season_config, dict)
+        assert int(season_config["seed"]) == int(season_config["rng_seed"])
+
+        producer_response = client.post(
+            f"/api/seasons/{season_id}/producer/inject-twist",
+            json={"twist_type": "double_eviction", "target_week": 2, "params": {}},
+            headers=producer_headers,
+        )
+        assert producer_response.status_code == 200
+
+
+def test_completed_season_cannot_be_advanced_or_rerun(tmp_path: Path) -> None:
+    """Completed seasons should reject additional weekly/full run commands."""
+    client = _build_client(tmp_path, producer_key="complete-key")
+    producer_headers = {"X-Producer-Key": "complete-key"}
+    with client:
+        created = client.post(
+            "/api/seasons",
+            json={"name": "Complete Guard", "houseguest_count": 8, "config": {"seed": 42}},
+            headers=producer_headers,
+        )
+        assert created.status_code == 201
+        season_id = int(created.json()["season"]["id"])
+
+        end_season = client.post(f"/api/seasons/{season_id}/pacing/end-season", headers=producer_headers)
+        assert end_season.status_code == 200
+        assert end_season.json()["state"]["season"]["status"] == "complete"
+
+        advance_again = client.post(f"/api/seasons/{season_id}/advance", headers=producer_headers)
+        assert advance_again.status_code == 409
+
+        run_full_again = client.post(f"/api/seasons/{season_id}/run-full", headers=producer_headers)
+        assert run_full_again.status_code == 409
 
 
 def test_numbered_sql_migrations_apply_forward_versions(tmp_path: Path) -> None:

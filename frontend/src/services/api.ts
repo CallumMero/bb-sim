@@ -24,9 +24,78 @@ export const api = axios.create({
   timeout: 30_000,
 });
 
+function normalizeApiError(error: unknown): Error {
+  if (!axios.isAxiosError(error)) {
+    return error instanceof Error ? error : new Error("Unexpected request error.");
+  }
+
+  const responseData = error.response?.data;
+  const statusCode = error.response?.status;
+
+  const stringifyUnknown = (value: unknown): string | null => {
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value;
+    }
+    if (value !== null && typeof value === "object") {
+      try {
+        return JSON.stringify(value);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  };
+
+  const detail = (() => {
+    if (responseData !== null && typeof responseData === "object") {
+      const detailValue = (responseData as { detail?: unknown }).detail;
+      if (typeof detailValue === "string" && detailValue.trim().length > 0) {
+        return detailValue;
+      }
+      if (Array.isArray(detailValue) && detailValue.length > 0) {
+        const first = detailValue[0];
+        if (first !== null && typeof first === "object" && "msg" in first) {
+          const msg = (first as { msg?: unknown }).msg;
+          if (typeof msg === "string" && msg.trim().length > 0) {
+            return msg;
+          }
+        }
+        const serialized = stringifyUnknown(first);
+        if (serialized !== null) {
+          return serialized;
+        }
+      }
+      const messageValue = (responseData as { message?: unknown }).message;
+      if (typeof messageValue === "string" && messageValue.trim().length > 0) {
+        return messageValue;
+      }
+    }
+    return stringifyUnknown(responseData);
+  })();
+
+  if (detail !== null) {
+    return statusCode !== undefined ? new Error(`${detail} (HTTP ${statusCode})`) : new Error(detail);
+  }
+
+  if (error.message.trim().length > 0) {
+    return statusCode !== undefined ? new Error(`${error.message} (HTTP ${statusCode})`) : new Error(error.message);
+  }
+
+  return new Error(statusCode !== undefined ? `Request failed (HTTP ${statusCode}).` : "Network request failed.");
+}
+
+api.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => Promise.reject(normalizeApiError(error)),
+);
+
 function producerHeaders(): Record<string, string> {
   const key = useProducerStore.getState().producerApiKey.trim();
   return key ? { "X-Producer-Key": key } : {};
+}
+
+function producerRequestConfig(): { headers: Record<string, string> } {
+  return { headers: producerHeaders() };
 }
 
 export interface CreateSeasonInput {
@@ -76,7 +145,7 @@ export async function listSeasons(): Promise<SeasonMeta[]> {
 }
 
 export async function createSeason(payload: CreateSeasonInput): Promise<SeasonStateResponse> {
-  const response = await api.post<SeasonStateResponse>("/seasons", payload);
+  const response = await api.post<SeasonStateResponse>("/seasons", payload, producerRequestConfig());
   return response.data;
 }
 
@@ -96,12 +165,20 @@ export async function getWeekDetail(seasonId: number, weekNumber: number): Promi
 }
 
 export async function advanceWeek(seasonId: number): Promise<WeekDetailResponse> {
-  const response = await api.post<WeekDetailResponse>(`/seasons/${seasonId}/advance`);
+  const response = await api.post<WeekDetailResponse>(
+    `/seasons/${seasonId}/advance`,
+    undefined,
+    producerRequestConfig(),
+  );
   return response.data;
 }
 
 export async function runFullSeason(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(`/seasons/${seasonId}/run-full`);
+  const response = await api.post<Record<string, unknown>>(
+    `/seasons/${seasonId}/run-full`,
+    undefined,
+    producerRequestConfig(),
+  );
   return response.data;
 }
 
@@ -165,7 +242,7 @@ export async function injectTwist(seasonId: number, payload: InjectTwistInput): 
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/inject-twist`,
     payload,
-    { headers: producerHeaders() },
+    producerRequestConfig(),
   );
   return response.data;
 }
@@ -177,7 +254,7 @@ export async function modifyAttribute(
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/modify-attribute`,
     payload,
-    { headers: producerHeaders() },
+    producerRequestConfig(),
   );
   return response.data;
 }
@@ -189,7 +266,7 @@ export async function forceNomination(
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/force-nomination`,
     payload,
-    { headers: producerHeaders() },
+    producerRequestConfig(),
   );
   return response.data;
 }
@@ -198,7 +275,7 @@ export async function triggerEvent(seasonId: number, payload: TriggerEventInput)
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/trigger-event`,
     payload,
-    { headers: producerHeaders() },
+    producerRequestConfig(),
   );
   return response.data;
 }
@@ -210,7 +287,7 @@ export async function adjustProbability(
   const response = await api.post<Record<string, unknown>>(
     `/seasons/${seasonId}/producer/adjust-probability`,
     payload,
-    { headers: producerHeaders() },
+    producerRequestConfig(),
   );
   return response.data;
 }
@@ -219,7 +296,7 @@ export async function rewindSeason(seasonId: number, weekNumber: number): Promis
   const response = await api.post<SeasonStateResponse>(
     `/seasons/${seasonId}/rewind/${weekNumber}`,
     undefined,
-    { headers: producerHeaders() },
+    producerRequestConfig(),
   );
   return response.data;
 }
@@ -259,36 +336,64 @@ export async function getArchiveSeason(seasonId: number): Promise<ArchiveSeasonD
 }
 
 export async function pacingNextEvent(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(`/seasons/${seasonId}/pacing/next-event`);
+  const response = await api.post<Record<string, unknown>>(
+    `/seasons/${seasonId}/pacing/next-event`,
+    undefined,
+    producerRequestConfig(),
+  );
   return response.data;
 }
 
 export async function pacingNextCompetition(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(`/seasons/${seasonId}/pacing/next-competition`);
+  const response = await api.post<Record<string, unknown>>(
+    `/seasons/${seasonId}/pacing/next-competition`,
+    undefined,
+    producerRequestConfig(),
+  );
   return response.data;
 }
 
 export async function pacingNextCeremony(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(`/seasons/${seasonId}/pacing/next-ceremony`);
+  const response = await api.post<Record<string, unknown>>(
+    `/seasons/${seasonId}/pacing/next-ceremony`,
+    undefined,
+    producerRequestConfig(),
+  );
   return response.data;
 }
 
 export async function pacingEndDay(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(`/seasons/${seasonId}/pacing/end-day`);
+  const response = await api.post<Record<string, unknown>>(
+    `/seasons/${seasonId}/pacing/end-day`,
+    undefined,
+    producerRequestConfig(),
+  );
   return response.data;
 }
 
 export async function pacingEndWeek(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(`/seasons/${seasonId}/pacing/end-week`);
+  const response = await api.post<Record<string, unknown>>(
+    `/seasons/${seasonId}/pacing/end-week`,
+    undefined,
+    producerRequestConfig(),
+  );
   return response.data;
 }
 
 export async function pacingSkipWeeks(seasonId: number, count: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(`/seasons/${seasonId}/pacing/skip-weeks`, { count });
+  const response = await api.post<Record<string, unknown>>(
+    `/seasons/${seasonId}/pacing/skip-weeks`,
+    { count },
+    producerRequestConfig(),
+  );
   return response.data;
 }
 
 export async function pacingEndSeason(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(`/seasons/${seasonId}/pacing/end-season`);
+  const response = await api.post<Record<string, unknown>>(
+    `/seasons/${seasonId}/pacing/end-season`,
+    undefined,
+    producerRequestConfig(),
+  );
   return response.data;
 }

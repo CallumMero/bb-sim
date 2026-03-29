@@ -41,6 +41,15 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
             }
         },
     )
+    if not (settings.producer_api_key or "").strip():
+        logger.warning(
+            "producer_api_key_not_configured",
+            extra={
+                "context": {
+                    "warning": "State-mutating season and producer routes will return 503 until PRODUCER_API_KEY is set."
+                }
+            },
+        )
     init_database(str(Path(settings.database_path).expanduser().resolve()))
     app.state.connection_manager = ConnectionManager()
     logger.info("backend_started")

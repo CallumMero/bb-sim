@@ -7,7 +7,7 @@ import random
 import sqlite3
 
 from backend.app.database import transaction
-from backend.app.generation.archetypes import ARCHETYPES, ArchetypeDefinition, get_archetype, get_random_archetype
+from backend.app.generation.archetypes import ArchetypeDefinition, get_archetype, get_random_archetype
 from backend.app.generation.demographics import (
     NamePools,
     OccupationRecord,
@@ -48,7 +48,6 @@ from backend.db.queries import insert_attribute, insert_houseguest
 
 ATTRIBUTE_STDDEV_FACTOR = 0.50
 MULTIPLE_CORRELATION_RULE = "strongest"
-MAX_ARCHETYPE_OCCURRENCES_PER_CAST = 2
 
 
 def _clamp_attribute_value(value: int, minimum_value: int, maximum_value: int) -> int:
@@ -336,49 +335,26 @@ def generate_houseguest(
         )
 
 
-def _select_cast_archetype(
-    rng: random.Random, archetype_counts: dict[str, int]
-) -> ArchetypeDefinition:
-    """Select a weighted archetype while honoring max-duplicate constraint."""
-    eligible_names = [
-        name
-        for name, count in archetype_counts.items()
-        if count < MAX_ARCHETYPE_OCCURRENCES_PER_CAST
-    ]
-    if not eligible_names:
-        raise ValueError("No eligible archetypes remain under cast diversity constraints.")
-    return get_random_archetype(rng=rng, allowed_names=eligible_names)
-
-
 def generate_cast(
     season_id: int,
     count: int,
     rng: random.Random | None = None,
     db_path: str | Path | None = None,
 ) -> list[Houseguest]:
-    """Generate and persist a full season cast with archetype diversity."""
+    """Generate and persist a full season cast via weighted archetype sampling."""
     if count <= 0:
         raise ValueError("Cast count must be positive.")
-    if count > len(ARCHETYPES) * MAX_ARCHETYPE_OCCURRENCES_PER_CAST:
-        raise ValueError(
-            "Requested cast size exceeds archetype diversity limits "
-            f"({MAX_ARCHETYPE_OCCURRENCES_PER_CAST} max per archetype)."
-        )
 
     random_generator = rng or random.Random()
     used_names: set[str] = set()
     name_pools = load_name_pools()
     hometown_records = load_hometowns()
     occupation_records = load_occupations()
-    archetype_counts = {name: 0 for name in ARCHETYPES.keys()}
     cast: list[Houseguest] = []
 
     with transaction(db_path=db_path) as connection:
         for _ in range(count):
-            selected_archetype = _select_cast_archetype(
-                rng=random_generator,
-                archetype_counts=archetype_counts,
-            )
+            selected_archetype = get_random_archetype(rng=random_generator)
             houseguest = _generate_houseguest_with_connection(
                 connection=connection,
                 season_id=season_id,
@@ -389,7 +365,6 @@ def generate_cast(
                 hometown_records=hometown_records,
                 occupation_records=occupation_records,
             )
-            archetype_counts[selected_archetype.name] += 1
             cast.append(houseguest)
 
     return cast

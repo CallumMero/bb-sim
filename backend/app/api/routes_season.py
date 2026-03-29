@@ -42,6 +42,17 @@ class SkipWeeksRequest(BaseModel):
     count: int = Field(default=1, ge=1, le=20)
 
 
+def _safe_json_object(payload: str | None) -> dict[str, Any]:
+    """Decode JSON text into dict form with a safe fallback."""
+    if payload is None or payload == "":
+        return {}
+    try:
+        decoded = json.loads(payload)
+    except json.JSONDecodeError:
+        return {}
+    return decoded if isinstance(decoded, dict) else {}
+
+
 def _db_path() -> Path:
     """Resolve configured DB path from shared database helper."""
     from backend.app.database import get_db_path
@@ -58,7 +69,7 @@ def _load_season_model(season_id: int, db_path: Path) -> Season:
         connection.close()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
-    config = json.loads(row["config_json"]) if row["config_json"] else {}
+    config = _safe_json_object(row["config_json"])
     if row["rng_seed"] is not None:
         config.setdefault("seed", int(row["rng_seed"]))
         config.setdefault("rng_seed", int(row["rng_seed"]))
@@ -216,18 +227,25 @@ def list_seasons() -> dict[str, Any]:
     payload = []
     for row in rows:
         item = dict(row)
-        item["config"] = json.loads(item.pop("config_json")) if item.get("config_json") else {}
+        item["config"] = _safe_json_object(item.pop("config_json"))
         payload.append(item)
     return {"seasons": payload}
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(verify_producer_key)],
+)
 def create_season_endpoint(payload: CreateSeasonRequest = Body(default_factory=CreateSeasonRequest)) -> dict[str, Any]:
     """Create a new season and return the full initialized state."""
     config = dict(payload.config)
     config["name"] = payload.name
     config["houseguest_count"] = payload.houseguest_count
-    season = create_season(config, db_path=_db_path(), rng=random.Random())
+    try:
+        season = create_season(config, db_path=_db_path(), rng=random.Random())
+    except ValueError as error:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
     logger.info(
         "season_created",
         extra={
@@ -273,7 +291,11 @@ def get_week(season_id: int, week_num: int) -> dict[str, Any]:
     return _serialize_week_detail(season_id, week_num, _db_path())
 
 
-@router.post("/{season_id}/advance", status_code=status.HTTP_200_OK)
+@router.post(
+    "/{season_id}/advance",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
 async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
     """Run exactly one full week and return week detail."""
     season = _load_season_model(season_id, _db_path())
@@ -292,13 +314,16 @@ async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
             "simulation_started",
             {"season_id": season_id, "mode": "advance_week"},
         )
-        week = await run_in_threadpool(
-            run_next_week,
-            season,
-            db_path=_db_path(),
-            rng=_week_rng(season, season.current_week + 1),
-            event_callback=callback,
-        )
+        try:
+            week = await run_in_threadpool(
+                run_next_week,
+                season,
+                db_path=_db_path(),
+                rng=_week_rng(season, season.current_week + 1),
+                event_callback=callback,
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
         week_detail = _serialize_week_detail(season_id, week.week_number, _db_path())
         _set_week_pacing_state(request, season_id, week_detail)
         logger.info(
@@ -308,7 +333,11 @@ async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
         return week_detail
 
 
-@router.post("/{season_id}/run-full", status_code=status.HTTP_200_OK)
+@router.post(
+    "/{season_id}/run-full",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
 async def run_full(season_id: int, request: Request) -> dict[str, Any]:
     """Run the remaining season to completion and return finale + state."""
     season = _load_season_model(season_id, _db_path())
@@ -327,12 +356,15 @@ async def run_full(season_id: int, request: Request) -> dict[str, Any]:
             "simulation_started",
             {"season_id": season_id, "mode": "run_full"},
         )
-        finale = await run_in_threadpool(
-            run_full_season,
-            season,
-            db_path=_db_path(),
-            event_callback=callback,
-        )
+        try:
+            finale = await run_in_threadpool(
+                run_full_season,
+                season,
+                db_path=_db_path(),
+                event_callback=callback,
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
         state = get_season_state(season_id, db_path=_db_path())
         logger.info(
             "run_full_completed",
@@ -403,13 +435,21 @@ def get_narrative(season_id: int) -> dict[str, Any]:
     return {"season_id": season_id, "narrative": [dict(row) for row in rows]}
 
 
-@router.post("/{season_id}/pacing/end-week", status_code=status.HTTP_200_OK)
+@router.post(
+    "/{season_id}/pacing/end-week",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
 async def pacing_end_week(season_id: int, request: Request) -> dict[str, Any]:
     """Alias for advancing one full week."""
     return await advance_week(season_id, request)
 
 
-@router.post("/{season_id}/pacing/next-event", status_code=status.HTTP_200_OK)
+@router.post(
+    "/{season_id}/pacing/next-event",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
 async def pacing_next_event(season_id: int, request: Request) -> dict[str, Any]:
     """Advance simulation with event-level pacing semantics."""
     pacing_state = _get_week_pacing_state(request, season_id)
@@ -433,7 +473,11 @@ async def pacing_next_event(season_id: int, request: Request) -> dict[str, Any]:
     return {"mode": "next_event", "event": next_event, "week_detail": week_detail}
 
 
-@router.post("/{season_id}/pacing/next-competition", status_code=status.HTTP_200_OK)
+@router.post(
+    "/{season_id}/pacing/next-competition",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
 async def pacing_next_competition(season_id: int, request: Request) -> dict[str, Any]:
     """Advance simulation with competition pacing semantics."""
     pacing_state = _get_week_pacing_state(request, season_id)
@@ -457,7 +501,11 @@ async def pacing_next_competition(season_id: int, request: Request) -> dict[str,
     return {"mode": "next_competition", "competition": next_competition, "week_detail": week_detail}
 
 
-@router.post("/{season_id}/pacing/next-ceremony", status_code=status.HTTP_200_OK)
+@router.post(
+    "/{season_id}/pacing/next-ceremony",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
 async def pacing_next_ceremony(season_id: int, request: Request) -> dict[str, Any]:
     """Advance simulation with ceremony pacing semantics."""
     pacing_state = _get_week_pacing_state(request, season_id)
@@ -489,7 +537,11 @@ async def pacing_next_ceremony(season_id: int, request: Request) -> dict[str, An
     return {"mode": "next_ceremony", "event": ceremony, "week_detail": week_detail}
 
 
-@router.post("/{season_id}/pacing/end-day", status_code=status.HTTP_200_OK)
+@router.post(
+    "/{season_id}/pacing/end-day",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
 async def pacing_end_day(season_id: int, request: Request) -> dict[str, Any]:
     """Advance simulation with end-of-day pacing semantics."""
     pacing_state = _get_week_pacing_state(request, season_id)
@@ -517,7 +569,11 @@ async def pacing_end_day(season_id: int, request: Request) -> dict[str, Any]:
     return {"mode": "end_day", "day_number": day_number, "events": day_events, "week_detail": week_detail}
 
 
-@router.post("/{season_id}/pacing/skip-weeks", status_code=status.HTTP_200_OK)
+@router.post(
+    "/{season_id}/pacing/skip-weeks",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
 async def pacing_skip_weeks(
     season_id: int,
     request: Request,
@@ -530,7 +586,11 @@ async def pacing_skip_weeks(
     return {"mode": "skip_weeks", "count": payload.count, "weeks": details}
 
 
-@router.post("/{season_id}/pacing/end-season", status_code=status.HTTP_200_OK)
+@router.post(
+    "/{season_id}/pacing/end-season",
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(verify_producer_key)],
+)
 async def pacing_end_season(season_id: int, request: Request) -> dict[str, Any]:
     """Alias for running full season completion."""
     result = await run_full(season_id, request)

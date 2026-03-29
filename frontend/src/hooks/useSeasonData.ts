@@ -35,6 +35,14 @@ function extractDayNumber(data: unknown): number | null {
   return null;
 }
 
+function isSimulationRunStartPayload(data: unknown): boolean {
+  if (data === null || typeof data !== "object") {
+    return false;
+  }
+  const mode = (data as Record<string, unknown>).mode;
+  return typeof mode === "string" && mode.trim().length > 0;
+}
+
 export function useSeasonData(seasonId: number | null): void {
   const loadSeason = useSeasonStore((state) => state.loadSeason);
   const applyWebSocketMessage = useSeasonStore((state) => state.applyWebSocketMessage);
@@ -64,7 +72,8 @@ export function useSeasonData(seasonId: number | null): void {
         if (dayNumber !== null) {
           setCurrentDay(dayNumber);
         }
-        if (message.type === "simulation_started") {
+        const isRunStart = message.type === "simulation_started" && isSimulationRunStartPayload(message.data);
+        if (isRunStart) {
           setRunning(true);
         }
         if (message.type === "week_complete" || message.type === "season_complete") {
@@ -74,6 +83,11 @@ export function useSeasonData(seasonId: number | null): void {
         if (message.type === "season_rewound") {
           setRunning(false);
           void loadSeason(seasonId);
+        }
+        if (message.type === "simulation_started" && !isRunStart) {
+          // Connection heartbeat should not lock UI controls as "running".
+          setCurrentPhase("Connected");
+          return;
         }
         setCurrentPhase(message.type.replaceAll("_", " "));
       },

@@ -6,7 +6,6 @@ import asyncio
 import json
 import logging
 from pathlib import Path
-from random import Random
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -101,7 +100,13 @@ def _load_season_config(season_id: int) -> dict[str, Any]:
         connection.close()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
-    return json.loads(row["config_json"]) if row["config_json"] else {}
+    if row["config_json"] is None or row["config_json"] == "":
+        return {}
+    try:
+        decoded = json.loads(row["config_json"])
+    except json.JSONDecodeError:
+        return {}
+    return decoded if isinstance(decoded, dict) else {}
 
 
 def _save_season_config(season_id: int, config: dict[str, Any]) -> None:
@@ -318,7 +323,16 @@ async def force_nomination(season_id: int, payload: ForceNominationRequest, requ
                     detail=f"Forced nomination requires active houseguests. Inactive ids: {inactive_ids}",
                 )
 
-            config = json.loads(season_row["config_json"]) if season_row["config_json"] else {}
+            config: dict[str, Any]
+            if season_row["config_json"] is None or season_row["config_json"] == "":
+                config = {}
+            else:
+                try:
+                    decoded_config = json.loads(season_row["config_json"])
+                except json.JSONDecodeError:
+                    config = {}
+                else:
+                    config = decoded_config if isinstance(decoded_config, dict) else {}
         finally:
             connection.close()
 
@@ -450,8 +464,7 @@ async def adjust_probability(season_id: int, payload: AdjustProbabilityRequest, 
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail=f"Houseguest {payload.houseguest_id} not found in season {season_id}.",
                 )
-            # Small random jitter keeps hidden adjustments less transparent while still deterministic per call.
-            magnitude = float(payload.magnitude) + Random().uniform(-0.5, 0.5)
+            magnitude = float(payload.magnitude)
             modifier = apply_modifier(
                 houseguest_id=payload.houseguest_id,
                 stat_name=stat_name,
