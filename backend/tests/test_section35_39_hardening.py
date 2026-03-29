@@ -149,6 +149,31 @@ def test_rewind_guard_and_roster_archive_endpoints(tmp_path: Path) -> None:
             advance = client.post(f"/api/seasons/{season_id}/advance")
             assert advance.status_code == 200
 
+        connection = get_connection(db_path=Path(os.environ["DATABASE_PATH"]))
+        try:
+            future_event_row = connection.execute(
+                """
+                SELECT e.id
+                FROM events e
+                INNER JOIN weeks w ON w.id = e.week_id
+                WHERE w.season_id = ? AND w.week_number = 3
+                ORDER BY e.id DESC
+                LIMIT 1;
+                """,
+                (season_id,),
+            ).fetchone()
+            assert future_event_row is not None
+            connection.execute(
+                """
+                INSERT INTO narrative_log (event_id, week_id, houseguest_id, narrative_type, content, source)
+                VALUES (?, NULL, NULL, 'commentary', 'rewind_orphan_cleanup_probe', 'template');
+                """,
+                (int(future_event_row["id"]),),
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
         no_key = client.post(f"/api/seasons/{season_id}/rewind/1")
         assert no_key.status_code == 403
 
@@ -167,9 +192,15 @@ def test_rewind_guard_and_roster_archive_endpoints(tmp_path: Path) -> None:
                     (season_id,),
                 ).fetchone()["c"]
             )
+            orphan_narrative_count = int(
+                connection.execute(
+                    "SELECT COUNT(*) AS c FROM narrative_log WHERE content = 'rewind_orphan_cleanup_probe';"
+                ).fetchone()["c"]
+            )
         finally:
             connection.close()
         assert future_week_count == 0
+        assert orphan_narrative_count == 0
 
         end_season = client.post(f"/api/seasons/{season_id}/pacing/end-season")
         assert end_season.status_code == 200
@@ -218,6 +249,58 @@ def test_season_lock_returns_conflict_when_already_held(tmp_path: Path) -> None:
             headers={"X-Producer-Key": "lock-key"},
         )
         assert producer_response.status_code == 409
+
+
+def test_force_nomination_validates_inputs_and_still_allows_valid_payload(tmp_path: Path) -> None:
+    """Producer forced nominations should validate identity/season/week constraints."""
+    client = _build_client(tmp_path, producer_key="force-key")
+    with client:
+        create_response = client.post(
+            "/api/seasons",
+            json={"name": "Force Nomination Validation", "houseguest_count": 8, "config": {"seed": 7}},
+        )
+        assert create_response.status_code == 201
+        season_payload = create_response.json()
+        season_id = int(season_payload["season"]["id"])
+        active_ids = [int(hg["id"]) for hg in season_payload["houseguests"]]
+        assert len(active_ids) >= 3
+
+        same_role = client.post(
+            f"/api/seasons/{season_id}/producer/force-nomination",
+            json={"hoh_id": active_ids[0], "nominee_1_id": active_ids[0], "nominee_2_id": active_ids[1]},
+            headers={"X-Producer-Key": "force-key"},
+        )
+        assert same_role.status_code == 422
+
+        missing_id = client.post(
+            f"/api/seasons/{season_id}/producer/force-nomination",
+            json={"hoh_id": active_ids[0], "nominee_1_id": active_ids[1], "nominee_2_id": 999_999},
+            headers={"X-Producer-Key": "force-key"},
+        )
+        assert missing_id.status_code == 404
+
+        non_future_week = client.post(
+            f"/api/seasons/{season_id}/producer/force-nomination",
+            json={
+                "week_number": 0,
+                "hoh_id": active_ids[0],
+                "nominee_1_id": active_ids[1],
+                "nominee_2_id": active_ids[2],
+            },
+            headers={"X-Producer-Key": "force-key"},
+        )
+        assert non_future_week.status_code == 422
+
+        valid_payload = client.post(
+            f"/api/seasons/{season_id}/producer/force-nomination",
+            json={"hoh_id": active_ids[0], "nominee_1_id": active_ids[1], "nominee_2_id": active_ids[2]},
+            headers={"X-Producer-Key": "force-key"},
+        )
+        assert valid_payload.status_code == 200
+        forced_nomination = valid_payload.json()["forced_nomination"]
+        assert int(forced_nomination["hoh_id"]) == active_ids[0]
+        assert int(forced_nomination["nominee_1_id"]) == active_ids[1]
+        assert int(forced_nomination["nominee_2_id"]) == active_ids[2]
 
 
 def test_numbered_sql_migrations_apply_forward_versions(tmp_path: Path) -> None:

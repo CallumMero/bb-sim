@@ -20,6 +20,17 @@ def _db_path() -> Path:
     return get_db_path()
 
 
+def _safe_json_loads(payload: str | None) -> list[dict[str, Any]]:
+    """Decode a JSON payload into list form with a safe fallback."""
+    if payload is None or payload == "":
+        return []
+    try:
+        decoded = json.loads(payload)
+    except json.JSONDecodeError:
+        return []
+    return decoded if isinstance(decoded, list) else []
+
+
 @router.get("", status_code=status.HTTP_200_OK)
 def list_competitions(season_id: int) -> dict[str, Any]:
     """Return all competition rows for a season with probability distributions."""
@@ -41,7 +52,7 @@ def list_competitions(season_id: int) -> dict[str, Any]:
         payload = []
         for row in rows:
             item = dict(row)
-            item["probability_distribution"] = json.loads(item.pop("probability_distribution_json"))
+            item["probability_distribution"] = _safe_json_loads(item.pop("probability_distribution_json"))
             entry_rows = connection.execute(
                 """
                 SELECT ce.*, h.name
@@ -92,7 +103,7 @@ def get_competition(season_id: int, competition_id: int) -> dict[str, Any]:
         connection.close()
 
     payload = dict(competition_row)
-    payload["probability_distribution"] = json.loads(payload.pop("probability_distribution_json"))
+    payload["probability_distribution"] = _safe_json_loads(payload.pop("probability_distribution_json"))
     payload["entries"] = [dict(row) for row in entry_rows]
     return payload
 

@@ -29,7 +29,7 @@ def _mapping_get(payload: Mapping[str, Any], key: str, default: Any = None) -> A
         return payload.get(key, default)
     try:
         value = payload[key]
-    except Exception:
+    except (KeyError, IndexError, TypeError):
         return default
     return default if value is None else value
 

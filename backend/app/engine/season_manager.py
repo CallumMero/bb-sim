@@ -1052,6 +1052,10 @@ def restore_snapshot(
                     f"DELETE FROM modifiers WHERE source_event_id IN ({event_placeholders});",
                     future_event_ids,
                 )
+                connection.execute(
+                    f"DELETE FROM narrative_log WHERE event_id IN ({event_placeholders});",
+                    future_event_ids,
+                )
             connection.execute(
                 f"DELETE FROM narrative_log WHERE week_id IN ({placeholders});",
                 future_week_ids,

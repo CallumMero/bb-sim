@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from random import Random
 import json
+import logging
 import re
 import sqlite3
 from typing import Any, Mapping
@@ -23,6 +24,7 @@ _TEMPLATE_FILES: dict[str, str] = {
 }
 _PLACEHOLDER_PATTERN = re.compile(r"{([^{}]+)}")
 _TEMPLATE_CACHE: dict[str, list[dict[str, Any]]] | None = None
+logger = logging.getLogger(__name__)
 
 
 def load_templates(template_dir: Path | None = None) -> dict[str, list[dict[str, Any]]]:
@@ -253,9 +255,9 @@ def generate_narrative(
             rng=rng,
             persist=True,
         ).text
-    except ValueError:
+    except ValueError as error:
         # Graceful compatibility fallback while templates transition from data/templates -> data/events.
-        pass
+        logger.debug("event_narrative_fallback_to_legacy_templates", extra={"context": {"error": str(error)}})
 
     event_type = event.event_type.value if isinstance(event.event_type, EventType) else str(event.event_type)
 
@@ -303,9 +305,9 @@ def generate_confessional(
             rng=rng,
             persist=True,
         ).text
-    except ValueError:
+    except ValueError as error:
         # Graceful compatibility fallback while templates transition from data/templates -> data/events.
-        pass
+        logger.debug("confessional_fallback_to_legacy_templates", extra={"context": {"error": str(error)}})
 
     template_text = select_template(
         event_type="diary_room",

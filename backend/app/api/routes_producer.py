@@ -168,7 +168,7 @@ async def modify_attribute(season_id: int, payload: ModifyAttributeRequest, requ
     try:
         attribute_name = AttributeName(stat_name)
     except ValueError as error:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)) from error
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
 
     lock = _season_lock(request, season_id)
     if lock.locked():
@@ -257,7 +257,12 @@ async def modify_attribute(season_id: int, payload: ModifyAttributeRequest, requ
 async def force_nomination(season_id: int, payload: ForceNominationRequest, request: Request) -> dict[str, Any]:
     """Override nominations for a target week via season config."""
     if payload.nominee_1_id == payload.nominee_2_id:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Nominees must be different.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Nominees must be different.")
+    if payload.hoh_id in {payload.nominee_1_id, payload.nominee_2_id}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="HoH cannot also be a nominee.",
+        )
 
     lock = _season_lock(request, season_id)
     if lock.locked():
@@ -266,22 +271,58 @@ async def force_nomination(season_id: int, payload: ForceNominationRequest, requ
             detail="Simulation is already advancing for this season. Please wait.",
         )
     async with lock:
-        config = _load_season_config(season_id)
+        connection = get_connection(db_path=_db_path())
+        try:
+            season_row = connection.execute(
+                "SELECT current_week, config_json FROM seasons WHERE id = ?;",
+                (season_id,),
+            ).fetchone()
+            if season_row is None:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
+
+            current_week = int(season_row["current_week"])
+            target_week = int(payload.week_number) if payload.week_number is not None else (current_week + 1)
+            if target_week <= current_week:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=(
+                        f"target week must be in the future (current_week={current_week}, "
+                        f"requested_week={target_week})."
+                    ),
+                )
+
+            required_ids = {payload.hoh_id, payload.nominee_1_id, payload.nominee_2_id}
+            houseguest_rows = connection.execute(
+                """
+                SELECT id, status
+                FROM houseguests
+                WHERE season_id = ? AND id IN (?, ?, ?);
+                """,
+                (season_id, payload.hoh_id, payload.nominee_1_id, payload.nominee_2_id),
+            ).fetchall()
+            status_by_id = {int(row["id"]): str(row["status"]) for row in houseguest_rows}
+            missing_ids = sorted(required_ids - set(status_by_id))
+            if missing_ids:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Houseguest ids not found in season {season_id}: {missing_ids}",
+                )
+            inactive_ids = sorted(
+                houseguest_id
+                for houseguest_id in required_ids
+                if status_by_id.get(houseguest_id) != "active"
+            )
+            if inactive_ids:
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                    detail=f"Forced nomination requires active houseguests. Inactive ids: {inactive_ids}",
+                )
+
+            config = json.loads(season_row["config_json"]) if season_row["config_json"] else {}
+        finally:
+            connection.close()
+
         forced = dict(config.get("forced_nominations", {}))
-        if payload.week_number is None:
-            connection = get_connection(db_path=_db_path())
-            try:
-                season_row = connection.execute(
-                    "SELECT current_week FROM seasons WHERE id = ?;",
-                    (season_id,),
-                ).fetchone()
-                if season_row is None:
-                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
-                target_week = int(season_row["current_week"]) + 1
-            finally:
-                connection.close()
-        else:
-            target_week = payload.week_number
 
         forced[str(target_week)] = {
             "hoh_id": payload.hoh_id,

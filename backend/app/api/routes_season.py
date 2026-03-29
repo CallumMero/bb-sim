@@ -75,6 +75,14 @@ def _load_season_model(season_id: int, db_path: Path) -> Season:
 
 def _serialize_week_detail(season_id: int, week_number: int, db_path: Path) -> dict[str, Any]:
     """Return complete week payload including events, competitions, votes, and narrative."""
+    def _safe_json_loads(payload: str | None) -> Any:
+        if payload is None or payload == "":
+            return []
+        try:
+            return json.loads(payload)
+        except json.JSONDecodeError:
+            return []
+
     connection = get_connection(db_path=db_path)
     try:
         week_row = connection.execute(
@@ -100,7 +108,7 @@ def _serialize_week_detail(season_id: int, week_number: int, db_path: Path) -> d
                 (competition_row["id"],),
             ).fetchall()
             payload = dict(competition_row)
-            payload["probability_distribution"] = json.loads(payload.pop("probability_distribution_json"))
+            payload["probability_distribution"] = _safe_json_loads(payload.pop("probability_distribution_json"))
             payload["entries"] = [dict(entry_row) for entry_row in entry_rows]
             competition_payload.append(payload)
 
