@@ -156,6 +156,37 @@ def test_create_snapshot_writes_retrievable_blob(tmp_path: Path) -> None:
     assert len(snapshot_row["snapshot_blob"]) > 20
 
 
+def test_create_season_applies_custom_rookie_names(tmp_path: Path) -> None:
+    """create_season should apply provided rookie name overrides in creation order."""
+    db_path = tmp_path / "season_manager_custom_names.db"
+    custom_names = [
+        "Avery Stone",
+        "Blake Rivera",
+        "Casey Knight",
+        "Devon Frost",
+        "Emerson Vale",
+        "Finley Hart",
+        "Gray Monroe",
+        "Harper Quinn",
+        "Indigo Lane",
+        "Jordan Wren",
+        "Kai Mercer",
+        "Logan Pierce",
+    ]
+    season = create_season(
+        {
+            "name": "Section 18 Custom Names",
+            "houseguest_count": 12,
+            "custom_rookie_names": custom_names,
+        },
+        db_path=db_path,
+        rng=random.Random(141),
+    )
+
+    created_names = [houseguest.name for houseguest in season.houseguests]
+    assert created_names == custom_names
+
+
 def test_run_finale_direct_call_produces_winner(tmp_path: Path) -> None:
     """run_finale should work independently after reaching final threshold."""
     db_path = tmp_path / "season_manager_finale.db"

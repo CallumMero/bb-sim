@@ -424,6 +424,19 @@ def _resolve_rookie_count(config: Mapping[str, Any], cast_count: int, draft_coun
     return max(0, int(generate_config["count"]))
 
 
+def _extract_custom_rookie_names(config: Mapping[str, Any], rookie_count: int) -> list[str]:
+    """Extract optional rookie name overrides from config."""
+    if rookie_count <= 0:
+        return []
+    raw_names = config.get("custom_rookie_names")
+    if not isinstance(raw_names, list):
+        return []
+    cleaned_names: list[str] = []
+    for raw_name in raw_names[:rookie_count]:
+        cleaned_names.append(str(raw_name).strip() if raw_name is not None else "")
+    return cleaned_names
+
+
 def _load_season_appearances_for_global(
     connection: sqlite3.Connection,
     global_houseguest_id: int,
@@ -613,6 +626,9 @@ def create_season(
 
     draft_global_ids = _extract_draft_global_ids(season_config)
     rookie_count = _resolve_rookie_count(season_config, cast_count, len(draft_global_ids))
+    custom_rookie_names = _extract_custom_rookie_names(season_config, rookie_count)
+    if custom_rookie_names:
+        season_config["custom_rookie_names"] = custom_rookie_names
     if draft_global_ids or "generate" in season_config:
         cast_count = len(draft_global_ids) + rookie_count
         season_config["houseguest_count"] = cast_count
@@ -644,6 +660,7 @@ def create_season(
                 count=rookie_count,
                 rng=random_generator,
                 db_path=resolved_db_path,
+                preferred_names=custom_rookie_names,
             )
         )
 

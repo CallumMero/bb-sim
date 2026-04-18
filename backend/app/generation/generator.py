@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import random
 import sqlite3
+from typing import Sequence
 
 from backend.app.database import transaction
 from backend.app.generation.archetypes import ArchetypeDefinition, get_archetype, get_random_archetype
@@ -236,9 +237,15 @@ def _generate_houseguest_with_connection(
     name_pools: NamePools,
     hometown_records: list[HometownRecord],
     occupation_records: list[OccupationRecord],
+    preferred_name: str | None = None,
 ) -> Houseguest:
     """Generate and persist one houseguest using an existing database connection."""
-    full_name = generate_name(rng=rng, used_names=used_names, name_pools=name_pools)
+    normalized_preferred_name = (preferred_name or "").strip()
+    if normalized_preferred_name and normalized_preferred_name not in used_names:
+        full_name = normalized_preferred_name
+        used_names.add(full_name)
+    else:
+        full_name = generate_name(rng=rng, used_names=used_names, name_pools=name_pools)
     age = generate_age(rng=rng)
     hometown_record = generate_hometown(rng=rng, hometowns=hometown_records)
     occupation_record = generate_occupation(rng=rng, occupations=occupation_records)
@@ -298,6 +305,7 @@ def generate_houseguest(
     used_names: set[str] | None = None,
     db_path: str | Path | None = None,
     connection: sqlite3.Connection | None = None,
+    preferred_name: str | None = None,
 ) -> Houseguest:
     """Generate one houseguest and persist it to SQLite."""
     random_generator = rng or random.Random()
@@ -320,6 +328,7 @@ def generate_houseguest(
             name_pools=name_pools,
             hometown_records=hometown_records,
             occupation_records=occupation_records,
+            preferred_name=preferred_name,
         )
 
     with transaction(db_path=db_path) as managed_connection:
@@ -332,6 +341,7 @@ def generate_houseguest(
             name_pools=name_pools,
             hometown_records=hometown_records,
             occupation_records=occupation_records,
+            preferred_name=preferred_name,
         )
 
 
@@ -340,6 +350,7 @@ def generate_cast(
     count: int,
     rng: random.Random | None = None,
     db_path: str | Path | None = None,
+    preferred_names: Sequence[str] | None = None,
 ) -> list[Houseguest]:
     """Generate and persist a full season cast via weighted archetype sampling."""
     if count <= 0:
@@ -353,8 +364,10 @@ def generate_cast(
     cast: list[Houseguest] = []
 
     with transaction(db_path=db_path) as connection:
-        for _ in range(count):
+        preferred_name_list = list(preferred_names) if preferred_names is not None else []
+        for index in range(count):
             selected_archetype = get_random_archetype(rng=random_generator)
+            preferred_name = preferred_name_list[index] if index < len(preferred_name_list) else None
             houseguest = _generate_houseguest_with_connection(
                 connection=connection,
                 season_id=season_id,
@@ -364,6 +377,7 @@ def generate_cast(
                 name_pools=name_pools,
                 hometown_records=hometown_records,
                 occupation_records=occupation_records,
+                preferred_name=preferred_name,
             )
             cast.append(houseguest)
 
