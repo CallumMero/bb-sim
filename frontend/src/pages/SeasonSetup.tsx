@@ -1,54 +1,95 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { LoadingState } from "../components/system/LoadingState";
-import { createSeason, getRoster, listSeasons } from "../services/api";
-import type { GlobalRosterEntry, SeasonMeta } from "../types/simulation";
+import { CinematicBackdrop } from "../components/layout/CinematicBackdrop";
+import { createSeason, listSeasons } from "../services/api";
+import type { SeasonMeta } from "../types/simulation";
+
+const MIN_HOUSEGUESTS = 12;
+const MAX_HOUSEGUESTS = 18;
+const DEFAULT_HOUSEGUEST_COUNT = 14;
+
+const FIRST_NAMES = [
+  "Alex",
+  "Jordan",
+  "Taylor",
+  "Riley",
+  "Parker",
+  "Quinn",
+  "Morgan",
+  "Avery",
+  "Logan",
+  "Casey",
+  "Dakota",
+  "Harper",
+  "Skyler",
+  "Emerson",
+  "Finley",
+  "Reese",
+  "Sydney",
+  "Cameron",
+];
+
+const LAST_NAMES = [
+  "Brooks",
+  "Monroe",
+  "Hayes",
+  "Walker",
+  "Pierce",
+  "Coleman",
+  "Rivers",
+  "Frost",
+  "Bennett",
+  "Morgan",
+  "Lane",
+  "Knight",
+  "Hart",
+  "Stone",
+  "Cross",
+  "Wren",
+  "Powers",
+  "Quill",
+];
+
+function clampHouseguestCount(rawValue: string): number {
+  const parsed = Number(rawValue);
+  if (!Number.isFinite(parsed)) {
+    return MIN_HOUSEGUESTS;
+  }
+  return Math.max(MIN_HOUSEGUESTS, Math.min(MAX_HOUSEGUESTS, Math.trunc(parsed)));
+}
+
+function suggestedNameForIndex(index: number): string {
+  const first = FIRST_NAMES[index % FIRST_NAMES.length];
+  const last = LAST_NAMES[Math.floor(index / FIRST_NAMES.length) % LAST_NAMES.length];
+  return `${first} ${last}`;
+}
+
+function buildDefaultProfileNames(count: number): string[] {
+  return Array.from({ length: count }, (_, index) => suggestedNameForIndex(index));
+}
 
 export function SeasonSetupPage() {
   const navigate = useNavigate();
-  const [name, setName] = useState("Big Brother Season");
-  const [houseguestCount, setHouseguestCount] = useState(14);
-  const [seedInput, setSeedInput] = useState("");
-  const [draftSearch, setDraftSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [recentSeasons, setRecentSeasons] = useState<SeasonMeta[]>([]);
-  const [recentLoading, setRecentLoading] = useState(false);
-  const [recentLoadFailed, setRecentLoadFailed] = useState(false);
-  const [rosterLoading, setRosterLoading] = useState(false);
-  const [rosterLoadFailed, setRosterLoadFailed] = useState(false);
-  const [availableRoster, setAvailableRoster] = useState<GlobalRosterEntry[]>([]);
-  const [selectedVeteranIds, setSelectedVeteranIds] = useState<number[]>([]);
-
-  const parseBoundedInteger = (rawValue: string, min: number, max: number): number => {
-    const parsed = Number(rawValue);
-    if (!Number.isFinite(parsed)) {
-      return min;
-    }
-    const normalized = Math.trunc(parsed);
-    return Math.max(min, Math.min(max, normalized));
-  };
+  const [allSeasons, setAllSeasons] = useState<SeasonMeta[]>([]);
+  const [houseguestCount, setHouseguestCount] = useState(DEFAULT_HOUSEGUEST_COUNT);
+  const [houseguestNames, setHouseguestNames] = useState<string[]>(buildDefaultProfileNames(DEFAULT_HOUSEGUEST_COUNT));
+  const [showTwistPanel, setShowTwistPanel] = useState(false);
+  const [twistChoice, setTwistChoice] = useState("none");
 
   useEffect(() => {
     let cancelled = false;
-    setRecentLoading(true);
     void listSeasons()
       .then((seasons) => {
         if (!cancelled) {
-          setRecentSeasons(seasons);
-          setRecentLoadFailed(false);
+          setAllSeasons(seasons);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setRecentSeasons([]);
-          setRecentLoadFailed(true);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setRecentLoading(false);
+          setAllSeasons([]);
         }
       });
     return () => {
@@ -57,83 +98,47 @@ export function SeasonSetupPage() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    setRosterLoading(true);
-    void getRoster({ page_size: 200, status: "available" })
-      .then((response) => {
-        if (!cancelled) {
-          setAvailableRoster(response.items);
-          setRosterLoadFailed(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setAvailableRoster([]);
-          setRosterLoadFailed(true);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setRosterLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    setHouseguestNames((current) => {
+      if (current.length === houseguestCount) {
+        return current;
+      }
+      if (current.length > houseguestCount) {
+        return current.slice(0, houseguestCount);
+      }
+      const next = [...current];
+      while (next.length < houseguestCount) {
+        next.push(suggestedNameForIndex(next.length));
+      }
+      return next;
+    });
+  }, [houseguestCount]);
 
-  useEffect(() => {
-    setSelectedVeteranIds((previous) => previous.filter((globalId) => availableRoster.some((item) => item.id === globalId)).slice(0, houseguestCount));
-  }, [availableRoster, houseguestCount]);
-
-  const filteredRoster = useMemo(() => {
-    const token = draftSearch.trim().toLowerCase();
-    if (!token) {
-      return availableRoster;
+  const nextSeasonNumber = useMemo(() => {
+    if (allSeasons.length === 0) {
+      return 1;
     }
-    return availableRoster.filter((item) => {
-      return (
-        item.name.toLowerCase().includes(token)
-        || item.archetype.toLowerCase().includes(token)
-        || item.occupation.toLowerCase().includes(token)
-      );
-    });
-  }, [availableRoster, draftSearch]);
-
-  const rookieSlots = Math.max(0, houseguestCount - selectedVeteranIds.length);
-
-  const toggleVeteran = (globalId: number): void => {
-    setSelectedVeteranIds((previous) => {
-      if (previous.includes(globalId)) {
-        return previous.filter((id) => id !== globalId);
-      }
-      if (previous.length >= houseguestCount) {
-        return previous;
-      }
-      return [...previous, globalId];
-    });
-  };
+    return Math.max(...allSeasons.map((season) => season.id)) + 1;
+  }, [allSeasons]);
 
   const submit = async (): Promise<void> => {
-    const normalizedName = name.trim();
-    if (normalizedName.length === 0) {
-      setError("Season name cannot be empty.");
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
-      const parsedSeed = seedInput.trim() === "" ? null : Number(seedInput);
-      const seed = parsedSeed !== null && Number.isFinite(parsedSeed) ? parsedSeed : null;
+      const cleanedNames = houseguestNames.map((name, index) => {
+        const trimmed = name.trim();
+        return trimmed.length > 0 ? trimmed : `Houseguest ${index + 1}`;
+      });
       const response = await createSeason({
-        name: normalizedName,
+        name: `Big Brother Season ${nextSeasonNumber}`,
         houseguest_count: houseguestCount,
         config: {
           animation_enabled: true,
           llm_enabled: false,
-          ...(seed !== null ? { seed } : {}),
-          draft: selectedVeteranIds.map((global_houseguest_id) => ({ global_houseguest_id })),
-          generate: { generate: true, count: rookieSlots },
+          draft: [],
+          generate: { generate: true, count: houseguestCount },
+          custom_rookie_names: cleanedNames,
+          twist_schedule: [],
+          twists_choice: twistChoice,
         },
       });
       navigate(`/dashboard/${response.season.id}`);
@@ -145,146 +150,104 @@ export function SeasonSetupPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-6xl items-center p-4">
-      <div className="grid w-full gap-4 md:grid-cols-3">
-        <section className="card-shell p-5">
-          <h1 className="brand-heading mb-1 text-4xl">BB Sim Control Room</h1>
-          <p className="panel-subtle mb-4">Draft veterans, auto-generate rookies, and launch a seeded universe.</p>
-          <Link to="/universe" className="mb-4 inline-flex rounded border border-[var(--line)] px-3 py-1 text-xs text-[var(--text-muted)] hover:text-[var(--text-main)]">
-            Open Universe Archive
+    <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-4 py-8">
+      <CinematicBackdrop />
+      <section className="w-full max-w-6xl rounded-3xl border border-[var(--line)] bg-[rgba(15,19,29,0.62)] p-6 backdrop-blur-md">
+        <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="brand-heading text-5xl">BIG BROTHER SEASON {nextSeasonNumber}</h1>
+            <p className="panel-subtle">Set your cast, edit names, and begin a brand-new season.</p>
+          </div>
+          <Link
+            to="/menu"
+            className="rounded-md border border-[var(--line)] px-3 py-2 text-xs tracking-[0.16em] text-[var(--text-muted)] hover:text-[var(--text-main)]"
+          >
+            MAIN MENU
           </Link>
+        </header>
 
-          <div className="space-y-3">
+        <section className="mb-4 rounded-xl border border-[var(--line)] bg-[rgba(24,29,41,0.66)] p-4">
+          <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
             <label className="block space-y-1">
-              <span className="text-sm text-[var(--text-muted)]">Season Name</span>
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-3 py-2"
-              />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-sm text-[var(--text-muted)]">Houseguest Count</span>
+              <span className="text-sm text-[var(--text-muted)]">Houseguest Count ({MIN_HOUSEGUESTS}-{MAX_HOUSEGUESTS})</span>
               <input
                 type="number"
-                min={8}
-                max={20}
+                min={MIN_HOUSEGUESTS}
+                max={MAX_HOUSEGUESTS}
                 value={houseguestCount}
-                onChange={(event) => setHouseguestCount(parseBoundedInteger(event.target.value, 8, 20))}
+                onChange={(event) => setHouseguestCount(clampHouseguestCount(event.target.value))}
                 className="w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-3 py-2"
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-sm text-[var(--text-muted)]">Seed (optional, deterministic replay)</span>
-              <input
-                type="number"
-                value={seedInput}
-                onChange={(event) => setSeedInput(event.target.value)}
-                placeholder="Auto-generate if blank"
-                className="w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-3 py-2"
-              />
-            </label>
-            <div className="rounded-md border border-[var(--line)] bg-[rgba(24,29,41,0.5)] p-3 text-sm">
-              <p>Total Slots: {houseguestCount}</p>
-              <p>Drafted Veterans: {selectedVeteranIds.length}</p>
-              <p>Rookie Slots (auto-generated): {rookieSlots}</p>
-            </div>
+
             <button
               type="button"
-              disabled={loading}
-              onClick={() => void submit()}
-              className="w-full rounded-md border border-[var(--accent-gold)] bg-[rgba(243,181,67,0.12)] px-3 py-2 font-semibold text-[var(--accent-gold)] disabled:opacity-50"
+              onClick={() => setShowTwistPanel((current) => !current)}
+              className="rounded-md border border-[var(--line)] px-3 py-2 text-sm text-[var(--text-main)] transition hover:border-[var(--accent-gold)]"
             >
-              {loading ? "Creating..." : "Launch Season"}
+              Twists? {showTwistPanel ? "▲" : "▼"}
             </button>
-            {error !== null && (
-              <p className="rounded-md border border-[var(--accent-rose)] bg-[rgba(242,95,92,0.1)] px-2 py-2 text-xs text-[var(--accent-rose)]">
-                {error}
-              </p>
-            )}
-            {(recentLoadFailed || rosterLoadFailed) && (
-              <p className="rounded-md border border-[var(--line)] bg-[rgba(35,42,56,0.6)] px-2 py-2 text-xs text-[var(--text-muted)]">
-                Some setup data could not be loaded. You can still launch a season.
-              </p>
-            )}
           </div>
+
+          {showTwistPanel && (
+            <div className="mt-3 rounded-md border border-[var(--line)] bg-[rgba(15,19,29,0.56)] p-3">
+              <label className="block space-y-1">
+                <span className="text-sm text-[var(--text-muted)]">Twist Selection</span>
+                <select
+                  value={twistChoice}
+                  onChange={(event) => setTwistChoice(event.target.value)}
+                  className="w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-3 py-2 text-sm"
+                >
+                  <option value="none">No Twists (current build)</option>
+                </select>
+              </label>
+              <p className="panel-subtle mt-2">Twist configuration is intentionally disabled during the current cleanup baseline.</p>
+            </div>
+          )}
         </section>
 
-        <section className="card-shell p-5">
-          <h2 className="panel-title mb-2">Draft Veterans</h2>
-          <input
-            value={draftSearch}
-            onChange={(event) => setDraftSearch(event.target.value)}
-            placeholder="Search name, archetype, occupation..."
-            className="mb-3 w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-3 py-2 text-sm"
-          />
-          <div className="soft-scrollbar max-h-[420px] space-y-2 overflow-y-auto pr-1">
-            {rosterLoading ? (
-              <LoadingState label="Loading roster..." />
-            ) : (
-              <>
-                {filteredRoster.map((houseguest) => {
-                  const selected = selectedVeteranIds.includes(houseguest.id);
-                  const selectable = selected || selectedVeteranIds.length < houseguestCount;
-                  return (
-                    <label
-                      key={houseguest.id}
-                      className={`flex cursor-pointer items-start justify-between rounded-lg border p-3 ${
-                        selected
-                          ? "border-[var(--accent-gold)] bg-[rgba(243,181,67,0.1)]"
-                          : "border-[var(--line)] bg-[rgba(24,29,41,0.6)]"
-                      }`}
-                    >
-                      <div>
-                        <p className="font-semibold">{houseguest.name}</p>
-                        <p className="panel-subtle">
-                          Age {houseguest.current_age} | {houseguest.archetype}
-                        </p>
-                        <p className="panel-subtle">
-                          Seasons: {houseguest.seasons_played} | Best Finish: {houseguest.best_finish ?? "N/A"}
-                        </p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={selected}
-                        disabled={!selectable}
-                        onChange={() => toggleVeteran(houseguest.id)}
-                      />
-                    </label>
-                  );
-                })}
-                {filteredRoster.length === 0 && <p className="panel-subtle">No available veterans match your filters.</p>}
-              </>
-            )}
+        <section className="rounded-xl border border-[var(--line)] bg-[rgba(24,29,41,0.66)] p-4">
+          <h2 className="panel-title mb-3">Houseguest Profiles (Names Editable)</h2>
+          <div className="soft-scrollbar grid max-h-[420px] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+            {houseguestNames.map((houseguestName, index) => (
+              <label
+                key={index}
+                className="rounded-lg border border-[var(--line)] bg-[rgba(15,19,29,0.58)] p-3"
+              >
+                <span className="mb-1 block text-xs tracking-[0.08em] text-[var(--text-muted)]">
+                  HOUSEGUEST {index + 1}
+                </span>
+                <input
+                  value={houseguestName}
+                  onChange={(event) =>
+                    setHouseguestNames((current) => {
+                      const next = [...current];
+                      next[index] = event.target.value;
+                      return next;
+                    })}
+                  className="w-full rounded-md border border-[var(--line)] bg-[var(--bg-soft)] px-2 py-1 text-sm"
+                />
+                <p className="mt-2 text-xs text-[var(--text-muted)]">Attributes are generated automatically.</p>
+              </label>
+            ))}
           </div>
-        </section>
 
-        <section className="card-shell p-5">
-          <h2 className="panel-title mb-2">Recent Seasons</h2>
-          <div className="soft-scrollbar max-h-[420px] space-y-2 overflow-y-auto pr-1">
-            {recentLoading ? (
-              <LoadingState label="Loading seasons..." />
-            ) : (
-              <>
-                {recentSeasons.map((season) => (
-                  <button
-                    key={season.id}
-                    type="button"
-                    onClick={() => navigate(`/dashboard/${season.id}`)}
-                    className="w-full rounded-lg border border-[var(--line)] bg-[rgba(24,29,41,0.6)] p-3 text-left hover:border-[var(--accent-cyan)]"
-                  >
-                    <p className="font-semibold">{season.name}</p>
-                    <p className="panel-subtle">
-                      Week {season.current_week} | {season.status}
-                    </p>
-                  </button>
-                ))}
-                {recentSeasons.length === 0 && <p className="panel-subtle">No seasons yet. Start one now.</p>}
-              </>
-            )}
-          </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void submit()}
+            className="mt-4 w-full rounded-md border border-[var(--accent-gold)] bg-[rgba(243,181,67,0.12)] px-3 py-3 text-lg font-semibold text-[var(--accent-gold)] disabled:opacity-50"
+          >
+            {loading ? "Creating Season..." : `Begin Big Brother Season ${nextSeasonNumber}`}
+          </button>
+
+          {error !== null && (
+            <p className="mt-3 rounded-md border border-[var(--accent-rose)] bg-[rgba(242,95,92,0.1)] px-2 py-2 text-sm text-[var(--accent-rose)]">
+              {error}
+            </p>
+          )}
         </section>
-      </div>
-    </div>
+      </section>
+    </main>
   );
 }

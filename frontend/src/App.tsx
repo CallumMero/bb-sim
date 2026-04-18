@@ -5,10 +5,18 @@ import { ErrorBoundary } from "./components/system/ErrorBoundary";
 import { LoadingState } from "./components/system/LoadingState";
 
 const DashboardPage = lazy(() => import("./pages/Dashboard").then((module) => ({ default: module.DashboardPage })));
+const TitleScreenPage = lazy(() => import("./pages/TitleScreen").then((module) => ({ default: module.TitleScreenPage })));
+const MainMenuPage = lazy(() => import("./pages/MainMenu").then((module) => ({ default: module.MainMenuPage })));
 const SeasonSetupPage = lazy(() => import("./pages/SeasonSetup").then((module) => ({ default: module.SeasonSetupPage })));
 const SeasonStatsPage = lazy(() => import("./pages/SeasonStats").then((module) => ({ default: module.SeasonStatsPage })));
+const LoadActiveSeasonPage = lazy(() =>
+  import("./pages/LoadActiveSeason").then((module) => ({ default: module.LoadActiveSeasonPage })),
+);
 const UniverseArchivePage = lazy(() =>
   import("./pages/UniverseArchive").then((module) => ({ default: module.UniverseArchivePage })),
+);
+const LeaderboardsPage = lazy(() =>
+  import("./pages/Leaderboards").then((module) => ({ default: module.LeaderboardsPage })),
 );
 
 function PageFallback() {
@@ -28,6 +36,22 @@ function App() {
         <Routes>
           <Route
             path="/"
+            element={(
+              <ErrorBoundary fallbackTitle="Title Error">
+                <TitleScreenPage />
+              </ErrorBoundary>
+            )}
+          />
+          <Route
+            path="/menu"
+            element={(
+              <ErrorBoundary fallbackTitle="Menu Error">
+                <MainMenuPage />
+              </ErrorBoundary>
+            )}
+          />
+          <Route
+            path="/new-season"
             element={(
               <ErrorBoundary fallbackTitle="Setup Error">
                 <SeasonSetupPage />
@@ -51,13 +75,30 @@ function App() {
             )}
           />
           <Route
-            path="/universe"
+            path="/history"
             element={(
               <ErrorBoundary fallbackTitle="Universe Error">
                 <UniverseArchivePage />
               </ErrorBoundary>
             )}
           />
+          <Route
+            path="/leaderboards"
+            element={(
+              <ErrorBoundary fallbackTitle="Leaderboard Error">
+                <LeaderboardsPage />
+              </ErrorBoundary>
+            )}
+          />
+          <Route
+            path="/load-season"
+            element={(
+              <ErrorBoundary fallbackTitle="Load Error">
+                <LoadActiveSeasonPage />
+              </ErrorBoundary>
+            )}
+          />
+          <Route path="/universe" element={<Navigate to="/history" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

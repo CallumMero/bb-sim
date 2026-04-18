@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" role="img" aria-labelledby="title desc">
+  <title id="title">Big Brother Simulation logo</title>
+  <desc id="desc">Minimal stacked text logo with a thin house line drawing.</desc>
+
+  <rect width="1400" height="900" fill="#F3F4F6"/>
+
+  <g fill="#111111" font-family="Arial, Helvetica, sans-serif" font-weight="900" letter-spacing="-8">
+    <text x="70" y="280" font-size="190">BIG</text>
+    <text x="70" y="500" font-size="190">BROTHER</text>
+    <text x="70" y="720" font-size="175">SIMULATION</text>
+  </g>
+
+  <!-- Thin house line drawing -->
+  <g fill="none" stroke="#111111" stroke-width="10" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M980 305 L1115 225 L1285 325"/>
+    <path d="M1000 530 L1285 530"/>
+    <path d="M1285 325 L1285 530"/>
+  </g>
+</svg>

@@ -33,13 +33,13 @@ export function Header({ seasonName, currentWeek, remainingCount, simulationStat
       <div className="flex items-center gap-3">
         <span className={`chip ${statusChipClass(simulationStatus)}`}>{shortStatus(simulationStatus)}</span>
         <Link
-          to="/universe"
+          to="/history"
           className="rounded-md border border-[var(--line)] px-3 py-1 text-sm text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
         >
-          Universe
+          Legacy
         </Link>
         <Link
-          to="/"
+          to="/new-season"
           className="rounded-md border border-[var(--line)] px-3 py-1 text-sm text-[var(--text-muted)] transition hover:text-[var(--text-main)]"
         >
           New Season
