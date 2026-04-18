@@ -9,14 +9,19 @@ A full-stack Big Brother season simulator with:
 
 ## Project Status
 
-Core roadmap and implementation are complete through **Sections 0-39** of the gameplan, including the Persistent Universe and hardening tracks.
+The current codebase and tests cover the core simulation stack plus the Chapter 2 systems that landed after the original 0-39 pass.
 
-- Completed: Sections 0-39
-- Deferred: Section 32 (LLM narrative integration), by design
+- Implemented in repo: Sections 0-31, 33-47
+- Intentionally deferred: Section 32 (LLM narrative integration)
+- Verified during renovation pass: backend test suite passing (`169 passed`)
+- Current active cleanup focus: docs consistency, repo hygiene, and environment reproducibility
 
 See:
-- [bb_simulation_roadmap_v2_FINAL.md](./bb_simulation_roadmap_v2_FINAL.md)
-- [bb_sim_implementation_gameplan_FINAL.md](./bb_sim_implementation_gameplan_FINAL.md)
+- [bb_simulation_roadmap_v3_FINAL.md](./bb_simulation_roadmap_v3_FINAL.md)
+- [bb_sim_implementation_gameplan_v2_FINAL.md](./bb_sim_implementation_gameplan_v2_FINAL.md)
+- [docs/specs/correlation-ticket-system-spec-v2.md](./docs/specs/correlation-ticket-system-spec-v2.md)
+- [docs/current-state.md](./docs/current-state.md)
+- [docs/development-workflow.md](./docs/development-workflow.md)
 
 ## What It Can Do
 
@@ -33,7 +38,6 @@ See:
 ### Persistent Universe Features
 
 - Global houseguest pool across seasons
-- Veteran drafting + rookie generation in one season setup flow
 - Cross-season history and archive browsing
 - Aging + age-based attribute decline
 - Mortality system with memorial handling
@@ -76,11 +80,22 @@ cd bb-sim
 
 ## 3) Backend Setup
 
+Windows PowerShell:
+
 ```powershell
 python -m venv venv
 venv\Scripts\activate
 pip install -r backend/requirements.txt
 venv\Scripts\python backend/run.py init-db
+```
+
+WSL / bash:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+python backend/run.py init-db
 ```
 
 ## 4) Environment Variables
@@ -126,6 +141,11 @@ npm run dev
 
 Vite dev default is typically `http://localhost:5173`.
 
+Important environment rule:
+- Do not share one `frontend/node_modules` install across Windows and WSL.
+- If you switch environments, delete `frontend/node_modules` and reinstall in the environment you are using.
+- This matters because native optional dependencies used by the frontend bundler can break when reused across OS boundaries.
+
 ## CLI Runner
 
 You can also control seasons from terminal using `backend/run.py`.
@@ -152,10 +172,14 @@ See [docs/api_reference.md](./docs/api_reference.md) for endpoint details.
 
 ## Frontend Views
 
-- `/` - season setup (veteran draft + rookie generation + optional seed)
+- `/` - title screen
+- `/menu` - main menu / front door
+- `/new-season` - season setup with editable rookie names
+- `/load-season` - resume active seasons already in progress
 - `/dashboard/:seasonId` - live season dashboard and controls
 - `/stats/:seasonId` - season stats
-- `/universe` - archive + global roster + memorial filtering
+- `/history` - archive + global roster + memorial filtering
+- `/leaderboards` - current legacy leaderboard view
 
 ## Testing and Quality
 

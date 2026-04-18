@@ -6,9 +6,11 @@ Development Roadmap & System Architecture
 
 Python Backend - SQLite Persistence - FastAPI + React Frontend
 
-Probability-Driven Outcomes - Hybrid AI: Weighted Math + LLM Key Decisions
+Probability-Driven Outcomes - Weighted math baseline with LLM features deferred in the current implementation
 
 Version 2.0 | March 2026
+
+> Renovation note: the current codebase uses the deterministic/probability-driven engine plus template narrative. References to hybrid LLM decision-making in this roadmap are design-history context, not the active runtime baseline.
 
 Table of Contents
 
