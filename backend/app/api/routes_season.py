@@ -298,7 +298,6 @@ def get_week(season_id: int, week_num: int) -> dict[str, Any]:
 )
 async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
     """Run exactly one full week and return week detail."""
-    season = _load_season_model(season_id, _db_path())
     lock = _season_lock(request, season_id)
     if lock.locked():
         raise HTTPException(
@@ -307,6 +306,9 @@ async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
         )
 
     async with lock:
+        # Load inside the lock so a request that raced past the locked() check
+        # cannot advance from a stale current_week (re-running the same week).
+        season = _load_season_model(season_id, _db_path())
         logger.info("advance_week_started", extra={"context": {"season_id": season_id}})
         callback = _event_callback_factory(request, season_id)
         await request.app.state.connection_manager.broadcast(
@@ -340,7 +342,6 @@ async def advance_week(season_id: int, request: Request) -> dict[str, Any]:
 )
 async def run_full(season_id: int, request: Request) -> dict[str, Any]:
     """Run the remaining season to completion and return finale + state."""
-    season = _load_season_model(season_id, _db_path())
     lock = _season_lock(request, season_id)
     if lock.locked():
         raise HTTPException(
@@ -349,6 +350,8 @@ async def run_full(season_id: int, request: Request) -> dict[str, Any]:
         )
 
     async with lock:
+        # Load inside the lock so a raced request cannot run from stale state.
+        season = _load_season_model(season_id, _db_path())
         logger.info("run_full_started", extra={"context": {"season_id": season_id}})
         callback = _event_callback_factory(request, season_id)
         await request.app.state.connection_manager.broadcast(

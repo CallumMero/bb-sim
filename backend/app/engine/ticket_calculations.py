@@ -82,7 +82,11 @@ def apply_floor(
         adjusted = {participant_id: 1.0 for participant_id in adjusted}
 
     total = sum(adjusted.values())
-    floor_value = max(total * floor_percentage, absolute_min)
+    # Tiny relative headroom keeps floored entrants at >= floor_percentage even
+    # after floating-point drift in downstream normalization (the rebalance keeps
+    # `total` constant, so an exact floor of total * floor_percentage can land a
+    # hair below the guarantee, e.g. 0.019999999999999997 < 0.02).
+    floor_value = max(total * floor_percentage * (1.0 + 1e-9), absolute_min)
     below_ids = [participant_id for participant_id, tickets in adjusted.items() if tickets + _EPSILON < floor_value]
 
     if not below_ids:
@@ -142,4 +146,3 @@ __all__ = [
     "resolve_outcome",
     "tickets_to_probability_distribution",
 ]
-
