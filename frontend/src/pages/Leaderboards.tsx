@@ -29,14 +29,28 @@ const TAB_LABELS: Record<LeaderboardTab, string> = {
   days_inside: "Most Days Inside BB",
 };
 
-const COMING_SOON_TABS = new Set<LeaderboardTab>(["hoh_season", "hoh_total", "pov_season", "pov_total", "days_inside"]);
-
 interface RankedRow {
   id: number;
   name: string;
   archetype: string;
   value: number;
   valueLabel: string;
+}
+
+function rankByCount(
+  items: GlobalRosterEntry[],
+  metric: (item: GlobalRosterEntry) => number,
+  formatValue: (value: number) => string = (value) => `${value}`,
+): RankedRow[] {
+  return [...items]
+    .sort((a, b) => metric(b) - metric(a) || b.seasons_played - a.seasons_played || a.name.localeCompare(b.name))
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      archetype: item.archetype,
+      value: metric(item),
+      valueLabel: formatValue(metric(item)),
+    }));
 }
 
 function computeRows(items: GlobalRosterEntry[], tab: LeaderboardTab): RankedRow[] {
@@ -82,6 +96,16 @@ function computeRows(items: GlobalRosterEntry[], tab: LeaderboardTab): RankedRow
           value: item.current_age,
           valueLabel: `${item.current_age}`,
         }));
+    case "hoh_season":
+      return rankByCount(items, (item) => item.best_season_hoh_wins);
+    case "hoh_total":
+      return rankByCount(items, (item) => item.total_hoh_wins);
+    case "pov_season":
+      return rankByCount(items, (item) => item.best_season_veto_wins);
+    case "pov_total":
+      return rankByCount(items, (item) => item.total_veto_wins);
+    case "days_inside":
+      return rankByCount(items, (item) => item.total_days_inside, (value) => `${value} days`);
     default:
       return [];
   }
@@ -130,7 +154,6 @@ export function LeaderboardsPage() {
   }, [items, search]);
 
   const rows = useMemo(() => computeRows(filteredItems, activeTab).slice(0, 100), [activeTab, filteredItems]);
-  const comingSoon = COMING_SOON_TABS.has(activeTab);
 
   return (
     <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-4 py-8">
@@ -183,10 +206,7 @@ export function LeaderboardsPage() {
                 {error}
               </p>
             )}
-            {comingSoon ? (
-              <p className="panel-subtle">This leaderboard is not tracked in the current build yet.</p>
-            ) : (
-              <div className="soft-scrollbar max-h-[560px] overflow-y-auto">
+            <div className="soft-scrollbar max-h-[560px] overflow-y-auto">
                 {rows.map((row, index) => (
                   <div
                     key={row.id}
@@ -202,7 +222,6 @@ export function LeaderboardsPage() {
                 ))}
                 {rows.length === 0 && <p className="panel-subtle px-2 py-3">No matching houseguests found.</p>}
               </div>
-            )}
           </section>
         )}
       </section>

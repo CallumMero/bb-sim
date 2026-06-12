@@ -28,7 +28,7 @@ Captured from user playthrough feedback on 2026-03-29.
 - [x] Added `frontend/src/assets/artwork/` with logo and README.
 
 ## Follow-Up Enhancements
-- [ ] Add real HoH/PoV/day tracking metrics for full leaderboard categories.
+- [x] Add real HoH/PoV/day tracking metrics for full leaderboard categories. (2026-06-11: migration 009 + post-season aggregates; all leaderboard tabs live)
 - [ ] Add rich roster profile cards in Leaderboards (click -> profile modal/page).
 - [ ] Add media-backed moving room backgrounds (video/image sequences) once assets are provided.
 - [ ] Refine copy/naming on "Big Brother Legacy" based on branding preference.

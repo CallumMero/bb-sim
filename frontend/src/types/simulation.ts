@@ -191,6 +191,12 @@ export interface GlobalRosterEntry {
   seasons_played: number;
   best_finish: number | null;
   total_comp_wins: number;
+  total_hoh_wins: number;
+  total_veto_wins: number;
+  best_season_hoh_wins: number;
+  best_season_veto_wins: number;
+  total_days_inside: number;
+  total_wins: number;
   current_age: number;
   is_draftable: boolean;
 }

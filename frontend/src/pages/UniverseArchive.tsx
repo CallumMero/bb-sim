@@ -84,15 +84,20 @@ export function UniverseArchivePage() {
   const leaderboardHighlights = useMemo<LeaderboardHighlight[]>(() => {
     if (rosterItems.length === 0) {
       return [
-        { label: "Most Seasons Won", holder: "Not tracked yet", value: "-" },
-        { label: "Most HoH Wins in a Season", holder: "Not tracked yet", value: "-" },
-        { label: "Most HoH Wins Total", holder: "Not tracked yet", value: "-" },
-        { label: "Most PoV Wins in a Season", holder: "Not tracked yet", value: "-" },
-        { label: "Most PoV Wins Total", holder: "Not tracked yet", value: "-" },
-        { label: "Most Days Inside Big Brother", holder: "Not tracked yet", value: "-" },
+        { label: "Most Seasons Won", holder: "No data yet", value: "-" },
+        { label: "Most HoH Wins in a Season", holder: "No data yet", value: "-" },
+        { label: "Most HoH Wins Total", holder: "No data yet", value: "-" },
+        { label: "Most PoV Wins in a Season", holder: "No data yet", value: "-" },
+        { label: "Most PoV Wins Total", holder: "No data yet", value: "-" },
+        { label: "Most Days Inside Big Brother", holder: "No data yet", value: "-" },
       ];
     }
     const bySeasonsPlayed = [...rosterItems].sort((a, b) => b.seasons_played - a.seasons_played)[0];
+    const bySeasonsWon = [...rosterItems].sort((a, b) => b.total_wins - a.total_wins)[0];
+    const byHohSeason = [...rosterItems].sort((a, b) => b.best_season_hoh_wins - a.best_season_hoh_wins)[0];
+    const byHohTotal = [...rosterItems].sort((a, b) => b.total_hoh_wins - a.total_hoh_wins)[0];
+    const byPovTotal = [...rosterItems].sort((a, b) => b.total_veto_wins - a.total_veto_wins)[0];
+    const byDaysInside = [...rosterItems].sort((a, b) => b.total_days_inside - a.total_days_inside)[0];
     const byCompWins = [...rosterItems].sort((a, b) => b.total_comp_wins - a.total_comp_wins)[0];
     const byAge = [...rosterItems].sort((a, b) => b.current_age - a.current_age)[0];
     const bestFinish = [...rosterItems]
@@ -120,8 +125,31 @@ export function UniverseArchivePage() {
         holder: byAge?.name ?? "N/A",
         value: byAge !== undefined ? `${byAge.current_age}` : "-",
       },
-      { label: "Most HoH Wins in a Season", holder: "Not tracked yet", value: "-" },
-      { label: "Most PoV Wins Total", holder: "Not tracked yet", value: "-" },
+      {
+        label: "Most Seasons Won",
+        holder: bySeasonsWon?.name ?? "N/A",
+        value: bySeasonsWon !== undefined ? `${bySeasonsWon.total_wins}` : "-",
+      },
+      {
+        label: "Most HoH Wins in a Season",
+        holder: byHohSeason?.name ?? "N/A",
+        value: byHohSeason !== undefined ? `${byHohSeason.best_season_hoh_wins}` : "-",
+      },
+      {
+        label: "Most HoH Wins Total",
+        holder: byHohTotal?.name ?? "N/A",
+        value: byHohTotal !== undefined ? `${byHohTotal.total_hoh_wins}` : "-",
+      },
+      {
+        label: "Most PoV Wins Total",
+        holder: byPovTotal?.name ?? "N/A",
+        value: byPovTotal !== undefined ? `${byPovTotal.total_veto_wins}` : "-",
+      },
+      {
+        label: "Most Days Inside Big Brother",
+        holder: byDaysInside?.name ?? "N/A",
+        value: byDaysInside !== undefined ? `${byDaysInside.total_days_inside} days` : "-",
+      },
     ];
   }, [rosterItems]);
 

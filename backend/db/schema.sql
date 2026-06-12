@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS global_houseguests (
     seasons_played INTEGER NOT NULL DEFAULT 0,
     best_finish INTEGER NULL,
     total_comp_wins INTEGER NOT NULL DEFAULT 0,
+    total_hoh_wins INTEGER NOT NULL DEFAULT 0,
+    total_veto_wins INTEGER NOT NULL DEFAULT 0,
+    best_season_hoh_wins INTEGER NOT NULL DEFAULT 0,
+    best_season_veto_wins INTEGER NOT NULL DEFAULT 0,
+    total_days_inside INTEGER NOT NULL DEFAULT 0,
+    total_wins INTEGER NOT NULL DEFAULT 0,
     showmance_partner_id INTEGER NULL,
     showmance_status TEXT NULL CHECK (
         showmance_status IN ('dating', 'married', 'broken_up_amicable', 'broken_up_badly', 'widowed')
@@ -54,6 +60,9 @@ CREATE TABLE IF NOT EXISTS season_appearances (
     age_at_entry INTEGER NOT NULL CHECK (age_at_entry > 0),
     finish_position INTEGER NULL,
     comp_wins INTEGER NOT NULL DEFAULT 0,
+    hoh_wins INTEGER NOT NULL DEFAULT 0,
+    veto_wins INTEGER NOT NULL DEFAULT 0,
+    days_inside INTEGER NOT NULL DEFAULT 0,
     was_jury INTEGER NOT NULL DEFAULT 0 CHECK (was_jury IN (0, 1)),
     was_winner INTEGER NOT NULL DEFAULT 0 CHECK (was_winner IN (0, 1)),
     key_moments_json TEXT NOT NULL DEFAULT '[]',

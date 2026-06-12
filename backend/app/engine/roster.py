@@ -455,6 +455,28 @@ def _update_post_season_with_connection(connection: sqlite3.Connection, season_i
     ).fetchall()
     comp_wins_by_houseguest_id = {int(row["winner_id"]): int(row["wins"]) for row in comp_wins_rows}
 
+    typed_win_rows = connection.execute(
+        """
+        SELECT c.winner_id, c.comp_type, COUNT(*) AS wins
+        FROM competitions c
+        INNER JOIN weeks w ON w.id = c.week_id
+        WHERE w.season_id = ? AND c.winner_id IS NOT NULL AND c.comp_type IN ('hoh', 'veto')
+        GROUP BY c.winner_id, c.comp_type;
+        """,
+        (season_id,),
+    ).fetchall()
+    hoh_wins_by_houseguest_id: dict[int, int] = {}
+    veto_wins_by_houseguest_id: dict[int, int] = {}
+    for typed_row in typed_win_rows:
+        target = hoh_wins_by_houseguest_id if str(typed_row["comp_type"]) == "hoh" else veto_wins_by_houseguest_id
+        target[int(typed_row["winner_id"])] = int(typed_row["wins"])
+
+    season_week_row = connection.execute(
+        "SELECT COALESCE(MAX(week_number), 0) AS total_weeks FROM weeks WHERE season_id = ?;",
+        (season_id,),
+    ).fetchone()
+    total_season_weeks = int(season_week_row["total_weeks"]) if season_week_row is not None else 0
+
     for participant in participant_rows:
         participant_payload = dict(participant)
         global_houseguest_id = (
@@ -465,6 +487,13 @@ def _update_post_season_with_connection(connection: sqlite3.Connection, season_i
 
         season_houseguest_id = int(participant_payload["id"])
         comp_wins = int(comp_wins_by_houseguest_id.get(season_houseguest_id, 0))
+        hoh_wins = int(hoh_wins_by_houseguest_id.get(season_houseguest_id, 0))
+        veto_wins = int(veto_wins_by_houseguest_id.get(season_houseguest_id, 0))
+        # Days-inside convention: 7 days per week present. Evictees count
+        # weeks 1..eviction_week; finalists are credited the full season.
+        eviction_week = participant_payload.get("eviction_week")
+        weeks_present = int(eviction_week) if eviction_week is not None else total_season_weeks
+        days_inside = max(0, weeks_present) * 7
         finish_position = (
             int(participant_payload["finish_position"])
             if participant_payload["finish_position"] is not None
@@ -497,12 +526,15 @@ def _update_post_season_with_connection(connection: sqlite3.Connection, season_i
                     age_at_entry,
                     finish_position,
                     comp_wins,
+                    hoh_wins,
+                    veto_wins,
+                    days_inside,
                     was_jury,
                     was_winner,
                     key_moments_json,
                     final_relationships_json
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """,
                 (
                     global_houseguest_id,
@@ -510,6 +542,9 @@ def _update_post_season_with_connection(connection: sqlite3.Connection, season_i
                     int(participant_payload["age"]),
                     finish_position,
                     comp_wins,
+                    hoh_wins,
+                    veto_wins,
+                    days_inside,
                     was_jury,
                     was_winner,
                     key_moments_json,
@@ -523,6 +558,9 @@ def _update_post_season_with_connection(connection: sqlite3.Connection, season_i
                 SET age_at_entry = ?,
                     finish_position = ?,
                     comp_wins = ?,
+                    hoh_wins = ?,
+                    veto_wins = ?,
+                    days_inside = ?,
                     was_jury = ?,
                     was_winner = ?,
                     key_moments_json = ?,
@@ -533,6 +571,9 @@ def _update_post_season_with_connection(connection: sqlite3.Connection, season_i
                     int(participant_payload["age"]),
                     finish_position,
                     comp_wins,
+                    hoh_wins,
+                    veto_wins,
+                    days_inside,
                     was_jury,
                     was_winner,
                     key_moments_json,
@@ -561,10 +602,46 @@ def _update_post_season_with_connection(connection: sqlite3.Connection, season_i
                     FROM season_appearances
                     WHERE global_houseguest_id = ?
                 ),
+                total_hoh_wins = (
+                    SELECT COALESCE(SUM(hoh_wins), 0)
+                    FROM season_appearances
+                    WHERE global_houseguest_id = ?
+                ),
+                total_veto_wins = (
+                    SELECT COALESCE(SUM(veto_wins), 0)
+                    FROM season_appearances
+                    WHERE global_houseguest_id = ?
+                ),
+                best_season_hoh_wins = (
+                    SELECT COALESCE(MAX(hoh_wins), 0)
+                    FROM season_appearances
+                    WHERE global_houseguest_id = ?
+                ),
+                best_season_veto_wins = (
+                    SELECT COALESCE(MAX(veto_wins), 0)
+                    FROM season_appearances
+                    WHERE global_houseguest_id = ?
+                ),
+                total_days_inside = (
+                    SELECT COALESCE(SUM(days_inside), 0)
+                    FROM season_appearances
+                    WHERE global_houseguest_id = ?
+                ),
+                total_wins = (
+                    SELECT COUNT(*)
+                    FROM season_appearances
+                    WHERE global_houseguest_id = ? AND was_winner = 1
+                ),
                 status = CASE WHEN status = 'deceased' THEN status ELSE 'available' END
             WHERE id = ?;
             """,
             (
+                global_houseguest_id,
+                global_houseguest_id,
+                global_houseguest_id,
+                global_houseguest_id,
+                global_houseguest_id,
+                global_houseguest_id,
                 global_houseguest_id,
                 global_houseguest_id,
                 global_houseguest_id,

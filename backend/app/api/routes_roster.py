@@ -62,7 +62,7 @@ def _build_case_insensitive_in_clause(column_name: str, values: set[str]) -> tup
 @router.get("", status_code=status.HTTP_200_OK)
 def list_roster(
     page: int = Query(default=1, ge=1),
-    page_size: int = Query(default=50, ge=1, le=200),
+    page_size: int = Query(default=50, ge=1, le=500),
     search: str | None = Query(default=None),
     status_filter: str | None = Query(default=None, alias="status"),
     archetype: str | None = Query(default=None),
