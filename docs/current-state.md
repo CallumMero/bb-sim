@@ -1,6 +1,6 @@
 # Current State
 
-This file describes the present bb-sim baseline after the renovation pass.
+This file describes the present bb-sim baseline. Last updated: 2026-06-11.
 
 ## What Exists Now
 - Python simulation engine with weighted/probability-driven outcomes
@@ -8,19 +8,29 @@ This file describes the present bb-sim baseline after the renovation pass.
 - FastAPI backend plus WebSocket updates
 - React/TypeScript frontend
 - Season setup, dashboard, stats, legacy/history, and active-season resume flows
-- Persistent universe systems already present in the codebase
-- Backend tests, linting, typing, and frontend lint/build checks all passing in the verified local workflow
+- Persistent universe systems (aging, mortality, reputation, cross-season history)
+- Backend tests, ruff, mypy, and frontend lint/typecheck/build all passing
+
+## Verified Baseline (2026-06-11 review pass)
+- Full backend suite green after a code review pass that fixed:
+  - a floating-point edge in `apply_floor` that could put floored participants
+    marginally below the guaranteed minimum probability
+  - a load-before-lock race in `advance-week`/`run-full` that could re-simulate
+    a week under concurrent requests
+- CI lint/type commands aligned with the local `pyproject.toml` configuration
+- `docker-compose.yml` now passes `PRODUCER_API_KEY` through to the backend
+- Planning docs (roadmap v3, gameplan v2) moved into `docs/`
 
 ## What Is Intentionally Not Active
-- LLM-driven narrative/runtime decisions
+- LLM-driven narrative/runtime decisions (deferred Section 32; stubs in
+  `backend/app/llm/`)
 - Expanded twist configuration in the new season flow
-- Several leaderboard metrics that are not yet tracked by stored data
+- Several leaderboard metrics not yet tracked by stored data (see
+  `docs/playthrough_notes_round1.md` follow-ups)
 
-## What This Means
-bb-sim is already a working simulation project.
-
-The current cleanup baseline is focused on:
-- making the repo easier to trust
-- making docs match reality
-- making local setup reproducible
-- avoiding new scope until the baseline is stable
+## Near-Term Direction
+1. Leaderboard metric tracking (HoH/PoV/days survived) — unblocks the
+   Leaderboards page placeholders
+2. Rich roster profile cards in Leaderboards
+3. Cinematic room backgrounds (blocked on asset delivery)
+4. Section 32 LLM narrative integration once the above polish lands

@@ -17,8 +17,8 @@ The current codebase and tests cover the core simulation stack plus the Chapter 
 - Current active cleanup focus: docs consistency, repo hygiene, and environment reproducibility
 
 See:
-- [bb_simulation_roadmap_v3_FINAL.md](./bb_simulation_roadmap_v3_FINAL.md)
-- [bb_sim_implementation_gameplan_v2_FINAL.md](./bb_sim_implementation_gameplan_v2_FINAL.md)
+- [docs/bb_simulation_roadmap_v3.md](./docs/bb_simulation_roadmap_v3.md)
+- [docs/bb_sim_implementation_gameplan_v2.md](./docs/bb_sim_implementation_gameplan_v2.md)
 - [docs/specs/correlation-ticket-system-spec-v2.md](./docs/specs/correlation-ticket-system-spec-v2.md)
 - [docs/current-state.md](./docs/current-state.md)
 - [docs/development-workflow.md](./docs/development-workflow.md)
