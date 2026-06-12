@@ -9,6 +9,7 @@ import type {
   NarrativeEntry,
   Relationship,
   RosterListResponse,
+  RosterProfile,
   SeasonMeta,
   SeasonStateResponse,
   ViewerMode,
@@ -320,8 +321,8 @@ export async function getRoster(query: RosterQuery = {}): Promise<RosterListResp
   return response.data;
 }
 
-export async function getRosterProfile(globalId: number): Promise<Record<string, unknown>> {
-  const response = await api.get<Record<string, unknown>>(`/roster/${globalId}`);
+export async function getRosterProfile(globalId: number): Promise<RosterProfile> {
+  const response = await api.get<RosterProfile>(`/roster/${globalId}`);
   return response.data;
 }
 

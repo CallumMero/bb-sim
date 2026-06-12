@@ -201,6 +201,32 @@ export interface GlobalRosterEntry {
   is_draftable: boolean;
 }
 
+export interface RosterSeasonAppearance {
+  season_id: number;
+  age_at_entry: number;
+  finish_position: number | null;
+  comp_wins: number;
+  hoh_wins: number;
+  veto_wins: number;
+  days_inside: number;
+  was_jury: number;
+  was_winner: number;
+  key_moments: RosterKeyMoment[];
+}
+
+export interface RosterKeyMoment {
+  event_type: string;
+  description: string;
+  day_number?: number;
+}
+
+export interface RosterProfile {
+  global_houseguest: GlobalRosterEntry & { is_draftable?: boolean };
+  current_age: number;
+  effective_attributes: Record<string, number>;
+  season_appearances: RosterSeasonAppearance[];
+}
+
 export interface RosterListResponse {
   items: GlobalRosterEntry[];
   total: number;

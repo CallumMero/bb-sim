@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { LoadingState } from "../components/system/LoadingState";
+import { RosterProfileCard } from "../components/roster/RosterProfileCard";
 import { getArchive, getArchiveSeason, getRoster, getRosterProfile } from "../services/api";
-import type { ArchiveSeasonDetail, ArchiveSeasonSummary, GlobalRosterEntry } from "../types/simulation";
+import type { ArchiveSeasonDetail, ArchiveSeasonSummary, GlobalRosterEntry, RosterProfile } from "../types/simulation";
 
 type UniverseTab = "archive" | "roster";
 interface LeaderboardHighlight {
@@ -19,7 +20,7 @@ export function UniverseArchivePage() {
   const [archiveSeasons, setArchiveSeasons] = useState<ArchiveSeasonSummary[]>([]);
   const [selectedArchive, setSelectedArchive] = useState<ArchiveSeasonDetail | null>(null);
   const [rosterItems, setRosterItems] = useState<GlobalRosterEntry[]>([]);
-  const [selectedRosterProfile, setSelectedRosterProfile] = useState<Record<string, unknown> | null>(null);
+  const [selectedRosterProfile, setSelectedRosterProfile] = useState<RosterProfile | null>(null);
   const [rosterSearch, setRosterSearch] = useState("");
   const [memorialOnly, setMemorialOnly] = useState(false);
   const [archiveBusyId, setArchiveBusyId] = useState<number | null>(null);
@@ -347,12 +348,9 @@ export function UniverseArchivePage() {
               {selectedRosterProfile === null ? (
                 <p className="panel-subtle">Select a houseguest to view full cross-season profile.</p>
               ) : (
-                <>
-                  <h3 className="panel-title mb-2">{String((selectedRosterProfile.global_houseguest as Record<string, unknown>)?.name ?? "Houseguest")}</h3>
-                  <pre className="soft-scrollbar max-h-[580px] overflow-auto rounded bg-[rgba(16,19,26,0.6)] p-3 text-xs">
-                    {JSON.stringify(selectedRosterProfile, null, 2)}
-                  </pre>
-                </>
+                <div className="soft-scrollbar max-h-[620px] overflow-y-auto pr-1">
+                  <RosterProfileCard profile={selectedRosterProfile} />
+                </div>
               )}
             </section>
           </div>

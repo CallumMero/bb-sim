@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { CinematicBackdrop } from "../components/layout/CinematicBackdrop";
+import { RosterProfileModal } from "../components/roster/RosterProfileCard";
 import { LoadingState } from "../components/system/LoadingState";
-import { getRoster } from "../services/api";
-import type { GlobalRosterEntry } from "../types/simulation";
+import { getRoster, getRosterProfile } from "../services/api";
+import type { GlobalRosterEntry, RosterProfile } from "../types/simulation";
 
 type LeaderboardTab =
   | "seasons_played"
@@ -117,6 +118,33 @@ export function LeaderboardsPage() {
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<LeaderboardTab>("seasons_played");
   const [items, setItems] = useState<GlobalRosterEntry[]>([]);
+  const [profile, setProfile] = useState<RosterProfile | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileBusyId, setProfileBusyId] = useState<number | null>(null);
+  const profileRequestRef = useRef(0);
+
+  const openProfile = async (globalId: number): Promise<void> => {
+    const requestId = ++profileRequestRef.current;
+    setProfileBusyId(globalId);
+    try {
+      const loadedProfile = await getRosterProfile(globalId);
+      if (requestId !== profileRequestRef.current) {
+        return;
+      }
+      setProfile(loadedProfile);
+      setProfileOpen(true);
+      setError(null);
+    } catch (caughtError: unknown) {
+      if (requestId !== profileRequestRef.current) {
+        return;
+      }
+      setError(caughtError instanceof Error ? caughtError.message : "Failed to load houseguest profile.");
+    } finally {
+      if (requestId === profileRequestRef.current) {
+        setProfileBusyId(null);
+      }
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -208,23 +236,29 @@ export function LeaderboardsPage() {
             )}
             <div className="soft-scrollbar max-h-[560px] overflow-y-auto">
                 {rows.map((row, index) => (
-                  <div
+                  <button
                     key={row.id}
-                    className="grid grid-cols-[60px_minmax(0,1fr)_120px] items-center gap-3 border-b border-[rgba(255,255,255,0.06)] px-2 py-2 text-sm last:border-b-0"
+                    type="button"
+                    disabled={profileBusyId === row.id}
+                    onClick={() => void openProfile(row.id)}
+                    className="grid w-full grid-cols-[60px_minmax(0,1fr)_120px] items-center gap-3 border-b border-[rgba(255,255,255,0.06)] px-2 py-2 text-left text-sm transition last:border-b-0 hover:bg-[rgba(255,255,255,0.04)]"
                   >
                     <span className="text-[var(--accent-gold)]">#{index + 1}</span>
                     <div>
                       <p className="font-semibold">{row.name}</p>
-                      <p className="text-xs text-[var(--text-muted)]">{row.archetype}</p>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        {profileBusyId === row.id ? "Loading profile..." : row.archetype}
+                      </p>
                     </div>
                     <span className="text-right font-semibold">{row.valueLabel}</span>
-                  </div>
+                  </button>
                 ))}
                 {rows.length === 0 && <p className="panel-subtle px-2 py-3">No matching houseguests found.</p>}
               </div>
           </section>
         )}
       </section>
+      <RosterProfileModal profile={profile} open={profileOpen} onClose={() => setProfileOpen(false)} />
     </main>
   );
 }
