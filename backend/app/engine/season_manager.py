@@ -28,8 +28,9 @@ from backend.app.engine.reputation import (
 from backend.app.engine.relationships import initialize_relationships
 from backend.app.engine.roster import register_houseguest, update_post_season
 from backend.app.engine.similarity import initialize_similarity_bonuses
-from backend.app.engine.event_engine import reset_season_template_state
+from backend.app.engine.event_engine import generate_event_narrative, reset_season_template_state
 from backend.app.engine.weekly_loop import run_week
+from backend.app.models.event import Event, EventType
 from backend.app.generation.generator import generate_cast
 from backend.app.models.alliance import Alliance, AllianceStatus
 from backend.app.models.attributes import Attribute, AttributeName, AttributeSet
@@ -41,6 +42,7 @@ from backend.db.migrations import init_database
 from backend.db.queries import (
     get_season as get_season_row,
     insert_attribute,
+    insert_event,
     insert_houseguest,
     insert_season,
 )
@@ -308,6 +310,13 @@ def _derive_finale_rng(season: Season) -> Random:
     """Return deterministic RNG stream for finale resolution."""
     seed = _resolve_season_seed(season)
     return Random((seed * 1_000_003) + 999_983 + int(season.current_week))
+
+
+def _finale_narrative_rng(season_id: int, event_id: int | None) -> Random:
+    """Return deterministic narrative RNG for the finale, isolated from gameplay RNG."""
+    event_component = event_id if event_id is not None else 0
+    seed = (season_id * 1_000_003) + (event_component * 97) + 77
+    return Random(seed)
 
 
 def _strongest_relationship_amplifier(
@@ -913,6 +922,63 @@ def run_finale(
                 (placement_cursor, int(row["id"])),
             )
             placement_cursor += 1
+
+        # Phase-2B: emit a FINALE event and generate a narrative line for it.
+        winner_votes_count = int(jury_tally.get(winner_id, 0))
+        runner_up_votes_count = int(jury_tally.get(runner_up_id, 0)) if runner_up_id is not None else 0
+        jury_size_count = len(jurors)
+        is_unanimous_result = runner_up_votes_count == 0 and jury_size_count > 0
+
+        finale_involved = [winner_id] + ([runner_up_id] if runner_up_id is not None else [])
+        finale_event_id = insert_event(
+            connection=connection,
+            season_id=season.id,
+            week_id=None,
+            day_number=max(1, int(season_state.current_week) * 3),
+            event_type=EventType.FINALE.value,
+            description=f"Season finale: {winner_id} wins",
+            involved_houseguests_json=json.dumps(finale_involved),
+            data_json=json.dumps(
+                {
+                    "winner_id": winner_id,
+                    "runner_up_id": runner_up_id,
+                    "winner_votes": winner_votes_count,
+                    "runner_up_votes": runner_up_votes_count,
+                    "jury_size": jury_size_count,
+                    "is_unanimous": is_unanimous_result,
+                }
+            ),
+        )
+        # Build a houseguest lookup for narrative resolution.
+        _hg_lookup = {houseguest.id: houseguest for houseguest in season_state.houseguests}
+        finale_event_obj = Event(
+            id=finale_event_id,
+            season_id=season.id,
+            week_id=None,
+            day_number=max(1, int(season_state.current_week) * 3),
+            event_type=EventType.FINALE,
+            description=f"Season finale: {winner_id} wins",
+            involved_houseguests=finale_involved,
+            data={
+                "winner_id": winner_id,
+                "runner_up_id": runner_up_id,
+                "winner_votes": winner_votes_count,
+                "runner_up_votes": runner_up_votes_count,
+                "jury_size": jury_size_count,
+                "is_unanimous": is_unanimous_result,
+            },
+        )
+        try:
+            generate_event_narrative(
+                finale_event_obj,
+                houseguest_lookup=_hg_lookup,
+                connection=connection,
+                rng=_finale_narrative_rng(season.id, finale_event_id),
+                persist=True,
+            )
+        except ValueError:
+            # Narrative templates may not be available in all test configurations; swallow gracefully.
+            pass
 
         season.status = SeasonStatus.COMPLETE
         connection.execute(

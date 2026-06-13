@@ -1,0 +1,81 @@
+{
+  "category": "jury_finale",
+  "templates": [
+    {
+      "id": "finale_specific_unanimous",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["finale", "unanimous"],
+      "conditions": {
+        "is_unanimous": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "A unanimous verdict. {winner_name} wins the season with all {jury_size} jury votes, leaving {runner_up_name} without a single vote in their favor. The jury spoke with one voice."
+    },
+    {
+      "id": "finale_specific_close_vote",
+      "tier": "specific",
+      "priority": 91,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["finale", "close"],
+      "conditions": {
+        "is_unanimous": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{winner_name} wins {winner_votes} to {runner_up_votes} in a jury vote that was closer than the house expected. {runner_up_name} made a real case and nearly pulled it off."
+    },
+    {
+      "id": "finale_standard_winner_crowned",
+      "tier": "standard",
+      "priority": 70,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["finale"],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{winner_name} is the winner of the season, taking {winner_votes} jury votes to {runner_up_name}'s {runner_up_votes}. A long game, finally decided."
+    },
+    {
+      "id": "finale_standard_jury_speaks",
+      "tier": "standard",
+      "priority": 68,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["finale"],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The {jury_size} jurors have spoken. {winner_name} earns the win over {runner_up_name} by a margin of {winner_votes} to {runner_up_votes}. Every move, every deal, every vote has led to this moment."
+    },
+    {
+      "id": "finale_standard_runner_up",
+      "tier": "standard",
+      "priority": 66,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["finale"],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "After {jury_size} jury votes, {winner_name} takes the title. {runner_up_name} finishes as runner-up with {runner_up_votes} votes — so close, but not close enough."
+    },
+    {
+      "id": "finale_fallback_generic",
+      "tier": "fallback",
+      "priority": 20,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["finale", "fallback"],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{winner_name} wins the season. The jury awarded them the victory over {runner_up_name} by a vote of {winner_votes} to {runner_up_votes}."
+    }
+  ]
+}

@@ -52,6 +52,9 @@ _SHARED_CONDITION_KEYS: frozenset[str] = frozenset(
         "emotion_confidence",
         "emotion_momentum",
         "emotion_tone",
+        # Phase-2A: season-phase and house-size signals (computed once in generate_event_narrative)
+        "season_phase",
+        "house_size",
     }
 )
 
@@ -65,29 +68,115 @@ _SHARED_VARIABLE_KEYS: frozenset[str] = frozenset(
         "emotion_confidence",
         "emotion_momentum",
         "emotion_tone",
+        # Phase-2A: season-phase and house-size signals
+        "season_phase",
+        "house_size",
     }
 )
 
 # Per-category condition keys (category-specific only; shared keys are always allowed).
 _CATEGORY_CONDITION_KEYS: dict[str, frozenset[str]] = {
-    "competition": frozenset({"is_dominant", "is_moderate", "is_upset", "is_close_finish"}),
-    "nomination": frozenset({"nomination_style"}),
-    "eviction": frozenset({"vote_style"}),
+    "competition": frozenset(
+        {
+            "is_dominant",
+            "is_moderate",
+            "is_upset",
+            "is_close_finish",
+            # Phase-2A: archetype and threat-level signals for competition
+            "winner_archetype",
+            "runner_up_archetype",
+            "winner_threat_level",
+        }
+    ),
+    "nomination": frozenset(
+        {
+            "nomination_style",
+            # Phase-2A: archetype and threat-level signals for nomination
+            "hoh_archetype",
+            "nominee1_archetype",
+            "nominee2_archetype",
+            "hoh_threat_level",
+            # Phase-2A: nomination history signals
+            "is_repeat_nominee",
+            "times_nominated",
+        }
+    ),
+    "eviction": frozenset(
+        {
+            "vote_style",
+            # Phase-2A: archetype and threat-level signals for eviction
+            "evicted_archetype",
+            "evicted_threat_level",
+            # Phase-2A: nomination history signals
+            "is_repeat_nominee",
+            "times_nominated",
+        }
+    ),
     "social": frozenset({"event_subtype"}),
     "veto_ceremony": frozenset({"veto_used"}),
     "diary_room": frozenset({"archetype"}),
+    # Phase-2B: new categories
+    "betrayal": frozenset({"is_blindside"}),
+    "alliance": frozenset({"alliance_event"}),
+    "twist": frozenset({"twist_type"}),
+    "jury_finale": frozenset({"is_unanimous"}),
 }
 
 # Per-category variable names allowed in {placeholder} expressions.
 _CATEGORY_VARIABLE_KEYS: dict[str, frozenset[str]] = {
     "competition": frozenset(
-        {"winner_name", "runner_up_name", "winner_prob", "runner_up_prob", "comp_type", "category"}
+        {
+            "winner_name",
+            "runner_up_name",
+            "winner_prob",
+            "runner_up_prob",
+            "comp_type",
+            "category",
+            # Phase-2A: archetype and threat-level variables for competition
+            "winner_archetype",
+            "runner_up_archetype",
+            "winner_threat_level",
+        }
     ),
-    "nomination": frozenset({"hoh_name", "nominee1_name", "nominee2_name"}),
-    "eviction": frozenset({"evicted_name", "vote_count_for", "vote_count_against", "total_voters"}),
+    "nomination": frozenset(
+        {
+            "hoh_name",
+            "nominee1_name",
+            "nominee2_name",
+            # Phase-2A: archetype and threat-level variables for nomination
+            "hoh_archetype",
+            "nominee1_archetype",
+            "nominee2_archetype",
+            "hoh_threat_level",
+            # Phase-2A: nomination history variables
+            "is_repeat_nominee",
+            "times_nominated",
+        }
+    ),
+    "eviction": frozenset(
+        {
+            "evicted_name",
+            "vote_count_for",
+            "vote_count_against",
+            "total_voters",
+            # Phase-2A: archetype and threat-level variables for eviction
+            "evicted_archetype",
+            "evicted_threat_level",
+            # Phase-2A: nomination history variables
+            "is_repeat_nominee",
+            "times_nominated",
+        }
+    ),
     "social": frozenset({"name_a", "name_b"}),
     "veto_ceremony": frozenset({"veto_winner_name", "saved_name", "replacement_name"}),
     "diary_room": frozenset({"archetype", "name", "event_desc"}),
+    # Phase-2B: new categories
+    "betrayal": frozenset({"betrayer_name", "betrayed_name", "alliance_name", "is_blindside"}),
+    "alliance": frozenset({"member1_name", "member2_name", "alliance_name", "alliance_size", "alliance_event"}),
+    "twist": frozenset({"twist_type", "twist_label", "affected_name"}),
+    "jury_finale": frozenset(
+        {"winner_name", "runner_up_name", "winner_votes", "runner_up_votes", "jury_size", "is_unanimous"}
+    ),
 }
 
 
@@ -379,6 +468,15 @@ def category_for_event(event: Event) -> str:
         return "veto_ceremony"
     if event_type in {EventType.ARGUMENT.value, EventType.BONDING.value}:
         return "social"
+    # Phase-2B: new categories
+    if event_type == EventType.BETRAYAL.value:
+        return "betrayal"
+    if event_type in {EventType.ALLIANCE_FORMED.value, EventType.ALLIANCE_DISSOLVED.value, "alliance_exposed"}:
+        return "alliance"
+    if event_type == EventType.TWIST.value:
+        return "twist"
+    if event_type == EventType.FINALE.value:
+        return "jury_finale"
     return "social"
 
 
@@ -392,6 +490,137 @@ def _houseguest_name(houseguest_lookup: Mapping[int, Houseguest] | None, housegu
     return houseguest.name if houseguest is not None else f"HG {houseguest_id}"
 
 
+def _compute_season_phase(week_number: int, active_count: int) -> str:
+    """Derive season phase from week number and active-houseguest count.
+
+    Priority order (checked first-to-last so finale/late/jury override early/mid):
+      - week <= 1                         -> premiere
+      - active_count <= 3                 -> finale   (very few left, end-game voting)
+      - active_count <= 5                 -> late      (approaching F3/F4 territory)
+      - active_count <= 9                 -> jury      (jury has begun, mid-double-digit house)
+      - week <= 3                         -> early     (opening weeks, house still large)
+      - else                              -> mid       (bulk of the season)
+    """
+    if week_number <= 1:
+        return "premiere"
+    if active_count <= 3:
+        return "finale"
+    if active_count <= 5:
+        return "late"
+    if active_count <= 9:
+        return "jury"
+    if week_number <= 3:
+        return "early"
+    return "mid"
+
+
+def _compute_threat_level(threat_heat: float) -> str:
+    """Map a 0-100 threat_heat float to a low/medium/high string.
+
+    Thresholds (based on the THREAT_HEAT_MIN=0 / THREAT_HEAT_MAX=100 scale):
+      heat < 33  -> low
+      heat < 66  -> medium
+      else       -> high
+    """
+    if threat_heat < 33.0:
+        return "low"
+    if threat_heat < 66.0:
+        return "medium"
+    return "high"
+
+
+def _houseguest_archetype(
+    houseguest_lookup: Mapping[int, Houseguest] | None,
+    houseguest_id: int | None,
+) -> str:
+    """Resolve one houseguest archetype (lowercased) for condition/variable use.
+
+    Returns 'unknown' when the houseguest cannot be found so callers never crash.
+    """
+    if houseguest_id is None or houseguest_lookup is None:
+        return "unknown"
+    houseguest = houseguest_lookup.get(houseguest_id)
+    if houseguest is None:
+        return "unknown"
+    return houseguest.archetype.lower().strip() or "unknown"
+
+
+def _houseguest_threat_level(
+    houseguest_lookup: Mapping[int, Houseguest] | None,
+    houseguest_id: int | None,
+) -> str:
+    """Resolve threat level for one houseguest from the in-memory lookup.
+
+    Reads threat_heat directly from the Houseguest model (already live in memory
+    after weekly heat updates).  Falls back to 'medium' if not resolvable.
+    """
+    if houseguest_id is None or houseguest_lookup is None:
+        return "medium"
+    houseguest = houseguest_lookup.get(houseguest_id)
+    if houseguest is None:
+        return "medium"
+    return _compute_threat_level(houseguest.threat_heat)
+
+
+def _query_active_count(connection: sqlite3.Connection | None, season_id: int) -> int:
+    """Return the number of active houseguests for a season via DB query.
+
+    Returns 0 when no connection is available (caller should handle the fallback).
+    """
+    if connection is None:
+        return 0
+    row = connection.execute(
+        "SELECT COUNT(*) AS cnt FROM houseguests WHERE season_id = ? AND status = 'active';",
+        (season_id,),
+    ).fetchone()
+    if row is None:
+        return 0
+    return int(row["cnt"] if hasattr(row, "__getitem__") else row[0])
+
+
+def _query_nomination_history(
+    connection: sqlite3.Connection | None,
+    houseguest_id: int | None,
+    season_id: int,
+) -> tuple[bool, int]:
+    """Return (is_repeat_nominee, times_nominated) for a houseguest in this season.
+
+    Counts prior nomination events in which this houseguest appears as nominee_1_id
+    or nominee_2_id, or is included in nominee_ids JSON array.  Returns (False, 0) if
+    the connection is unavailable or houseguest_id is None — callers treat it as no
+    prior nominations rather than crashing.
+    """
+    if connection is None or houseguest_id is None:
+        return False, 0
+    try:
+        # Count events of type 'nomination' where this houseguest was a nominee.
+        # The sim stores nominees in event.data; we check the two scalar columns
+        # first (nominee_1_id, nominee_2_id) as they are reliable FK-style refs.
+        rows = connection.execute(
+            """
+            SELECT COUNT(*) AS cnt
+            FROM events
+            WHERE season_id = ?
+              AND event_type = 'nomination'
+              AND (
+                  json_extract(data, '$.nominee_1_id') = ?
+                  OR json_extract(data, '$.nominee_2_id') = ?
+                  OR EXISTS (
+                      SELECT 1
+                      FROM json_each(json_extract(data, '$.nominee_ids'))
+                      WHERE value = ?
+                  )
+              );
+            """,
+            (season_id, houseguest_id, houseguest_id, houseguest_id),
+        ).fetchone()
+        count = int(rows["cnt"] if hasattr(rows, "__getitem__") else rows[0])
+    except Exception:  # noqa: BLE001
+        # Swallow any DB/JSON errors: nomination history is best-effort.
+        return False, 0
+    return count > 1, count
+
+
 def _competition_context(
     event: Event,
     houseguest_lookup: Mapping[int, Houseguest] | None,
@@ -401,19 +630,32 @@ def _competition_context(
     runner_up_probability = float(event.data.get("runner_up_probability", 0.0))
     winner_pct = round(winner_probability * 100.0, 1)
     runner_up_pct = round(runner_up_probability * 100.0, 1)
+    winner_id = event.data.get("winner_id")
+    runner_up_id = event.data.get("runner_up_id")
+    winner_arch = _houseguest_archetype(houseguest_lookup, winner_id)
+    runner_up_arch = _houseguest_archetype(houseguest_lookup, runner_up_id)
+    winner_threat = _houseguest_threat_level(houseguest_lookup, winner_id)
     conditions = {
         "is_dominant": winner_pct > 50.0,
         "is_moderate": 25.0 <= winner_pct <= 50.0,
         "is_upset": winner_pct < 15.0,
         "is_close_finish": abs(winner_probability - runner_up_probability) <= 0.05,
+        # Phase-2A: archetype and threat-level signals
+        "winner_archetype": winner_arch,
+        "runner_up_archetype": runner_up_arch,
+        "winner_threat_level": winner_threat,
     }
     variables = {
-        "winner_name": _houseguest_name(houseguest_lookup, event.data.get("winner_id")),
-        "runner_up_name": _houseguest_name(houseguest_lookup, event.data.get("runner_up_id")),
+        "winner_name": _houseguest_name(houseguest_lookup, winner_id),
+        "runner_up_name": _houseguest_name(houseguest_lookup, runner_up_id),
         "winner_prob": winner_pct,
         "runner_up_prob": runner_up_pct,
         "comp_type": str(event.data.get("comp_type", "competition")).upper(),
         "category": str(event.data.get("category", "unknown")),
+        # Phase-2A: archetype and threat-level variables
+        "winner_archetype": winner_arch,
+        "runner_up_archetype": runner_up_arch,
+        "winner_threat_level": winner_threat,
     }
     return conditions, variables
 
@@ -421,16 +663,44 @@ def _competition_context(
 def _nomination_context(
     event: Event,
     houseguest_lookup: Mapping[int, Houseguest] | None,
+    connection: sqlite3.Connection | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Return condition + variable maps for nomination narratives."""
     nominee_ids = list(event.data.get("nominee_ids", []))
     if not nominee_ids:
         nominee_ids = [event.data.get("nominee_1_id"), event.data.get("nominee_2_id")]
-    conditions = {"nomination_style": str(event.data.get("nomination_style", "strategic")).lower()}
+    hoh_id = event.data.get("hoh_id")
+    nom1_id = nominee_ids[0] if len(nominee_ids) > 0 else None
+    nom2_id = nominee_ids[1] if len(nominee_ids) > 1 else None
+    hoh_arch = _houseguest_archetype(houseguest_lookup, hoh_id)
+    nom1_arch = _houseguest_archetype(houseguest_lookup, nom1_id)
+    nom2_arch = _houseguest_archetype(houseguest_lookup, nom2_id)
+    hoh_threat = _houseguest_threat_level(houseguest_lookup, hoh_id)
+    # Phase-2A: nomination history for primary nominee (nominee1)
+    is_repeat, times_nom = _query_nomination_history(connection, nom1_id, event.season_id)
+    conditions = {
+        "nomination_style": str(event.data.get("nomination_style", "strategic")).lower(),
+        # Phase-2A: archetype and threat-level signals
+        "hoh_archetype": hoh_arch,
+        "nominee1_archetype": nom1_arch,
+        "nominee2_archetype": nom2_arch,
+        "hoh_threat_level": hoh_threat,
+        # Phase-2A: nomination history signals
+        "is_repeat_nominee": is_repeat,
+        "times_nominated": times_nom,
+    }
     variables = {
-        "hoh_name": _houseguest_name(houseguest_lookup, event.data.get("hoh_id")),
-        "nominee1_name": _houseguest_name(houseguest_lookup, nominee_ids[0] if len(nominee_ids) > 0 else None),
-        "nominee2_name": _houseguest_name(houseguest_lookup, nominee_ids[1] if len(nominee_ids) > 1 else None),
+        "hoh_name": _houseguest_name(houseguest_lookup, hoh_id),
+        "nominee1_name": _houseguest_name(houseguest_lookup, nom1_id),
+        "nominee2_name": _houseguest_name(houseguest_lookup, nom2_id),
+        # Phase-2A: archetype and threat-level variables
+        "hoh_archetype": hoh_arch,
+        "nominee1_archetype": nom1_arch,
+        "nominee2_archetype": nom2_arch,
+        "hoh_threat_level": hoh_threat,
+        # Phase-2A: nomination history variables
+        "is_repeat_nominee": is_repeat,
+        "times_nominated": times_nom,
     }
     return conditions, variables
 
@@ -438,6 +708,7 @@ def _nomination_context(
 def _eviction_context(
     event: Event,
     houseguest_lookup: Mapping[int, Houseguest] | None,
+    connection: sqlite3.Connection | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Return condition + variable maps for eviction narratives."""
     tally = event.data.get("vote_tally", {})
@@ -458,12 +729,30 @@ def _eviction_context(
     elif vote_count_for - vote_count_against >= 3:
         vote_style = "landslide"
 
-    conditions = {"vote_style": vote_style}
+    evicted_arch = _houseguest_archetype(houseguest_lookup, evicted_id)
+    evicted_threat = _houseguest_threat_level(houseguest_lookup, evicted_id)
+    # Phase-2A: nomination history for the evicted houseguest
+    is_repeat, times_nom = _query_nomination_history(connection, evicted_id, event.season_id)
+    conditions = {
+        "vote_style": vote_style,
+        # Phase-2A: archetype and threat-level signals
+        "evicted_archetype": evicted_arch,
+        "evicted_threat_level": evicted_threat,
+        # Phase-2A: nomination history signals
+        "is_repeat_nominee": is_repeat,
+        "times_nominated": times_nom,
+    }
     variables = {
         "evicted_name": _houseguest_name(houseguest_lookup, evicted_id),
         "vote_count_for": vote_count_for,
         "vote_count_against": vote_count_against,
         "total_voters": total_voters,
+        # Phase-2A: archetype and threat-level variables
+        "evicted_archetype": evicted_arch,
+        "evicted_threat_level": evicted_threat,
+        # Phase-2A: nomination history variables
+        "is_repeat_nominee": is_repeat,
+        "times_nominated": times_nom,
     }
     return conditions, variables
 
@@ -507,21 +796,152 @@ def _veto_context(
     return conditions, variables
 
 
+_TWIST_LABELS: dict[str, str] = {
+    "battle_back": "Battle Back",
+    "double_eviction": "Double Eviction",
+    "hacker": "Hacker Power",
+    "pandoras_box": "Pandora's Box",
+    "secret_power": "Secret Power",
+}
+
+
+def _betrayal_context(
+    event: Event,
+    houseguest_lookup: Mapping[int, Houseguest] | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return condition + variable maps for betrayal narratives."""
+    involved = list(event.involved_houseguests)
+    betrayer_id = involved[0] if len(involved) > 0 else event.data.get("betrayer_id")
+    betrayed_id = involved[1] if len(involved) > 1 else event.data.get("betrayed_id")
+    is_blindside = bool(event.data.get("is_blindside", False))
+    alliance_name = str(event.data.get("alliance_name", "")) or str(event.data.get("name", ""))
+    conditions = {"is_blindside": is_blindside}
+    variables = {
+        "betrayer_name": _houseguest_name(houseguest_lookup, betrayer_id),
+        "betrayed_name": _houseguest_name(houseguest_lookup, betrayed_id),
+        "alliance_name": alliance_name or "their alliance",
+        "is_blindside": is_blindside,
+    }
+    return conditions, variables
+
+
+def _alliance_context(
+    event: Event,
+    houseguest_lookup: Mapping[int, Houseguest] | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return condition + variable maps for alliance narratives."""
+    # _raw_event_type is injected by _emit_dramatic_narrative when alliance_exposed
+    # events are reconstructed (since "alliance_exposed" is not in the EventType enum).
+    raw_override = str(event.data.get("_raw_event_type", "")).strip()
+    event_type = raw_override if raw_override else _event_type_value(event)
+    if event_type == EventType.ALLIANCE_FORMED.value:
+        alliance_event = "formed"
+    elif event_type == EventType.ALLIANCE_DISSOLVED.value:
+        alliance_event = "dissolved"
+    elif event_type == "alliance_exposed":
+        alliance_event = "exposed"
+    else:
+        alliance_event = "exposed"
+
+    involved = list(event.involved_houseguests)
+    member_ids_from_data = list(event.data.get("member_ids", []))
+    all_member_ids = member_ids_from_data or involved
+    member1_id = all_member_ids[0] if len(all_member_ids) > 0 else None
+    member2_id = all_member_ids[1] if len(all_member_ids) > 1 else None
+    alliance_size = len(all_member_ids)
+
+    # Try to resolve alliance name from data
+    alliance_name = str(event.data.get("alliance_name", ""))
+    if not alliance_name:
+        # Try to look it up from description: "Alliance formed: <name>"
+        desc = event.description or ""
+        for prefix in ("Alliance formed: ", "Alliance exposed: ", "Alliance dissolved: "):
+            if desc.startswith(prefix):
+                alliance_name = desc[len(prefix):]
+                break
+
+    conditions = {"alliance_event": alliance_event}
+    variables = {
+        "member1_name": _houseguest_name(houseguest_lookup, member1_id),
+        "member2_name": _houseguest_name(houseguest_lookup, member2_id),
+        "alliance_name": alliance_name or "the alliance",
+        "alliance_size": alliance_size,
+        "alliance_event": alliance_event,
+    }
+    return conditions, variables
+
+
+def _twist_context(
+    event: Event,
+    houseguest_lookup: Mapping[int, Houseguest] | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return condition + variable maps for twist narratives."""
+    twist_type = str(event.data.get("twist_type", "unknown"))
+    twist_label = _TWIST_LABELS.get(twist_type, twist_type.replace("_", " ").title())
+    involved = list(event.involved_houseguests)
+    affected_id = (
+        event.data.get("winner_id")
+        or event.data.get("holder_id")
+        or event.data.get("reentered_houseguest_id")
+        or (involved[0] if involved else None)
+    )
+    conditions = {"twist_type": twist_type}
+    variables = {
+        "twist_type": twist_type,
+        "twist_label": twist_label,
+        "affected_name": _houseguest_name(houseguest_lookup, affected_id),
+    }
+    return conditions, variables
+
+
+def _jury_finale_context(
+    event: Event,
+    houseguest_lookup: Mapping[int, Houseguest] | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return condition + variable maps for jury_finale narratives."""
+    winner_id = event.data.get("winner_id")
+    runner_up_id = event.data.get("runner_up_id")
+    winner_votes = int(event.data.get("winner_votes", 0))
+    runner_up_votes = int(event.data.get("runner_up_votes", 0))
+    jury_size = int(event.data.get("jury_size", winner_votes + runner_up_votes))
+    is_unanimous = bool(event.data.get("is_unanimous", runner_up_votes == 0))
+    conditions = {"is_unanimous": is_unanimous}
+    variables = {
+        "winner_name": _houseguest_name(houseguest_lookup, winner_id),
+        "runner_up_name": _houseguest_name(houseguest_lookup, runner_up_id),
+        "winner_votes": winner_votes,
+        "runner_up_votes": runner_up_votes,
+        "jury_size": jury_size,
+        "is_unanimous": is_unanimous,
+    }
+    return conditions, variables
+
+
 def _event_context(
     event: Event,
     *,
     houseguest_lookup: Mapping[int, Houseguest] | None = None,
+    connection: sqlite3.Connection | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Build event condition + variable context maps."""
     category = category_for_event(event)
     if category == "competition":
         return _competition_context(event, houseguest_lookup)
     if category == "nomination":
-        return _nomination_context(event, houseguest_lookup)
+        return _nomination_context(event, houseguest_lookup, connection=connection)
     if category == "eviction":
-        return _eviction_context(event, houseguest_lookup)
+        return _eviction_context(event, houseguest_lookup, connection=connection)
     if category == "veto_ceremony":
         return _veto_context(event, houseguest_lookup)
+    # Phase-2B: new categories
+    if category == "betrayal":
+        return _betrayal_context(event, houseguest_lookup)
+    if category == "alliance":
+        return _alliance_context(event, houseguest_lookup)
+    if category == "twist":
+        return _twist_context(event, houseguest_lookup)
+    if category == "jury_finale":
+        return _jury_finale_context(event, houseguest_lookup)
     return _social_context(event, houseguest_lookup)
 
 
@@ -663,20 +1083,13 @@ def _insert_narrative_log(
 
 
 def reset_season_template_state(season_id: int) -> None:
-    """Clear per-season template usage and cooldown state for one season.
-
-    Call this at season creation/start so a new season always begins with
-    a clean slate.  Without this, templates used in a previous season would
-    carry stale freshness-penalty and cooldown data into the new one.
-    """
+    """Clear per-season template usage and cooldown state for one season."""
     keys_to_remove = [key for key in _SEASON_TEMPLATE_USAGE if key[0] == season_id]
     for key in keys_to_remove:
         del _SEASON_TEMPLATE_USAGE[key]
-
     cooldown_keys = [key for key in _COOLDOWN_TRACKER if key[0] == season_id]
     for key in cooldown_keys:
         del _COOLDOWN_TRACKER[key]
-
     tag_keys = [key for key in _TAG_COOLDOWN_TRACKER if key[0] == season_id]
     for key in tag_keys:
         del _TAG_COOLDOWN_TRACKER[key]
@@ -690,41 +1103,36 @@ def generate_event_narrative(
     rng: Random,
     persist: bool = True,
 ) -> EventNarrativeResult:
-    """Generate one event commentary line through the rule-based engine.
-
-    Validation runs once at library load time (see load_event_template_library).
-    It is not repeated here so the hot path stays fast at any library size.
-    """
+    """Generate one event commentary line through the rule-based engine."""
     template_library = load_event_template_library()
-
     category = category_for_event(event)
     templates = template_library.get(category, [])
     if not templates:
         raise ValueError(f"No event templates configured for category '{category}'.")
-
-    conditions, variables = _event_context(event, houseguest_lookup=houseguest_lookup)
+    conditions, variables = _event_context(event, houseguest_lookup=houseguest_lookup, connection=connection)
     continuity = build_continuity_context(event, connection=connection, houseguest_lookup=houseguest_lookup)
     emotional_state = derive_emotional_state(event)
+    current_week = _resolve_week_number(event, connection)
+    active_count = _query_active_count(connection, event.season_id)
+    season_phase = _compute_season_phase(current_week, active_count)
+    shared_signals: dict[str, Any] = {"season_phase": season_phase, "house_size": active_count}
     merged_context: dict[str, Any] = {}
     merged_context.update(conditions)
     merged_context.update(variables)
     merged_context.update(continuity)
     merged_context.update(emotional_state)
-
+    merged_context.update(shared_signals)
     selected = _select_template(
         season_id=event.season_id,
-        current_week=_resolve_week_number(event, connection),
+        current_week=current_week,
         templates=templates,
         context=merged_context,
         rng=rng,
     )
-
     continuity_resolved = resolve_continuity_placeholders(str(selected.get("text", "")), continuity)
     text = _render_template(continuity_resolved, merged_context)
-
     state_changes = extract_state_changes(selected)
     ripple_payload = build_ripple_payload(state_changes)
-
     if persist and connection is not None:
         _insert_narrative_log(
             connection=connection,
@@ -735,7 +1143,6 @@ def generate_event_narrative(
             content=text,
             source="template",
         )
-
     return EventNarrativeResult(
         text=text,
         template_id=str(selected.get("id", "")),
@@ -755,17 +1162,11 @@ def generate_diary_confessional(
     rng: Random,
     persist: bool = True,
 ) -> EventNarrativeResult:
-    """Generate one diary-room line through the rule-based engine.
-
-    Validation runs once at library load time (see load_event_template_library).
-    It is not repeated here so the hot path stays fast at any library size.
-    """
+    """Generate one diary-room line through the rule-based engine."""
     template_library = load_event_template_library()
-
     templates = template_library.get("diary_room", [])
     if not templates:
         raise ValueError("No event templates configured for category 'diary_room'.")
-
     continuity = build_continuity_context(event, connection=connection, houseguest_lookup={houseguest.id: houseguest})
     emotional_state = derive_emotional_state(event)
     context: dict[str, Any] = {
@@ -775,7 +1176,6 @@ def generate_diary_confessional(
     }
     context.update(continuity)
     context.update(emotional_state)
-
     selected = _select_template(
         season_id=event.season_id,
         current_week=_resolve_week_number(event, connection),
@@ -785,10 +1185,8 @@ def generate_diary_confessional(
     )
     continuity_resolved = resolve_continuity_placeholders(str(selected.get("text", "")), continuity)
     text = _render_template(continuity_resolved, context)
-
     state_changes = extract_state_changes(selected)
     ripple_payload = build_ripple_payload(state_changes)
-
     if persist and connection is not None:
         _insert_narrative_log(
             connection=connection,
@@ -799,7 +1197,6 @@ def generate_diary_confessional(
             content=text,
             source="template",
         )
-
     return EventNarrativeResult(
         text=text,
         template_id=str(selected.get("id", "")),

@@ -1,0 +1,83 @@
+{
+  "category": "betrayal",
+  "templates": [
+    {
+      "id": "betrayal_specific_blindside",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["betrayal", "blindside"],
+      "conditions": {
+        "is_blindside": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Nobody saw it coming. {betrayer_name} pulled the trigger on {betrayed_name} in a move so clean it left the house in stunned silence. That is what a true blindside looks like."
+    },
+    {
+      "id": "betrayal_specific_blindside_alliance",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["betrayal", "blindside", "alliance_drama"],
+      "conditions": {
+        "is_blindside": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{betrayer_name} just torched {alliance_name} in the most dramatic way possible. {betrayed_name} never had a clue it was coming."
+    },
+    {
+      "id": "betrayal_standard_open",
+      "tier": "standard",
+      "priority": 70,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": ["betrayal"],
+      "conditions": {
+        "is_blindside": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The signs were there, but {betrayed_name} could not act fast enough. {betrayer_name} made the cut and walked away from {alliance_name} without looking back."
+    },
+    {
+      "id": "betrayal_standard_fracture",
+      "tier": "standard",
+      "priority": 68,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": ["betrayal", "fracture"],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Cracks that had been forming for weeks finally gave way. {betrayer_name} stepped away from {betrayed_name} and the loyalty they once shared is now rubble."
+    },
+    {
+      "id": "betrayal_standard_calculated",
+      "tier": "standard",
+      "priority": 66,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": ["betrayal"],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "It was a calculated cut. {betrayer_name} determined that keeping {betrayed_name} around no longer served the game plan, and acted accordingly."
+    },
+    {
+      "id": "betrayal_fallback_generic",
+      "tier": "fallback",
+      "priority": 20,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["betrayal", "fallback"],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Loyalty took a hit today. {betrayer_name} made a move against {betrayed_name} that will not be forgotten."
+    }
+  ]
+}

@@ -24,6 +24,7 @@ class EventType(str, Enum):
     DIARY_ROOM = "diary_room"
     TWIST = "twist"
     HAVE_NOT_SELECTION = "have_not_selection"
+    FINALE = "finale"
 
 
 class Event(BaseModel):
@@ -41,4 +42,4 @@ class Event(BaseModel):
 
     def involves_houseguest(self, houseguest_id: int) -> bool:
         """Return True when a houseguest is involved in the event."""
-        return houseguest_id in self.involved_houseguests
+        return houseguest_id in self

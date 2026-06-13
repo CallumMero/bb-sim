@@ -205,6 +205,152 @@ def _emit_social_narrative(
         )
 
 
+# Event types narrated by the dramatic sweep.
+# "alliance_exposed" is intentionally excluded: it is internal churn and floods
+# the recap feed (~96 events in an 8-houseguest season).  Betrayal and twist are
+# always narrated.  Alliance_formed / alliance_dissolved are narrated selectively
+# (see _emit_dramatic_narrative for the member-count + per-week cap logic).
+_NARRATE_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        EventType.BETRAYAL.value,
+        EventType.ALLIANCE_FORMED.value,
+        EventType.ALLIANCE_DISSOLVED.value,
+        EventType.TWIST.value,
+    }
+)
+
+# Alliance events with fewer than this many members are skipped (not dramatic
+# enough to surface in the per-week recap).
+_ALLIANCE_NARRATE_MIN_MEMBERS: int = 3
+
+# At most this many alliance-type narrative lines are emitted per week.
+# Betrayal and twist do NOT count against this cap.
+_ALLIANCE_NARRATE_CAP_PER_WEEK: int = 2
+
+# Alliance event types — used to gate the per-week cap logic.
+_ALLIANCE_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        EventType.ALLIANCE_FORMED.value,
+        EventType.ALLIANCE_DISSOLVED.value,
+    }
+)
+
+
+def _emit_dramatic_narrative(
+    *,
+    season_id: int,
+    week_id: int,
+    week_number: int,
+    houseguest_lookup: Mapping[int, Houseguest],
+    connection: sqlite3.Connection,
+) -> None:
+    """Narrate betrayal/alliance/twist events created during this week.
+
+    These events are inserted as side-effects deep inside alliances.py and
+    the twist modules, not returned to the weekly loop's event list.  This
+    post-step sweep queries for any un-narrated events of those types that
+    belong to the current week OR that have week_id=NULL for this season
+    (alliance/betrayal events are written with week_id=None by alliances.py).
+
+    Selectivity rules (senior's decision):
+    - BETRAYAL: always narrate (rare, high drama).
+    - TWIST: always narrate.
+    - alliance_exposed: never narrate — excluded from _NARRATE_EVENT_TYPES.
+    - ALLIANCE_FORMED / ALLIANCE_DISSOLVED: narrate only if member count >= 3,
+      and cap total alliance narrations at _ALLIANCE_NARRATE_CAP_PER_WEEK per
+      week.  Events with the most members are preferred (sorted desc by size).
+
+    It mirrors the _emit_social_narrative isolation pattern: no gameplay RNG
+    is touched, no callback payloads are changed, state_changes in those
+    templates are [] by contract.
+    """
+    try:
+        type_placeholders = ", ".join("?" for _ in _NARRATE_EVENT_TYPES)
+        rows = connection.execute(
+            """
+            SELECT e.id, e.season_id, e.week_id, e.day_number, e.event_type,
+                   e.description, e.involved_houseguests_json, e.data_json
+            FROM events e
+            WHERE (e.week_id = ? OR (e.week_id IS NULL AND e.season_id = ?))
+              AND e.event_type IN ({placeholders})
+              AND NOT EXISTS (
+                  SELECT 1 FROM narrative_log nl WHERE nl.event_id = e.id
+              )
+            ORDER BY e.id ASC;
+            """.format(placeholders=type_placeholders),
+            (week_id, season_id, *list(_NARRATE_EVENT_TYPES)),
+        ).fetchall()
+    except Exception:  # noqa: BLE001
+        return
+
+    # --- selectivity: separate alliance rows from always-narrate rows ----------
+    # Alliance rows are sorted by member count descending so the largest /
+    # most significant alliances are narrated first when the cap is reached.
+    always_rows = []
+    alliance_rows = []
+    for row in rows:
+        if str(row["event_type"]) in _ALLIANCE_EVENT_TYPES:
+            alliance_rows.append(row)
+        else:
+            always_rows.append(row)
+
+    def _member_count(row: Any) -> int:
+        """Return member count from data_json or involved_houseguests_json."""
+        try:
+            data = json.loads(row["data_json"] or "{}")
+            member_ids = data.get("member_ids")
+            if member_ids:
+                return len(member_ids)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            involved = json.loads(row["involved_houseguests_json"] or "[]")
+            return len(involved)
+        except Exception:  # noqa: BLE001
+            return 0
+
+    # Filter to "major" alliances (>= min members), then take the top-N by size.
+    major_alliance_rows = [r for r in alliance_rows if _member_count(r) >= _ALLIANCE_NARRATE_MIN_MEMBERS]
+    major_alliance_rows.sort(key=_member_count, reverse=True)
+    capped_alliance_rows = major_alliance_rows[:_ALLIANCE_NARRATE_CAP_PER_WEEK]
+
+    rows_to_narrate = always_rows + capped_alliance_rows
+
+    for row in rows_to_narrate:
+        try:
+            involved_raw = row["involved_houseguests_json"] or "[]"
+            data_raw = row["data_json"] or "{}"
+            involved_ids = json.loads(involved_raw) if isinstance(involved_raw, str) else []
+            data_dict = json.loads(data_raw) if isinstance(data_raw, str) else {}
+            event_type_str = str(row["event_type"])
+            mapped_event_type = EventType(event_type_str)
+
+            event_obj = Event(
+                id=int(row["id"]),
+                season_id=int(row["season_id"]),
+                week_id=int(row["week_id"]) if row["week_id"] is not None else None,
+                day_number=int(row["day_number"]),
+                event_type=mapped_event_type,
+                description=str(row["description"]),
+                involved_houseguests=[int(i) for i in involved_ids],
+                data=data_dict,
+            )
+            generate_narrative(
+                event=event_obj,
+                houseguest_lookup=houseguest_lookup,
+                connection=connection,
+                rng=_narrative_rng(
+                    season_id=season_id,
+                    week_number=week_number,
+                    event_id=event_obj.id,
+                    channel=9,
+                ),
+            )
+        except Exception:  # noqa: BLE001
+            # Individual narrative failures must never abort the weekly loop.
+            continue
+
+
 def _get_outgoing_hoh_id(connection: sqlite3.Connection, season_id: int, week_number: int) -> int | None:
     """Return previous week's HoH for outgoing-HoH ineligibility."""
     row = connection.execute(
@@ -1107,6 +1253,16 @@ def run_week(
     week.status = WeekStatus.COMPLETE
     _persist_week_state(connection, week)
     week.events = events
+
+    # Phase-2B: narrate betrayal/alliance/twist events created during this week.
+    _emit_dramatic_narrative(
+        season_id=season.id,
+        week_id=week.id,
+        week_number=week_number,
+        houseguest_lookup=houseguest_lookup,
+        connection=connection,
+    )
+
     if event_callback is not None:
         event_callback(
             "week_complete",

@@ -50,6 +50,42 @@
       "text": "{winner_name} controls the {comp_type} {category} comp from start to finish, converting a {winner_prob}% edge into a statement win over {runner_up_name}."
     },
     {
+      "id": "comp_specific_feared_player_flexes",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 2,
+      "tags": [
+        "competition",
+        "dominant",
+        "high_threat"
+      ],
+      "conditions": {
+        "is_dominant": true,
+        "winner_threat_level": {"eq": "high"}
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Nobody wanted to see it, but here it is: {winner_name} — already the house's biggest target — dominates the {comp_type} {category} comp at {winner_prob}% odds and leaves {runner_up_name} powerless. The {winner_archetype} just made the case for evicting them even stronger."
+    },
+    {
+      "id": "comp_specific_finale_endgame",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "finale"
+      ],
+      "conditions": {
+        "season_phase": {"eq": "finale"}
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "With only {house_size} players remaining, every point is a lifeline. {winner_name} outcompetes {runner_up_name} in the {comp_type} {category} competition — and in a house this small, that win could decide everything."
+    },
+    {
       "id": "comp_standard_close_finish",
       "tier": "standard",
       "priority": 70,

@@ -2,6 +2,48 @@
   "category": "eviction",
   "templates": [
     {
+      "id": "evict_specific_jury_blindside",
+      "tier": "specific",
+      "priority": 96,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": [
+        "eviction",
+        "blindside",
+        "jury"
+      ],
+      "conditions": {
+        "season_phase": {"eq": "jury"},
+        "vote_style": {"eq": "blindside"}
+      },
+      "continuity_refs": [],
+      "state_changes": [
+        {
+          "type": "jury_bitterness_shift",
+          "scope": "jury",
+          "magnitude": 3.5
+        }
+      ],
+      "text": "Jury stage, and somebody just torched a jury vote. {evicted_name} walks out blindsided — {vote_count_for} to {vote_count_against} — and the look on their face says they will not forget it come finale night."
+    },
+    {
+      "id": "evict_specific_high_threat_evicted",
+      "tier": "specific",
+      "priority": 93,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": [
+        "eviction",
+        "big_move"
+      ],
+      "conditions": {
+        "evicted_threat_level": {"eq": "high"}
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The house finally pulled the trigger. {evicted_name} — the {evicted_archetype} everyone feared — is evicted {vote_count_for}-{vote_count_against}. It took {times_nominated} nomination(s) to get here, but the biggest threat in the game is done."
+    },
+    {
       "id": "evict_specific_blindside",
       "tier": "specific",
       "priority": 95,

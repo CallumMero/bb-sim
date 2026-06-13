@@ -1,0 +1,87 @@
+{
+  "category": "twist",
+  "templates": [
+    {
+      "id": "twist_specific_battle_back",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 3,
+      "tags": ["twist", "battle_back"],
+      "conditions": {
+        "twist_type": "battle_back"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The game just got a lot more complicated. The Battle Back competition sends {affected_name} back into the house, and the players who thought they were rid of a threat now have to deal with them all over again."
+    },
+    {
+      "id": "twist_specific_double_eviction",
+      "tier": "specific",
+      "priority": 91,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["twist", "double_eviction"],
+      "conditions": {
+        "twist_type": "double_eviction"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Double Eviction Night. The house barely has time to breathe before a second eviction vote is called. Everything players planned for this week has to happen twice as fast."
+    },
+    {
+      "id": "twist_specific_hacker",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["twist", "hacker"],
+      "conditions": {
+        "twist_type": "hacker"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "A Hacker is loose in the house. {affected_name} now holds the power to alter nominations or cancel a vote, and nobody knows who it is. Paranoia spreads fast."
+    },
+    {
+      "id": "twist_specific_pandoras_box",
+      "tier": "specific",
+      "priority": 89,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["twist", "pandoras_box"],
+      "conditions": {
+        "twist_type": "pandoras_box"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Pandora's Box has been opened. Whatever was inside has consequences for the entire house, and not all of them are going to be pleasant."
+    },
+    {
+      "id": "twist_specific_secret_power",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["twist", "secret_power"],
+      "conditions": {
+        "twist_type": "secret_power"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Someone in the house is holding a Secret Power. {affected_name} has been quietly carrying a card nobody else knows about, and the clock on using it is ticking."
+    },
+    {
+      "id": "twist_fallback_generic",
+      "tier": "fallback",
+      "priority": 20,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["twist", "fallback"],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "A {twist_label} twist has hit the house, affecting {affected_name}. The rules of the game have shifted, and the players are scrambling to adjust."
+    }
+  ]
+}

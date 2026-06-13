@@ -1,0 +1,87 @@
+{
+  "category": "alliance",
+  "templates": [
+    {
+      "id": "alliance_specific_formed",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["alliance", "formed"],
+      "conditions": {
+        "alliance_event": "formed"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "A new power bloc takes shape. {member1_name} and {member2_name} are the first names behind {alliance_name}, a {alliance_size}-person alliance now quietly operating inside the house."
+    },
+    {
+      "id": "alliance_specific_exposed",
+      "tier": "specific",
+      "priority": 91,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["alliance", "exposed"],
+      "conditions": {
+        "alliance_event": "exposed"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The secret is out. {alliance_name} has been blown wide open, and the rest of the house now knows that {member1_name} and {member2_name} were working together. The power dynamic just shifted."
+    },
+    {
+      "id": "alliance_specific_dissolved",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["alliance", "dissolved"],
+      "conditions": {
+        "alliance_event": "dissolved"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{alliance_name} is officially done. The {alliance_size}-person group that once included {member1_name} and {member2_name} has collapsed under its own weight."
+    },
+    {
+      "id": "alliance_standard_formed_quiet",
+      "tier": "standard",
+      "priority": 70,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": ["alliance", "formed"],
+      "conditions": {
+        "alliance_event": "formed"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{member1_name} and {member2_name} have aligned. {alliance_name} is now in play with {alliance_size} members moving together."
+    },
+    {
+      "id": "alliance_standard_dissolved_quiet",
+      "tier": "standard",
+      "priority": 68,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": ["alliance", "dissolved"],
+      "conditions": {
+        "alliance_event": "dissolved"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The numbers are not there anymore. {alliance_name} dissolves quietly, leaving {member1_name} and {member2_name} to navigate the game on their own terms."
+    },
+    {
+      "id": "alliance_fallback_generic",
+      "tier": "fallback",
+      "priority": 20,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["alliance", "fallback"],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "An alliance move has shifted the house. {member1_name} and {member2_name} are at the center of it."
+    }
+  ]
+}

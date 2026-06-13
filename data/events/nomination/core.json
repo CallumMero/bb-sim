@@ -2,28 +2,39 @@
   "category": "nomination",
   "templates": [
     {
+      "id": "nom_specific_strategist_hoh",
+      "tier": "specific",
+      "priority": 91,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["nomination", "strategic", "archetype_driven"],
+      "conditions": {"hoh_archetype": {"eq": "strategist"}},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "A Strategist at the helm means nothing is accidental. {hoh_name} places {nominee1_name} and {nominee2_name} on the block with surgical precision."
+    },
+    {
+      "id": "nom_specific_repeat_nominee",
+      "tier": "specific",
+      "priority": 89,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": ["nomination", "repeat_nominee"],
+      "conditions": {"is_repeat_nominee": true},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{hoh_name} goes back to the well: {nominee1_name} is back on the block, nomination number {times_nominated} for them this season, alongside {nominee2_name}. The house keeps circling back to the same name."
+    },
+    {
       "id": "nom_specific_revenge",
       "tier": "specific",
       "priority": 90,
       "cooldown_weeks": 2,
       "tag_cooldown_weeks": 2,
-      "tags": [
-        "nomination",
-        "revenge"
-      ],
-      "conditions": {
-        "nomination_style": "revenge"
-      },
-      "continuity_refs": [
-        "last_hoh_name"
-      ],
-      "state_changes": [
-        {
-          "type": "alliance_stress",
-          "scope": "house",
-          "magnitude": 3.0
-        }
-      ],
+      "tags": ["nomination", "revenge"],
+      "conditions": {"nomination_style": "revenge"},
+      "continuity_refs": ["last_hoh_name"],
+      "state_changes": [{"type": "alliance_stress", "scope": "house", "magnitude": 3.0}],
       "text": "{hoh_name} makes it personal and nominates {nominee1_name} with {nominee2_name}. The aftermath of {continuity_last_hoh_name}'s reign is still hanging over the house."
     },
     {
@@ -32,21 +43,10 @@
       "priority": 88,
       "cooldown_weeks": 2,
       "tag_cooldown_weeks": 2,
-      "tags": [
-        "nomination",
-        "alliance_driven"
-      ],
-      "conditions": {
-        "nomination_style": "alliance_driven"
-      },
+      "tags": ["nomination", "alliance_driven"],
+      "conditions": {"nomination_style": "alliance_driven"},
       "continuity_refs": [],
-      "state_changes": [
-        {
-          "type": "alliance_stress",
-          "scope": "house",
-          "magnitude": 2.0
-        }
-      ],
+      "state_changes": [{"type": "alliance_stress", "scope": "house", "magnitude": 2.0}],
       "text": "Alliance pressure takes the wheel as {hoh_name} targets {nominee1_name} and {nominee2_name} to satisfy the numbers."
     },
     {
@@ -55,13 +55,8 @@
       "priority": 70,
       "cooldown_weeks": 1,
       "tag_cooldown_weeks": 1,
-      "tags": [
-        "nomination",
-        "strategic"
-      ],
-      "conditions": {
-        "nomination_style": "strategic"
-      },
+      "tags": ["nomination", "strategic"],
+      "conditions": {"nomination_style": "strategic"},
       "continuity_refs": [],
       "state_changes": [],
       "text": "Playing the numbers, {hoh_name} places {nominee1_name} and {nominee2_name} on the block."
@@ -72,13 +67,8 @@
       "priority": 66,
       "cooldown_weeks": 1,
       "tag_cooldown_weeks": 1,
-      "tags": [
-        "nomination",
-        "pawn"
-      ],
-      "conditions": {
-        "nomination_style": "pawn"
-      },
+      "tags": ["nomination", "pawn"],
+      "conditions": {"nomination_style": "pawn"},
       "continuity_refs": [],
       "state_changes": [],
       "text": "{hoh_name} frames the move as a pawn setup, but both {nominee1_name} and {nominee2_name} know the danger is real."
@@ -89,10 +79,7 @@
       "priority": 20,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
-      "tags": [
-        "nomination",
-        "fallback"
-      ],
+      "tags": ["nomination", "fallback"],
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
@@ -104,14 +91,11 @@
       "priority": 18,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
-      "tags": [
-        "nomination",
-        "fallback"
-      ],
+      "tags": ["nomination", "fallback"],
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The block is set: {nominee1_name} and {nominee2_name} are now fighting for safety under {hoh_name}'s power."
+      "text": "The block is set: {nominee1_name} and {nominee2_name} are now fighting for safety, placed there by {hoh_name}."
     }
   ]
 }
