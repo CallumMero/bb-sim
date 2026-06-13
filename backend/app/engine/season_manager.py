@@ -28,6 +28,7 @@ from backend.app.engine.reputation import (
 from backend.app.engine.relationships import initialize_relationships
 from backend.app.engine.roster import register_houseguest, update_post_season
 from backend.app.engine.similarity import initialize_similarity_bonuses
+from backend.app.engine.event_engine import reset_season_template_state
 from backend.app.engine.weekly_loop import run_week
 from backend.app.generation.generator import generate_cast
 from backend.app.models.alliance import Alliance, AllianceStatus
@@ -615,6 +616,7 @@ def create_season(
     season_config.setdefault("jury_start", 9)
     season_config.setdefault("double_eviction_weeks", [])
     season_config.setdefault("animation_enabled", True)
+    # Deprecated: LLM track removed; retained for schema compatibility, no effect.
     season_config.setdefault("llm_enabled", False)
     season_config.setdefault("finale_threshold", DEFAULT_FINALE_THRESHOLD)
     season_config.setdefault("twist_schedule", [])
@@ -651,6 +653,10 @@ def create_season(
             current_week=0,
             rng_seed=master_seed,
         )
+
+    # Reset per-season template state so a new season starts with clean
+    # freshness penalties and cooldowns and never bleeds from a prior season.
+    reset_season_template_state(season_id)
 
     cast: list[Houseguest] = []
     if rookie_count > 0:

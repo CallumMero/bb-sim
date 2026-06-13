@@ -30,6 +30,76 @@ _TIER_RANK = {"fallback": 1, "standard": 2, "specific": 3}
 _MANDATORY_CATEGORIES = {"competition", "nomination", "veto_ceremony", "eviction", "social", "diary_room"}
 _FRESHNESS_PENALTY_PER_USE = 6.0
 
+# Set once after first validation so we never re-validate on every narrative call.
+_LIBRARY_VALIDATED: bool = False
+
+# ---------------------------------------------------------------------------
+# Per-category allowlists for condition keys and text-variable names.
+# These are derived from the context builders below and the shared continuity/
+# emotion keys that are merged into every context dict.  Keep them in sync
+# with the _*_context() functions whenever new keys are added.
+# ---------------------------------------------------------------------------
+
+_SHARED_CONDITION_KEYS: frozenset[str] = frozenset(
+    {
+        # continuity keys (from build_continuity_context)
+        "continuity_last_evicted_name",
+        "continuity_last_hoh_name",
+        "continuity_previous_event_type",
+        "continuity_current_week_number",
+        # emotional-state keys (from derive_emotional_state)
+        "emotion_tension",
+        "emotion_confidence",
+        "emotion_momentum",
+        "emotion_tone",
+    }
+)
+
+_SHARED_VARIABLE_KEYS: frozenset[str] = frozenset(
+    {
+        "continuity_last_evicted_name",
+        "continuity_last_hoh_name",
+        "continuity_previous_event_type",
+        "continuity_current_week_number",
+        "emotion_tension",
+        "emotion_confidence",
+        "emotion_momentum",
+        "emotion_tone",
+    }
+)
+
+# Per-category condition keys (category-specific only; shared keys are always allowed).
+_CATEGORY_CONDITION_KEYS: dict[str, frozenset[str]] = {
+    "competition": frozenset({"is_dominant", "is_moderate", "is_upset", "is_close_finish"}),
+    "nomination": frozenset({"nomination_style"}),
+    "eviction": frozenset({"vote_style"}),
+    "social": frozenset({"event_subtype"}),
+    "veto_ceremony": frozenset({"veto_used"}),
+    "diary_room": frozenset({"archetype"}),
+}
+
+# Per-category variable names allowed in {placeholder} expressions.
+_CATEGORY_VARIABLE_KEYS: dict[str, frozenset[str]] = {
+    "competition": frozenset(
+        {"winner_name", "runner_up_name", "winner_prob", "runner_up_prob", "comp_type", "category"}
+    ),
+    "nomination": frozenset({"hoh_name", "nominee1_name", "nominee2_name"}),
+    "eviction": frozenset({"evicted_name", "vote_count_for", "vote_count_against", "total_voters"}),
+    "social": frozenset({"name_a", "name_b"}),
+    "veto_ceremony": frozenset({"veto_winner_name", "saved_name", "replacement_name"}),
+    "diary_room": frozenset({"archetype", "name", "event_desc"}),
+}
+
+
+def _allowed_condition_keys(category: str) -> frozenset[str]:
+    """Return the full set of legal condition keys for one category."""
+    return _CATEGORY_CONDITION_KEYS.get(category, frozenset()) | _SHARED_CONDITION_KEYS
+
+
+def _allowed_variable_keys(category: str) -> frozenset[str]:
+    """Return the full set of legal text-variable names for one category."""
+    return _CATEGORY_VARIABLE_KEYS.get(category, frozenset()) | _SHARED_VARIABLE_KEYS
+
 
 @dataclass(frozen=True)
 class EventNarrativeResult:
@@ -116,8 +186,12 @@ def load_event_template_library(
     template_dir: Path | None = None,
     force_reload: bool = False,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Load structured v2 event templates from `data/events` folders."""
-    global _TEMPLATE_CACHE  # noqa: PLW0603
+    """Load structured v2 event templates from `data/events` folders.
+
+    Validation runs once at first load (or on force_reload) so the hot
+    narrative path never re-validates the entire library on every call.
+    """
+    global _TEMPLATE_CACHE, _LIBRARY_VALIDATED  # noqa: PLW0603
     if _TEMPLATE_CACHE is not None and not force_reload:
         return _TEMPLATE_CACHE
 
@@ -126,6 +200,7 @@ def load_event_template_library(
 
     if not resolved_dir.exists():
         _TEMPLATE_CACHE = {}
+        _LIBRARY_VALIDATED = False
         return _TEMPLATE_CACHE
 
     for file_path in sorted(resolved_dir.rglob("*.json")):
@@ -167,6 +242,12 @@ def load_event_template_library(
         library[category] = templates
 
     _TEMPLATE_CACHE = library
+    # Validate once on (re)load so callers in the hot path never need to.
+    _LIBRARY_VALIDATED = False
+    errors = validate_event_templates(template_library=library)
+    if errors:
+        raise ValueError(f"Invalid event template library: {' | '.join(errors)}")
+    _LIBRARY_VALIDATED = True
     return library
 
 
@@ -208,12 +289,48 @@ def _validate_template_shape(category: str, template: Mapping[str, Any], index: 
     return errors
 
 
+def _validate_template_allowlists(category: str, template: Mapping[str, Any]) -> list[str]:
+    """Check condition keys and text placeholders against per-category allowlists.
+
+    Returns a list of human-readable error strings naming the template id,
+    category, and offending key so authors can find and fix the problem fast.
+    """
+    errors: list[str] = []
+    template_id = str(template.get("id", "?")).strip()
+    allowed_conds = _allowed_condition_keys(category)
+    allowed_vars = _allowed_variable_keys(category)
+
+    conditions = template.get("conditions", {})
+    if isinstance(conditions, Mapping):
+        for key in conditions:
+            if key not in allowed_conds:
+                errors.append(
+                    f"template '{template_id}' (category '{category}'): "
+                    f"unknown condition key '{key}'. "
+                    f"Allowed: {sorted(allowed_conds)}"
+                )
+
+    text = str(template.get("text", ""))
+    for match in _PLACEHOLDER_PATTERN.finditer(text):
+        var_name = match.group(1)
+        # continuity placeholders use {continuity_*} syntax via resolve_continuity_placeholders,
+        # but after resolution they become regular variable keys; treat both styles as allowed.
+        if var_name not in allowed_vars:
+            errors.append(
+                f"template '{template_id}' (category '{category}'): "
+                f"unknown text variable '{{{var_name}}}'. "
+                f"Allowed: {sorted(allowed_vars)}"
+            )
+
+    return errors
+
+
 def validate_event_templates(
     *,
     template_library: Mapping[str, Sequence[Mapping[str, Any]]] | None = None,
     schema_path: Path | None = None,
 ) -> list[str]:
-    """Validate loaded templates against the v2 schema contract."""
+    """Validate loaded templates against the v2 schema contract and per-category allowlists."""
     _ = schema_path or _SCHEMA_PATH  # Kept for future strict schema compilation support.
     library = template_library if template_library is not None else load_event_template_library()
     errors: list[str] = []
@@ -223,6 +340,7 @@ def validate_event_templates(
         has_fallback = False
         for index, template in enumerate(templates):
             errors.extend(_validate_template_shape(category, template, index))
+            errors.extend(_validate_template_allowlists(category, template))
             template_id = str(template.get("id", "")).strip()
             if template_id in seen_ids:
                 errors.append(f"{category}[{index}]: duplicate template id '{template_id}'.")
@@ -544,6 +662,26 @@ def _insert_narrative_log(
     return int(cursor.lastrowid)
 
 
+def reset_season_template_state(season_id: int) -> None:
+    """Clear per-season template usage and cooldown state for one season.
+
+    Call this at season creation/start so a new season always begins with
+    a clean slate.  Without this, templates used in a previous season would
+    carry stale freshness-penalty and cooldown data into the new one.
+    """
+    keys_to_remove = [key for key in _SEASON_TEMPLATE_USAGE if key[0] == season_id]
+    for key in keys_to_remove:
+        del _SEASON_TEMPLATE_USAGE[key]
+
+    cooldown_keys = [key for key in _COOLDOWN_TRACKER if key[0] == season_id]
+    for key in cooldown_keys:
+        del _COOLDOWN_TRACKER[key]
+
+    tag_keys = [key for key in _TAG_COOLDOWN_TRACKER if key[0] == season_id]
+    for key in tag_keys:
+        del _TAG_COOLDOWN_TRACKER[key]
+
+
 def generate_event_narrative(
     event: Event,
     *,
@@ -552,11 +690,12 @@ def generate_event_narrative(
     rng: Random,
     persist: bool = True,
 ) -> EventNarrativeResult:
-    """Generate one event commentary line through the rule-based engine."""
+    """Generate one event commentary line through the rule-based engine.
+
+    Validation runs once at library load time (see load_event_template_library).
+    It is not repeated here so the hot path stays fast at any library size.
+    """
     template_library = load_event_template_library()
-    validation_errors = validate_event_templates(template_library=template_library)
-    if validation_errors:
-        raise ValueError(f"Invalid event template library: {' | '.join(validation_errors)}")
 
     category = category_for_event(event)
     templates = template_library.get(category, [])
@@ -616,11 +755,12 @@ def generate_diary_confessional(
     rng: Random,
     persist: bool = True,
 ) -> EventNarrativeResult:
-    """Generate one diary-room line through the rule-based engine."""
+    """Generate one diary-room line through the rule-based engine.
+
+    Validation runs once at library load time (see load_event_template_library).
+    It is not repeated here so the hot path stays fast at any library size.
+    """
     template_library = load_event_template_library()
-    validation_errors = validate_event_templates(template_library=template_library)
-    if validation_errors:
-        raise ValueError(f"Invalid event template library: {' | '.join(validation_errors)}")
 
     templates = template_library.get("diary_room", [])
     if not templates:
@@ -685,5 +825,6 @@ __all__ = [
     "generate_diary_confessional",
     "generate_event_narrative",
     "load_event_template_library",
+    "reset_season_template_state",
     "validate_event_templates",
 ]

@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from backend.app.api.routes_archive import router as archive_router
+from backend.app.engine.event_engine import load_event_template_library
 from backend.app.api.routes_competition import router as competition_router
 from backend.app.api.routes_houseguest import router as houseguest_router
 from backend.app.api.routes_producer import router as producer_router
@@ -51,6 +52,9 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
             },
         )
     init_database(str(Path(settings.database_path).expanduser().resolve()))
+    # Validate the event template library once at startup so any authoring
+    # mistakes are caught immediately, not buried in per-call hot-path errors.
+    load_event_template_library()
     app.state.connection_manager = ConnectionManager()
     logger.info("backend_started")
     yield

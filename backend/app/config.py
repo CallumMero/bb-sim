@@ -21,8 +21,6 @@ class Settings:
     """Strongly-typed application settings loaded from environment."""
 
     database_path: str
-    anthropic_api_key: str | None
-    openai_api_key: str | None
     producer_api_key: str | None
     log_level: str
     cors_origins: list[str]
@@ -40,8 +38,6 @@ def get_settings() -> Settings:
     """Load and cache app settings from `.env` and process environment."""
     return Settings(
         database_path=os.getenv("DATABASE_PATH", "data/bb_sim.db"),
-        anthropic_api_key=os.getenv("ANTHROPIC_API_KEY"),
-        openai_api_key=os.getenv("OPENAI_API_KEY"),
         producer_api_key=os.getenv("PRODUCER_API_KEY"),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
         cors_origins=_parse_cors_origins(os.getenv("CORS_ORIGINS")),
@@ -51,18 +47,14 @@ def get_settings() -> Settings:
 settings = get_settings()
 
 DATABASE_PATH = settings.database_path
-ANTHROPIC_API_KEY = settings.anthropic_api_key
-OPENAI_API_KEY = settings.openai_api_key
 PRODUCER_API_KEY = settings.producer_api_key
 LOG_LEVEL = settings.log_level
 CORS_ORIGINS = settings.cors_origins
 
 __all__ = [
-    "ANTHROPIC_API_KEY",
     "CORS_ORIGINS",
     "DATABASE_PATH",
     "LOG_LEVEL",
-    "OPENAI_API_KEY",
     "PRODUCER_API_KEY",
     "Settings",
     "get_settings",

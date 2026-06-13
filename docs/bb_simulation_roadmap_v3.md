@@ -1,4 +1,4 @@
-﻿**BIG BROTHER SIMULATION**
+**BIG BROTHER SIMULATION**
 
 Development Roadmap & System Architecture
 
@@ -11,6 +11,8 @@ Probability-Driven Outcomes - Weighted math baseline with LLM features deferred 
 Version 2.0 | March 2026
 
 > Renovation note: the current codebase uses the deterministic/probability-driven engine plus template narrative. References to hybrid LLM decision-making in this roadmap are design-history context, not the active runtime baseline.
+
+> **NARRATIVE DIRECTION UPDATE (2026-06-13):** The LLM narrative track has been dropped and is not required to run. Narrative generation comes from the rule-based event template library. See docs/senior-review-and-event-library-plan.md for the full plan and docs/decisions/2026-06-13-drop-llm-adopt-event-library.md for the decision record.
 
 Table of Contents
 
@@ -62,6 +64,8 @@ The player operates as an observer or producer, watching events unfold through a
 
 The simulation runs in Python with all persistent state stored in SQLite. Key strategic moments leverage OpenAI API calls for personality-driven decision-making layered on top of a deterministic math foundation. Narrative generation follows a phased approach: templated text in early development, with LLM-powered reactive narratives integrated after the core simulation is stable.
 
+> SUPERSEDED (2026-06-13): The LLM narrative track is dropped. Narrative comes from the rule-based event library. See docs/senior-review-and-event-library-plan.md.
+
 1.2 Core Design Pillars
 
 -   **Probability Over Determinism:** Every outcome is a weighted dice roll, not a score comparison. Attributes shape the odds, but upsets happen naturally. This creates emergent drama and ensures no two season simulations play out the same way, even with identical houseguest configurations.
@@ -73,6 +77,8 @@ The simulation runs in Python with all persistent state stored in SQLite. Key st
 -   **Hidden Complexity:** Similarity bonuses (shared hometown, age, occupation) silently influence relationship probabilities. The observer sees outcomes, not the hidden math. Some attributes remain hidden. The simulation has more depth than is immediately visible.
 
 -   **Emergent Narrative:** The story is never scripted. Narrative text is generated reactively from events---initially via coded templates, later via LLM integration for richer, personality-driven dialogue.
+
+> SUPERSEDED (2026-06-13): The LLM narrative track is dropped. Narrative comes from the rule-based event library. See docs/senior-review-and-event-library-plan.md.
 
 -   **Feedback Loops:** Events create temporary stat modifiers that shift probabilities. A blindside degrades Composure, which reduces competition odds and increases the chance of emotional blowups. The game state is always in flux.
 
@@ -89,6 +95,8 @@ The simulation runs in Python with all persistent state stored in SQLite. Key st
 -   Competition difficulty scaling (static vs. escalating)
 
 -   LLM involvement level (templates-only, hybrid, or full LLM)
+
+> SUPERSEDED (2026-06-13): The LLM narrative track is dropped. Narrative comes from the rule-based event library. See docs/senior-review-and-event-library-plan.md.
 
 -   Spinning wheel animation toggle (on/off/skip-option per competition)
 
@@ -168,6 +176,8 @@ The wheel spins. Mark is the favorite at 42.5%, but Lisa's 19% is real. Derek's 
   **AI Decisions**         Hybrid: weighted probability (base) + OpenAI API (key moments, post-MVP)
 
   **Narrative Engine**     Phase 1: Coded templates | Phase 2+: OpenAI API for reactive dialogue
+
+> SUPERSEDED (2026-06-13): The LLM narrative track is dropped. Narrative comes from the rule-based event library. See docs/senior-review-and-event-library-plan.md.
 
   **Probability Engine**   Custom Python module: attribute-to-probability conversion, weighted random selection
   ------------------------ --------------------------------------------------------------------------------------
@@ -898,6 +908,8 @@ Build the Python simulation core, probability engine, SQLite schema, and basic g
 
 **Deliverable:** Complete, polished simulation with all game mechanics, twists, and a production-quality UI.
 
+> SUPERSEDED (2026-06-13): The LLM narrative track is dropped. Narrative comes from the rule-based event library. See docs/senior-review-and-event-library-plan.md.
+
 **PHASE 6 --- LLM Narrative Integration**
 
 *Estimated: 3--4 weeks | Teaching the simulation to tell stories*
@@ -932,6 +944,8 @@ With the core simulation proven and stable, integrate OpenAI API for rich, perso
   **Spinning wheel feels predetermined**         Medium           High-quality animation with realistic physics. Vary spin speed and duration. The predetermined nature is a feature (for skip mode) but the animation must feel authentic.
 
   **3-scale relationships become too complex**   Medium           Start with simple drift mechanics. Add complexity incrementally. Profile relationship calculations for performance. Clear UI toggles between the three scales.
+
+> SUPERSEDED (2026-06-13): The LLM narrative track is dropped. Narrative comes from the rule-based event library. See docs/senior-review-and-event-library-plan.md.
 
   **Template narrative feels repetitive**        Medium           Write minimum 5--10 variations per event type. Attribute-aware template selection. LLM integration in Phase 6 replaces templates entirely.
 

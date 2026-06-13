@@ -12,7 +12,7 @@ A full-stack Big Brother season simulator with:
 The current codebase and tests cover the core simulation stack plus the Chapter 2 systems that landed after the original 0-39 pass.
 
 - Implemented in repo: Sections 0-31, 33-47
-- Intentionally deferred: Section 32 (LLM narrative integration)
+- LLM track removed: Section 32 (LLM narrative) has been dropped and is not required to run. Narrative comes from the rule-based event template library.
 - Verified during renovation pass: backend test suite passing (`169 passed`)
 - Current active cleanup focus: docs consistency, repo hygiene, and environment reproducibility
 
@@ -117,7 +117,8 @@ VITE_PRODUCER_API_KEY=replace-with-a-strong-secret
 # Optional CORS override
 # CORS_ORIGINS=http://localhost:3000,http://localhost:5173,https://bb-sim.example.com
 
-# Deferred AI track (Section 32)
+# LLM track removed (Section 32 dropped). No API key required to run.
+# An optional future narrative provider could be wired in at the event engine seam.
 # OPENAI_API_KEY=
 # ANTHROPIC_API_KEY=
 ```
@@ -225,4 +226,4 @@ Services:
 ## Notes
 
 - The simulation is probabilistic by default, but now supports deterministic replay through season seed persistence.
-- LLM integration is intentionally deferred to Section 32; template narrative is active and stable now.
+- LLM integration has been removed (Section 32 dropped). No LLM is required to run. Narrative is generated from the rule-based event template library.
