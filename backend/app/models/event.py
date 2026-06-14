@@ -42,4 +42,4 @@ class Event(BaseModel):
 
     def involves_houseguest(self, houseguest_id: int) -> bool:
         """Return True when a houseguest is involved in the event."""
-        return houseguest_id in self
+        return houseguest_id in self.involved_houseguests

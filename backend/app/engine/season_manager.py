@@ -949,7 +949,11 @@ def run_finale(
                 }
             ),
         )
-        # Build a houseguest lookup for narrative resolution.
+        # Build a houseguest lookup for narrative resolution — include ALL
+        # houseguests (active, evicted, jury) so finale and betrayal narration
+        # can resolve every name referenced in templates.
+        # season_state is freshly loaded via _load_season_model which queries ALL
+        # houseguest rows without a status filter, so this dict is always complete.
         _hg_lookup = {houseguest.id: houseguest for houseguest in season_state.houseguests}
         finale_event_obj = Event(
             id=finale_event_id,

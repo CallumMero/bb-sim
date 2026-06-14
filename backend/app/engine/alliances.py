@@ -360,6 +360,7 @@ def form_alliance(
         data_json=json.dumps(
             {
                 "alliance_id": alliance_id,
+                "alliance_name": name,
                 "member_ids": ordered_member_ids,
                 "strength": strength,
                 "secrecy": secrecy,
@@ -710,6 +711,15 @@ def apply_fracture_outcome(
         """,
         (float(alliance.strength), AllianceStatus.ACTIVE.value, alliance.id),
     )
+    # Build involved list: betrayer first, then the most-betrayed member
+    # (first alliance member not in the wavering set).
+    _betrayer_ids = list(fracture_result.wavering_member_ids)
+    _betrayer_id = _betrayer_ids[0] if _betrayer_ids else None
+    _betrayed_id: int | None = next(
+        (m for m in alliance.member_ids if m != _betrayer_id),
+        None,
+    )
+    _involved_for_betrayal = [i for i in [_betrayer_id, _betrayed_id] if i is not None]
     insert_event(
         connection=connection,
         season_id=alliance.season_id,
@@ -717,10 +727,13 @@ def apply_fracture_outcome(
         day_number=day_number,
         event_type=EventType.BETRAYAL.value,
         description=f"Alliance fracture ({outcome.value}): {alliance.name}",
-        involved_houseguests_json=json.dumps(list(fracture_result.wavering_member_ids)),
+        involved_houseguests_json=json.dumps(_involved_for_betrayal),
         data_json=json.dumps(
             {
                 "alliance_id": alliance.id,
+                "alliance_name": alliance.name,
+                "betrayer_id": _betrayer_id,
+                "betrayed_id": _betrayed_id,
                 "outcome": outcome.value,
                 "integrity": alliance.integrity,
                 "fracture_probability": fracture_result.fracture_probability,
@@ -769,7 +782,14 @@ def dissolve_alliance(
         event_type=EventType.ALLIANCE_DISSOLVED.value,
         description=f"Alliance dissolved: {row['name']}",
         involved_houseguests_json=json.dumps(member_ids),
-        data_json=json.dumps({"alliance_id": alliance_id, "dissolved_week": week_number}),
+        data_json=json.dumps(
+            {
+                "alliance_id": alliance_id,
+                "alliance_name": str(row["name"]),
+                "member_ids": member_ids,
+                "dissolved_week": week_number,
+            }
+        ),
     )
     return True
 

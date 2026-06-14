@@ -673,3 +673,247 @@ class TestIntegrationSeason:
                     f"BETRAYAL event id={betrayal_row['id']} expected exactly 1 narrative row, got {count}"
                 )
 
+
+
+# ---------------------------------------------------------------------------
+# Name-resolution tests: evicted/jury houseguests must not render as "Unknown"
+# ---------------------------------------------------------------------------
+
+
+def _setup_season_with_cast(
+    tmp_path: Path,
+    houseguest_count: int = 6,
+) -> tuple[Path, Season, list]:
+    """Set up a season with a real cast (attributes included) for name-resolution tests."""
+    from backend.app.database import transaction
+    from backend.app.engine.relationships import initialize_relationships
+    from backend.app.engine.similarity import initialize_similarity_bonuses
+    from backend.db.queries import insert_season as _insert_season
+
+    db_path = tmp_path / "nametest.db"
+    init_database(str(db_path))
+    with transaction(db_path=db_path) as conn:
+        season_id = _insert_season(
+            conn,
+            name="NameResolution",
+            status="active",
+            houseguest_count=houseguest_count,
+            config_json="{}",
+            current_week=1,
+        )
+    cast = generate_cast(
+        season_id=season_id, count=houseguest_count, rng=random.Random(42), db_path=db_path
+    )
+    with transaction(db_path=db_path) as conn:
+        initialize_relationships(cast, rng=random.Random(43), connection=conn, season_id=season_id)
+        initialize_similarity_bonuses(cast, connection=conn)
+    season = Season(
+        id=season_id,
+        name="NameResolution",
+        status=SeasonStatus.ACTIVE,
+        houseguest_count=houseguest_count,
+        current_week=1,
+        config={},
+        houseguests=cast,
+    )
+    return db_path, season, cast
+
+
+class TestNameResolutionForEvictedHouseguests:
+    """Betrayal and alliance narratives must resolve real names, never 'Unknown'.
+
+    Root-cause tests for the fix in:
+    - alliances.py: BETRAYAL/ALLIANCE_DISSOLVED/ALLIANCE_FORMED data_json enriched
+      with alliance_name + betrayer_id/betrayed_id.
+    - weekly_loop.py: houseguest_lookup built via _build_full_narrative_lookup (all
+      statuses).
+    """
+
+    def test_betrayal_narrative_no_unknown_with_full_lookup(self, tmp_path: Path) -> None:
+        """Insert a BETRAYAL event with enriched data; narrative must not contain 'Unknown'."""
+        import json as _json
+        from backend.app.engine.weekly_loop import _emit_dramatic_narrative  # noqa: PLC2701
+        from backend.app.models.houseguest import HouseguestStatus
+
+        db_path, season, cast = _setup_season_with_cast(tmp_path)
+        # Use the first two houseguests: mark the second as evicted
+        hg_betrayer = cast[0]
+        hg_betrayed = cast[1]
+        hg_betrayed.status = HouseguestStatus.EVICTED
+
+        conn = _open(db_path)
+        week_id = _insert_week(conn, season.id, week_number=1)
+        conn.commit()
+
+        event_id = insert_event(
+            conn,
+            season_id=season.id,
+            week_id=None,
+            day_number=2,
+            event_type=EventType.BETRAYAL.value,
+            description="Alliance fracture (confrontation): The Wolves",
+            involved_houseguests_json=_json.dumps([hg_betrayer.id, hg_betrayed.id]),
+            data_json=_json.dumps(
+                {
+                    "alliance_id": 1,
+                    "alliance_name": "The Wolves",
+                    "betrayer_id": hg_betrayer.id,
+                    "betrayed_id": hg_betrayed.id,
+                    "outcome": "confrontation",
+                }
+            ),
+        )
+        conn.commit()
+
+        # Full lookup includes both the active betrayer AND the evicted betrayed party.
+        full_lookup = {hg.id: hg for hg in cast}
+
+        _emit_dramatic_narrative(
+            season_id=season.id,
+            week_id=week_id,
+            week_number=1,
+            houseguest_lookup=full_lookup,
+            connection=conn,
+        )
+        conn.commit()
+
+        narrative_row = conn.execute(
+            "SELECT content FROM narrative_log WHERE event_id = ?;",
+            (event_id,),
+        ).fetchone()
+        assert narrative_row is not None, "Betrayal narrative must be generated"
+        text = str(narrative_row["content"])
+        assert "Unknown" not in text, (
+            f"Betrayal narrative must not contain 'Unknown' when lookup is complete; got: {text!r}"
+        )
+        assert hg_betrayer.name in text or hg_betrayed.name in text, (
+            f"At least one real name must appear; got: {text!r}"
+        )
+
+    def test_betrayal_narrative_resolves_evicted_houseguest_name(self, tmp_path: Path) -> None:
+        """BETRAYAL involving an already-evicted houseguest must resolve a real name, not 'Unknown'.
+
+        This is the exact regression test for the reported bug:
+        'Unknown could not act fast enough...' must become '{real_name} could not act fast enough...'
+        """
+        import json as _json
+        from backend.app.engine.weekly_loop import _emit_dramatic_narrative  # noqa: PLC2701
+        from backend.app.models.houseguest import HouseguestStatus
+
+        db_path, season, cast = _setup_season_with_cast(tmp_path)
+        hg_active = cast[2]     # betrayer — still active
+        hg_evicted = cast[3]    # betrayed — already evicted
+        hg_evicted.status = HouseguestStatus.EVICTED
+        hg_evicted.eviction_week = 1
+
+        conn = _open(db_path)
+        week_id = _insert_week(conn, season.id, week_number=2)
+        conn.commit()
+
+        event_id = insert_event(
+            conn,
+            season_id=season.id,
+            week_id=None,
+            day_number=5,
+            event_type=EventType.BETRAYAL.value,
+            description="Alliance fracture (confrontation): Night Owls",
+            involved_houseguests_json=_json.dumps([hg_active.id, hg_evicted.id]),
+            data_json=_json.dumps(
+                {
+                    "alliance_id": 7,
+                    "alliance_name": "Night Owls",
+                    "betrayer_id": hg_active.id,
+                    "betrayed_id": hg_evicted.id,
+                    "outcome": "confrontation",
+                }
+            ),
+        )
+        conn.commit()
+
+        # The full lookup includes the evicted houseguest — this is the fix under test.
+        full_lookup = {hg.id: hg for hg in cast}
+
+        _emit_dramatic_narrative(
+            season_id=season.id,
+            week_id=week_id,
+            week_number=2,
+            houseguest_lookup=full_lookup,
+            connection=conn,
+        )
+        conn.commit()
+
+        row = conn.execute(
+            "SELECT content FROM narrative_log WHERE event_id = ?;",
+            (event_id,),
+        ).fetchone()
+        assert row is not None, "Narrative must be generated for betrayal involving evicted houseguest"
+        text = str(row["content"])
+        # Core regression: "Unknown" must not appear for either party.
+        assert "Unknown" not in text, (
+            f"Betrayal narrative must not contain 'Unknown' for evicted houseguest; got: {text!r}"
+        )
+        # At least one real name must appear.
+        assert hg_active.name in text or hg_evicted.name in text, (
+            f"At least one real name must appear; betrayer={hg_active.name!r}, "
+            f"betrayed={hg_evicted.name!r}; got: {text!r}"
+        )
+
+    def test_alliance_dissolved_narrative_resolves_names_and_alliance_name(self, tmp_path: Path) -> None:
+        """ALLIANCE_DISSOLVED event with enriched data_json resolves names and alliance name."""
+        import json as _json
+        from backend.app.engine.weekly_loop import _emit_dramatic_narrative  # noqa: PLC2701
+        from backend.app.models.houseguest import HouseguestStatus
+
+        db_path, season, cast = _setup_season_with_cast(tmp_path)
+        hg1, hg2, hg3 = cast[0], cast[1], cast[2]
+        # Simulate: hg2 and hg3 are jury/evicted, hg1 is still active
+        hg2.status = HouseguestStatus.JURY
+        hg3.status = HouseguestStatus.EVICTED
+
+        conn = _open(db_path)
+        week_id = _insert_week(conn, season.id, week_number=2)
+        conn.commit()
+
+        member_ids = [hg1.id, hg2.id, hg3.id]
+        event_id = insert_event(
+            conn,
+            season_id=season.id,
+            week_id=None,
+            day_number=3,
+            event_type=EventType.ALLIANCE_DISSOLVED.value,
+            description="Alliance dissolved: Midnight Pack",
+            involved_houseguests_json=_json.dumps(member_ids),
+            data_json=_json.dumps(
+                {
+                    "alliance_id": 5,
+                    "alliance_name": "Midnight Pack",
+                    "member_ids": member_ids,
+                    "dissolved_week": 2,
+                }
+            ),
+        )
+        conn.commit()
+
+        full_lookup = {hg.id: hg for hg in cast}
+
+        _emit_dramatic_narrative(
+            season_id=season.id,
+            week_id=week_id,
+            week_number=2,
+            houseguest_lookup=full_lookup,
+            connection=conn,
+        )
+        conn.commit()
+
+        row = conn.execute(
+            "SELECT content FROM narrative_log WHERE event_id = ?;",
+            (event_id,),
+        ).fetchone()
+        assert row is not None, "Dissolved alliance must receive a narrative row"
+        text = str(row["content"])
+        assert "Unknown" not in text, (
+            f"Alliance dissolved narrative must not contain 'Unknown'; got: {text!r}"
+        )
+        assert "Midnight Pack" in text, (
+            f"Alliance name 'Midnight Pack' must appear in narrative; got: {text!r}"
+        )

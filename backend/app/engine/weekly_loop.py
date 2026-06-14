@@ -146,6 +146,25 @@ def _get_houseguest_by_id(houseguests: Sequence[Houseguest], houseguest_id: int)
     raise ValueError(f"Unknown houseguest id: {houseguest_id}")
 
 
+def _build_full_narrative_lookup(
+    connection: sqlite3.Connection,
+    season_id: int,
+    season_houseguests: Sequence[Houseguest],
+) -> dict[int, Houseguest]:
+    """Build a houseguest lookup that includes ALL season houseguests for narrative use.
+
+    `season_houseguests` comes from `_load_season_model` which loads every
+    houseguest row regardless of status (active, evicted, jury).  The connection
+    and season_id arguments are accepted for API symmetry and future extension;
+    the in-memory list is the authoritative source.
+
+    This is narrative-only: never used for gameplay decisions.
+    """
+    # Include all houseguests regardless of status so that betrayal, alliance,
+    # eviction, and finale narratives can resolve names for non-active players.
+    return {hg.id: hg for hg in season_houseguests}
+
+
 def _create_event(
     *,
     connection: sqlite3.Connection,
@@ -476,7 +495,11 @@ def run_week(
         status=WeekStatus.ACTIVE,
     )
     events: list[Event] = []
-    houseguest_lookup = {houseguest.id: houseguest for houseguest in season.houseguests}
+    # Build a narrative-purpose lookup that includes ALL houseguests in the season
+    # (active, evicted, jury) so that names resolve correctly in betrayal, finale,
+    # and other dramatic narration that references non-active houseguests.
+    # Gameplay code uses season.houseguests / season.active_houseguests directly.
+    houseguest_lookup = _build_full_narrative_lookup(connection, season.id, season.houseguests)
     day_cursor = 1
     scheduled_twist_entries = resolve_twist_schedule_entries(season.config, week_number)
     active_twists: dict[str, tuple[object, dict[str, Any], dict[str, Any]]] = {}
