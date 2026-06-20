@@ -275,7 +275,9 @@ def test_check_secrecy_probability_increases_with_lower_deceptiveness() -> None:
         strength=50.0,
         secrecy=60.0,
     )
-    relationships = RelationshipNetwork(season_id=1, relationships=[])
+    # Stability now factors into exposure, so provide a real relationship
+    # network (both calls share it, so the deceptiveness comparison still holds).
+    relationships = _build_high_trust_network([1, 2, 3])
 
     high_deceptive_houseguests = [
         _build_houseguest(

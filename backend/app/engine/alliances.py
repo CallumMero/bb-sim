@@ -529,58 +529,165 @@ def check_alliance_formation_probability(
     network = _as_network(relationships)
     attempts: list[AllianceFormationAttempt] = []
 
-    candidate_member_ids = sorted(houseguest.id for houseguest in houseguests)
-    max_group_size = min(6, len(candidate_member_ids))
-    for group_size in range(2, max_group_size + 1):
-        for member_group in combinations(candidate_member_ids, group_size):
-            # Trust gate: strict all-pairs for duos, relaxed for larger groups
-            if group_size == 2:
-                if not _all_pairs_meet_trust_threshold(member_group, network, trust_threshold):
-                    continue
-            else:
-                if not _large_group_meets_trust_threshold(member_group, network, trust_threshold):
-                    continue
+    candidate_ids = sorted(houseguest.id for houseguest in houseguests)
 
-            if not _has_required_game_awareness(member_group, houseguests):
-                continue
+    def mutual_trust(a: int, b: int) -> float:
+        """Average of the two directed trust values via the O(1) network."""
+        rel_a = network.get_relationship(a, b)
+        rel_b = network.get_relationship(b, a)
+        trust_a = rel_a.trust if rel_a is not None else 0.0
+        trust_b = rel_b.trust if rel_b is not None else 0.0
+        return (trust_a + trust_b) / 2.0
 
-            # Per-person cap: skip if any member is already at the cap
-            over_cap = any(
-                _count_active_alliances_for_member(mid, connection) >= MAX_ALLIANCES_PER_PERSON
-                for mid in member_group
+    # Build trusting adjacency (O(n^2) pair scan with O(1) lookups).
+    neighbors: dict[int, set[int]] = {
+        x: {y for y in candidate_ids if y != x and mutual_trust(x, y) > trust_threshold}
+        for x in candidate_ids
+    }
+
+    # Seed pairs: unordered (a, b) with b in neighbors[a]; deterministic order.
+    seed_pairs: list[tuple[int, int]] = sorted(
+        {
+            (min(a, b), max(a, b))
+            for a in candidate_ids
+            for b in neighbors[a]
+        }
+    )
+
+    # Growth uses a RELATIVE gate, not the absolute duo threshold. Real-season
+    # mutual trust is compressed (roughly -20..+10, mean near zero), so absolute
+    # thresholds calibrated for duos make trios/larger alliances effectively
+    # impossible. Instead a member may recruit anyone they hold net-positive
+    # mutual trust with, and a recruit must like the group on average. The
+    # size-scaled probability below keeps larger alliances progressively rarer.
+    # Two-tier growth gate. SEED floor keeps the NUMBER of growth cores
+    # controlled (only reasonably-trusting pairs seed a larger alliance). The
+    # lower RECRUIT floor lets an established cohesive core pull in merely
+    # net-positive members, so strong cores can occasionally reach 4-6 even
+    # though the sim's compressed trust rarely yields large all-high cliques.
+    SEED_TRUST_FLOOR = 12.0
+    RECRUIT_TRUST_FLOOR = 0.0
+    growth_neighbors: dict[int, set[int]] = {
+        x: {y for y in candidate_ids if y != x and mutual_trust(x, y) > SEED_TRUST_FLOOR}
+        for x in candidate_ids
+    }
+    recruit_neighbors: dict[int, set[int]] = {
+        x: {y for y in candidate_ids if y != x and mutual_trust(x, y) > RECRUIT_TRUST_FLOOR}
+        for x in candidate_ids
+    }
+    # Core pairs to grow from: reasonably-trusting pairs (deterministic).
+    growth_seed_pairs: list[tuple[int, int]] = sorted(
+        {(min(a, b), max(a, b)) for a in candidate_ids for b in growth_neighbors[a]}
+    )
+    attempted_member_sets: set[frozenset[int]] = set()
+
+    def member_under_cap(member_id: int) -> bool:
+        return _count_active_alliances_for_member(member_id, connection) < MAX_ALLIANCES_PER_PERSON
+
+    formed_member_sets: set[frozenset[int]] = set()
+
+    # --- DUOS: roll each seed pair. ---
+    for a, b in seed_pairs:
+        member_group = (a, b)
+        if not _has_required_game_awareness(member_group, houseguests):
+            continue
+        if not (member_under_cap(a) and member_under_cap(b)):
+            continue
+
+        probability = _calculate_formation_probability(
+            member_group,
+            houseguests,
+            network,
+            similarity_bonuses,
+            connection,
+        )
+        roll_value = random_generator.random()
+        formed_alliance_id: int | None = None
+        if roll_value <= probability:
+            formed_alliance = form_alliance(
+                member_ids=member_group,
+                season_id=season_id,
+                week_number=week_number,
+                houseguests=houseguests,
+                relationships=network,
+                connection=connection,
+                rng=random_generator,
             )
-            if over_cap:
-                continue
+            formed_alliance_id = formed_alliance.id
+            formed_member_sets.add(frozenset(member_group))
 
-            probability = _calculate_formation_probability(
-                member_group,
-                houseguests,
-                network,
-                similarity_bonuses,
-                connection,
+        attempts.append(
+            AllianceFormationAttempt(
+                member_ids=tuple(member_group),
+                probability=probability,
+                roll_value=roll_value,
+                formed_alliance_id=formed_alliance_id,
             )
-            roll_value = random_generator.random()
-            formed_alliance_id: int | None = None
-            if roll_value <= probability:
-                formed_alliance = form_alliance(
-                    member_ids=member_group,
-                    season_id=season_id,
-                    week_number=week_number,
-                    houseguests=houseguests,
-                    relationships=network,
-                    connection=connection,
-                    rng=random_generator,
-                )
-                formed_alliance_id = formed_alliance.id
+        )
 
-            attempts.append(
-                AllianceFormationAttempt(
-                    member_ids=tuple(member_group),
-                    probability=probability,
-                    roll_value=roll_value,
-                    formed_alliance_id=formed_alliance_id,
-                )
+    # --- GROW into larger alliances (3-6): one grown group per core pair. ---
+    for a, b in growth_seed_pairs:
+        if not (member_under_cap(a) and member_under_cap(b)):
+            continue
+
+        members = [a, b]
+        common = (recruit_neighbors[a] & recruit_neighbors[b]) - set(members)
+        while len(members) < 6 and common:
+            eligible = [c for c in common if member_under_cap(c)]
+            if not eligible:
+                break
+            best = max(
+                eligible,
+                key=lambda c: _average([mutual_trust(c, m) for m in members]),
             )
+            # Recruit only if they hold net-positive average trust toward group.
+            if _average([mutual_trust(best, m) for m in members]) <= RECRUIT_TRUST_FLOOR:
+                break
+            members = members + [best]
+            common = (common & recruit_neighbors[best]) - set(members)
+
+        if len(members) < 3:
+            continue
+        member_key = frozenset(members)
+        if member_key in formed_member_sets or member_key in attempted_member_sets:
+            continue
+        attempted_member_sets.add(member_key)
+        if not _has_required_game_awareness(members, houseguests):
+            continue
+        if not all(member_under_cap(m) for m in members):
+            continue
+
+        probability = _calculate_formation_probability(
+            members,
+            houseguests,
+            network,
+            similarity_bonuses,
+            connection,
+        )
+        probability *= {3: 0.4, 4: 0.25, 5: 0.15, 6: 0.1}.get(len(members), 0.1)  # rarer as size grows
+        roll_value = random_generator.random()
+        formed_alliance_id = None
+        if roll_value <= probability:
+            formed_alliance = form_alliance(
+                member_ids=members,
+                season_id=season_id,
+                week_number=week_number,
+                houseguests=houseguests,
+                relationships=network,
+                connection=connection,
+                rng=random_generator,
+            )
+            formed_alliance_id = formed_alliance.id
+            formed_member_sets.add(frozenset(members))
+
+        attempts.append(
+            AllianceFormationAttempt(
+                member_ids=tuple(members),
+                probability=probability,
+                roll_value=roll_value,
+                formed_alliance_id=formed_alliance_id,
+            )
+        )
 
     return attempts
 
@@ -638,6 +745,15 @@ def check_secrecy(
     exposure_probability = _clamp_probability(
         (1.0 - (min_member_deceptiveness / 100.0)) * (avg_house_perceptiveness / 100.0)
     )
+
+    # Unstable alliances leak more: add a stability-driven leak term.
+    network = _as_network(relationships)
+    stability = calculate_alliance_stability(alliance.member_ids, all_houseguests, network)
+    alliance.stability = stability
+    exposure_probability = _clamp_probability(
+        exposure_probability + max(0.0, (50.0 - stability)) / 400.0
+    )
+
     roll_value = random_generator.random()
     exposed = roll_value <= exposure_probability
 
@@ -678,6 +794,7 @@ def check_fracture(
     *,
     rng: Random | None = None,
     trust_threshold: float = 20.0,
+    houseguests: Sequence[Houseguest] | None = None,
 ) -> FractureCheckResult:
     """
     Check for integrity-driven fracture and return weighted-outcome details.
@@ -713,6 +830,13 @@ def check_fracture(
         fracture_probability = _clamp_probability(fracture_risk + threshold_boost)
     else:
         fracture_probability = fracture_risk
+
+    # Stability pressure: low stability -> more fractures; high -> fewer.
+    if houseguests is not None:
+        stability = calculate_alliance_stability(alliance.member_ids, houseguests, network)
+        alliance.stability = stability
+        stability_pressure = (60.0 - stability) / 250.0
+        fracture_probability = _clamp_probability(fracture_probability + stability_pressure)
 
     alliance.integrity = integrity
     alliance.fracture_risk = fracture_probability
@@ -763,6 +887,7 @@ def persist_alliance_integrity_state(
         UPDATE alliances
         SET integrity = ?,
             fracture_risk = ?,
+            stability = ?,
             last_fracture_week = ?,
             last_fracture_outcome = ?
         WHERE id = ?;
@@ -770,6 +895,7 @@ def persist_alliance_integrity_state(
         (
             float(alliance.integrity),
             float(alliance.fracture_risk),
+            float(alliance.stability),
             alliance.last_fracture_week,
             alliance.last_fracture_outcome.value if alliance.last_fracture_outcome is not None else None,
             alliance.id,

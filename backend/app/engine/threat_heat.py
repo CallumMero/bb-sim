@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 import sqlite3
 
 from backend.app.models.attributes import AttributeName
@@ -24,6 +24,16 @@ THREAT_HEAT_ACCELERATED_DECAY_WEEKS: int = 3
 THREAT_HEAT_ACCELERATED_DECAY: float = 10.0
 THREAT_HEAT_HIGH_GA_DECAY_BONUS_MIN: float = 0.20
 THREAT_HEAT_HIGH_GA_DECAY_BONUS_MAX: float = 0.40
+
+THREAT_HEAT_OVER_EXTENSION_PER_ALLIANCE: float = 3.0
+THREAT_HEAT_OVER_EXTENSION_CAP: float = 9.0
+
+
+def over_extension_heat_delta(active_alliance_count: int) -> float:
+    """Capped threat gain for belonging to multiple alliances."""
+    if active_alliance_count <= 1:
+        return 0.0
+    return min(THREAT_HEAT_OVER_EXTENSION_CAP, THREAT_HEAT_OVER_EXTENSION_PER_ALLIANCE * (active_alliance_count - 1))
 
 
 def clamp_heat(value: float) -> float:
@@ -159,6 +169,7 @@ def update_threat_heat_for_week(
     veto_used: bool = False,
     evicted_id: int | None = None,
     connection: sqlite3.Connection | None = None,
+    alliance_counts: Mapping[int, int] | None = None,
 ) -> dict[int, float]:
     """Apply weekly threat-heat updates/decay and optionally persist to DB."""
     if week_number <= 0:
@@ -221,6 +232,12 @@ def update_threat_heat_for_week(
                 big_move_gain,
             )
 
+        if alliance_counts is not None:
+            houseguest.threat_heat = apply_heat_delta(
+                houseguest.threat_heat,
+                over_extension_heat_delta(alliance_counts.get(houseguest.id, 0)),
+            )
+
         quiet_weeks_in_row = 0
         if houseguest.streak_last_win_week is not None and houseguest.id not in visible_ids:
             quiet_weeks_in_row = max(0, week_number - houseguest.streak_last_win_week)
@@ -246,6 +263,7 @@ __all__ = [
     "competition_win_heat_delta",
     "decay_threat_heat",
     "nomination_heat_multiplier",
+    "over_extension_heat_delta",
     "persist_houseguest_threat_state",
     "reset_winning_streak",
     "update_threat_heat_for_week",

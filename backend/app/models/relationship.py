@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 RELATIONSHIP_MIN_VALUE: float = -100.0
 RELATIONSHIP_MAX_VALUE: float = 100.0
@@ -51,15 +51,20 @@ class RelationshipNetwork(BaseModel):
     season_id: int | None = Field(default=None, gt=0)
     relationships: list[Relationship] = Field(default_factory=list)
 
+    _index: dict[tuple[int, int], "Relationship"] | None = PrivateAttr(default=None)
+
+    def _build_index(self) -> dict[tuple[int, int], "Relationship"]:
+        """Build the (a_id, b_id) -> Relationship lookup index."""
+        return {
+            (relationship.houseguest_a_id, relationship.houseguest_b_id): relationship
+            for relationship in self.relationships
+        }
+
     def get_relationship(self, houseguest_a_id: int, houseguest_b_id: int) -> Relationship | None:
-        """Return a single directed relationship if it exists."""
-        for relationship in self.relationships:
-            if (
-                relationship.houseguest_a_id == houseguest_a_id
-                and relationship.houseguest_b_id == houseguest_b_id
-            ):
-                return relationship
-        return None
+        """Return a single directed relationship if it exists (O(1) cached lookup)."""
+        if self._index is None or len(self._index) != len(self.relationships):
+            self._index = self._build_index()
+        return self._index.get((houseguest_a_id, houseguest_b_id))
 
     def get_all_for_houseguest(self, houseguest_id: int) -> list[Relationship]:
         """Return all directed relationships originating from one houseguest."""

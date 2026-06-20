@@ -1081,6 +1081,19 @@ def run_week(
             )
     week.evicted_id = vote_result.evicted_id
     evicted_houseguest = _get_houseguest_by_id(season.houseguests, week.evicted_id)
+    alliance_count_rows = connection.execute(
+        """
+        SELECT am.houseguest_id AS houseguest_id, COUNT(*) AS cnt
+        FROM alliance_members am
+        INNER JOIN alliances a ON a.id = am.alliance_id
+        WHERE am.left_week IS NULL
+          AND a.status = 'active'
+          AND a.season_id = ?
+        GROUP BY am.houseguest_id;
+        """,
+        (season.id,),
+    ).fetchall()
+    alliance_counts = {int(row["houseguest_id"]): int(row["cnt"]) for row in alliance_count_rows}
     update_threat_heat_for_week(
         season.houseguests,
         week_number=week_number,
@@ -1091,6 +1104,7 @@ def run_week(
         veto_used=week.veto_used,
         evicted_id=week.evicted_id,
         connection=connection,
+        alliance_counts=alliance_counts,
     )
     evicted_houseguest.eviction_week = week.week_number
     evicted_houseguest.finish_position = len([hg for hg in season.houseguests if hg.status == HouseguestStatus.ACTIVE])

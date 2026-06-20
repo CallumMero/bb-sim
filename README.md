@@ -171,4 +171,77 @@ You can also control seasons from terminal using `backend/run.py`.
 
 ```powershell
 venv\Scripts\python backend/run.py new-season --count 14 --name "Season 1"
-venv
+venv\Scripts\python backend/run.py run-week --season-id 1
+venv\Scripts\python backend/run.py run-season --season-id 1
+venv\Scripts\python backend/run.py status --season-id 1
+```
+
+## API Surface (High-Level)
+
+- `/api/seasons/*` - season lifecycle, pacing, rewind
+- `/api/seasons/{id}/houseguests/*` - cast and profile views
+- `/api/seasons/{id}/competitions/*` - competition history + probabilities
+- `/api/seasons/{id}/relationships/*` - social graph data
+- `/api/seasons/{id}/producer/*` - producer controls (requires `X-Producer-Key`)
+- `/api/roster*` - global roster and cross-season profiles
+- `/api/archive*` - completed season archive
+- `/ws/seasons/{season_id}` - real-time simulation event stream
+
+See [docs/api_reference.md](./docs/api_reference.md) for endpoint details.
+
+## Frontend Views
+
+- `/` - title screen
+- `/menu` - main menu / front door
+- `/new-season` - season setup with editable rookie names
+- `/load-season` - resume active seasons already in progress
+- `/dashboard/:seasonId` - live season dashboard and controls
+- `/stats/:seasonId` - season stats
+- `/history` - archive + global roster + memorial filtering
+- `/leaderboards` - career leaderboards (HoH, PoV, days inside) with clickable roster profile cards and the Universe Archive records
+
+## Testing and Quality
+
+## Backend tests
+
+```powershell
+venv\Scripts\python -m pytest backend/tests -q
+```
+
+## Backend lint/type checks
+
+```powershell
+venv\Scripts\python -m ruff check backend/
+venv\Scripts\python -m mypy backend/app/ --ignore-missing-imports
+```
+
+## Frontend checks
+
+```powershell
+cd frontend
+npm run lint
+npm run build
+```
+
+## Optional pre-commit
+
+```powershell
+venv\Scripts\python -m pip install pre-commit
+venv\Scripts\pre-commit install
+```
+
+## Docker Compose
+
+```powershell
+docker compose up --build
+```
+
+Services:
+
+- Backend: `http://localhost:8000`
+- Frontend: `http://localhost:3000`
+
+## Notes
+
+- The simulation is probabilistic by default, but now supports deterministic replay through season seed persistence.
+- LLM integration has been removed (Section 32 dropped). No LLM is required to run. Narrative is generated from the rule-based event template library.

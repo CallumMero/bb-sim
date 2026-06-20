@@ -574,6 +574,7 @@ def simulate_day(
             relationships=relationships,
             rng=rng,
             trust_threshold=45.0,
+            houseguests=houseguests,
         )
         if week_number_for_day is None:
             persist_alliance_integrity_state(alliance, connection=connection)
