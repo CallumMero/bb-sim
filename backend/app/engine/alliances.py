@@ -664,7 +664,13 @@ def check_alliance_formation_probability(
             similarity_bonuses,
             connection,
         )
-        probability *= {3: 0.4, 4: 0.25, 5: 0.15, 6: 0.1}.get(len(members), 0.1)  # rarer as size grows
+        size = len(members)
+        # Big coalitions are common EARLY (full house) and rare late; the
+        # stability/fracture system then erodes them as the season advances.
+        early_factor = max(0.0, min(1.0, (len(houseguests) - 6) / 8.0))
+        early_mult = {3: 0.9, 4: 0.7, 5: 0.5, 6: 0.3}.get(size, 0.3)
+        late_mult = {3: 0.4, 4: 0.18, 5: 0.08, 6: 0.04}.get(size, 0.04)
+        probability *= late_mult + (early_mult - late_mult) * early_factor
         roll_value = random_generator.random()
         formed_alliance_id = None
         if roll_value <= probability:

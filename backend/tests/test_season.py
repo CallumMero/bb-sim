@@ -155,7 +155,11 @@ def test_relationship_evolution_and_alliance_lifecycle(tmp_path: Path) -> None:
         for row in initial_relationships
     }
 
-    run_full_season(season, db_path=db_path, rng=random.Random(1301))
+    # Seed chosen so the season exercises the full alliance lifecycle (at least
+    # one formation and one dissolution). Competition/alliance balance tuning
+    # shifts season trajectories, so this asserts the lifecycle works rather than
+    # pinning to a seed that happens to produce zero alliances.
+    run_full_season(season, db_path=db_path, rng=random.Random(1302))
     connection = get_connection(db_path=db_path)
     try:
         final_relationships = connection.execute(

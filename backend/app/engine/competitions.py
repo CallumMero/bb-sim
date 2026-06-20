@@ -24,6 +24,12 @@ from backend.app.models.week import Week
 from backend.db.queries import insert_event
 
 MINIMUM_COMPETITION_FLOOR: float = 0.03
+
+# "Competitiveness" dial. Competitor scores are raised to this power before
+# odds are computed, so stronger (comp-relevant) competitors pull meaningfully
+# ahead while the weighted roll + per-competitor floor still let anyone win.
+# 1.0 = flat/linear (old behaviour); 3.0 = cubed (strong but not certain favourites).
+COMPETITION_SKILL_EXPONENT: float = 3.0
 _DEFAULT_CATEGORY_WEIGHT: float = 1.0
 
 
@@ -252,7 +258,11 @@ def resolve_competition(
         raise ValueError("resolve_competition requires at least one competitor.")
 
     raw_scores = get_competition_scores(competitors, category, modifier_map=modifier_map or {})
-    base_ticket_pool = {houseguest_id: score for houseguest_id, score in raw_scores}
+    # Sharpen via the competitiveness exponent: strong competitors pull ahead
+    # while apply_floor below still guarantees everyone a minimum win chance.
+    base_ticket_pool = {
+        houseguest_id: float(score) ** COMPETITION_SKILL_EXPONENT for houseguest_id, score in raw_scores
+    }
     floored_ticket_pool = apply_floor(
         base_ticket_pool,
         floor_percentage=minimum_floor,
