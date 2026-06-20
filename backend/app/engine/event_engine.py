@@ -788,9 +788,17 @@ def _veto_context(
     """Return condition + variable maps for veto-ceremony narratives."""
     veto_used = bool(event.data.get("veto_used", False))
     conditions = {"veto_used": veto_used}
+    saved_id = event.data.get("saved_id")
+    # Self-save: when the veto winner uses it on themselves, saved_id is None by
+    # design (no cross-houseguest relationship boost applies). Render the saved
+    # name as "themselves" so narration never reads "saving Unknown".
+    if veto_used and saved_id is None:
+        saved_name = "themselves"
+    else:
+        saved_name = _houseguest_name(houseguest_lookup, saved_id)
     variables = {
         "veto_winner_name": _houseguest_name(houseguest_lookup, event.data.get("veto_winner_id")),
-        "saved_name": _houseguest_name(houseguest_lookup, event.data.get("saved_id")),
+        "saved_name": saved_name,
         "replacement_name": _houseguest_name(houseguest_lookup, event.data.get("replacement_id")),
     }
     return conditions, variables
