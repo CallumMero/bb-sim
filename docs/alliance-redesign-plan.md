@@ -26,16 +26,16 @@ A six-person group of mixed loyalty sits low; a loyal duo sits very high. This i
 
 **Stability reaches the story.** Stability, size, and loyalty are exposed as signals to the Phase 2 alliance and betrayal narrative categories, so the recap can say "a rock-solid duo" versus "a shaky six on the verge of collapse." This is what brings the dormant alliance category to life.
 
-## Open design forks (I want your call before building)
+## Decisions (locked 2026-06-13)
 
-These four genuinely change the build, so I am confirming them rather than guessing. My recommended default is marked in each.
+1. **Stability is loyalty + size + trust.** Smaller groups and higher member loyalty and higher mutual trust all raise stability.
+2. **Multiple memberships raise threat moderately and capped.** Being in several alliances marks you as a target without the threat snowballing.
+3. **Caps: up to 6 members per alliance, up to 3 alliances per person.**
+4. **Stability drives outcomes.** Low stability actively raises the odds an alliance cracks, leaks, or betrays; it is not just a label.
 
-1. How the stability score is weighted.
-2. How hard being in multiple alliances hits a person's threat.
-3. The caps on alliance size and on alliances-per-person.
-4. Whether low stability should actively cause more betrayals and leaks, or just be a descriptive label.
+## Grounding note (from the code)
 
-(See the questions posed alongside this plan.)
+`form_alliance` already accepts any-size member lists and `check_alliance_formation_probability` already loops group sizes 2 to 5. The reason only duos appear is that forming a trio+ requires every pair to clear a trust threshold at once, which is combinatorially rare. So the work is: add a stability metric, relax/scale the larger-group gate so trios through sixes form sometimes, enforce the per-person cap, raise the size ceiling to 6, then wire stability and over-extension into threat, fracture/leak odds, and narration.
 
 ## Rough build shape (once the design is signed off)
 

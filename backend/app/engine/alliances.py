@@ -136,6 +136,34 @@ def _all_pairs_meet_trust_threshold(
     return True
 
 
+def _large_group_meets_trust_threshold(
+    member_ids: Sequence[int],
+    network: RelationshipNetwork,
+    threshold: float,
+) -> bool:
+    """Relaxed trust gate for groups of 3 or more members.
+
+    Requires:
+    - Average mutual trust across all pairs >= threshold.
+    - At least ceil(0.6 * pair_count) pairs individually above threshold.
+
+    This lets well-connected groups form even when one edge is weaker.
+    """
+    import math
+
+    trust_values = _mutual_trust_values(member_ids, network)
+    if not trust_values:
+        return False
+
+    avg_trust = sum(trust_values) / len(trust_values)
+    if avg_trust <= threshold:
+        return False
+
+    pairs_above = sum(1 for t in trust_values if t > threshold)
+    required_above = math.ceil(0.6 * len(trust_values))
+    return pairs_above >= required_above
+
+
 def _has_required_game_awareness(
     member_ids: Sequence[int],
     houseguests: Sequence[Houseguest],
@@ -226,6 +254,80 @@ def _generate_alliance_name(member_ids: Sequence[int], rng: Random) -> str:
     return f"{rng.choice(adjectives)} {rng.choice(nouns)} {len(member_ids)}"
 
 
+def calculate_alliance_stability(
+    member_ids: Sequence[int],
+    houseguests: Sequence[Houseguest],
+    relationships: RelationshipNetwork | Sequence[Relationship],
+) -> float:
+    """Compute a 0-100 stability score for an alliance.
+
+    Formula constants (tunable — behaviour is the requirement):
+    - Base by size: 97 for duo, -12 per extra member (97/85/73/61/49 for 2-6).
+    - Loyalty shift: average member loyalty relative to 50, scaled to +/-18.
+      Plus a weakest-link penalty when the lowest loyalty is below 40:
+      penalty = (40 - min_loyalty) * 0.4, up to ~16 points extra drag.
+    - Trust shift: average mutual trust relative to 50, scaled to +/-15.
+    - Final value is clamped to [0, 100].
+
+    Behaviour assertions:
+    - Loyal duo (loyalty=85, trust=80): >= 85.
+    - 6-person mixed/low group (loyalty mix ~40, trust=40): <= 45.
+    - One low-loyalty member drags an otherwise-good group down.
+    """
+    network = _as_network(relationships)
+    size = len(member_ids)
+
+    # --- Base component ---
+    # 2 -> 97, 3 -> 85, 4 -> 73, 5 -> 61, 6 -> 49
+    base = 97.0 - 12.0 * (size - 2)
+
+    # --- Loyalty component ---
+    loyalty_values = [
+        _find_houseguest(houseguests, mid).attributes.get(AttributeName.LOYALTY).effective_value
+        for mid in member_ids
+    ]
+    avg_loyalty = sum(loyalty_values) / len(loyalty_values)
+    min_loyalty = min(loyalty_values)
+
+    # Average loyalty shift: +/-18 centred on 50
+    loyalty_shift = (avg_loyalty - 50.0) * (18.0 / 50.0)
+
+    # Weakest-link drag: one disloyal member (below 40) drags the group down
+    # extra, even if others are loyal.
+    weakest_link_penalty = max(0.0, (40.0 - min_loyalty) * 0.4)
+
+    # --- Trust component ---
+    trust_values = _mutual_trust_values(member_ids, network)
+    avg_trust = (sum(trust_values) / len(trust_values)) if trust_values else 50.0
+
+    # Trust shift: +/-15 centred on 50
+    trust_shift = (avg_trust - 50.0) * (15.0 / 50.0)
+
+    raw = base + loyalty_shift - weakest_link_penalty + trust_shift
+    return max(0.0, min(100.0, raw))
+
+
+def _count_active_alliances_for_member(
+    member_id: int,
+    connection: sqlite3.Connection,
+) -> int:
+    """Return the number of active alliances the houseguest currently belongs to."""
+    row = connection.execute(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM alliance_members am
+        INNER JOIN alliances a ON a.id = am.alliance_id
+        WHERE am.houseguest_id = ?
+          AND am.left_week IS NULL
+          AND a.status = 'active';
+        """,
+        (int(member_id),),
+    ).fetchone()
+    if row is None:
+        return 0
+    return int(row["cnt"]) if isinstance(row, sqlite3.Row) else int(row[0])
+
+
 def _insert_alliance_row(
     connection: sqlite3.Connection,
     season_id: int,
@@ -235,6 +337,7 @@ def _insert_alliance_row(
     secrecy: float,
     integrity: float,
     fracture_risk: float,
+    stability: float = 50.0,
 ) -> int:
     """Insert an alliance and return its id."""
     cursor = connection.execute(
@@ -247,12 +350,13 @@ def _insert_alliance_row(
             secrecy,
             integrity,
             fracture_risk,
+            stability,
             last_fracture_week,
             last_fracture_outcome,
             status,
             dissolved_week
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, NULL);
         """,
         (
             season_id,
@@ -262,6 +366,7 @@ def _insert_alliance_row(
             secrecy,
             integrity,
             fracture_risk,
+            stability,
             AllianceStatus.ACTIVE.value,
         ),
     )
@@ -327,14 +432,16 @@ def form_alliance(
     if len(ordered_member_ids) != len(member_ids):
         raise ValueError("member_ids must be unique.")
 
-    strength = _average_mutual_trust_strength(ordered_member_ids, relationships)
+    network = _as_network(relationships)
+    strength = _average_mutual_trust_strength(ordered_member_ids, network)
     secrecy = _minimum_member_deceptiveness(ordered_member_ids, houseguests)
-    integrity = calculate_alliance_integrity(ordered_member_ids, relationships)
+    integrity = calculate_alliance_integrity(ordered_member_ids, network)
     fracture_risk = calculate_fracture_risk(
         integrity=integrity,
         secrecy=secrecy,
         member_count=len(ordered_member_ids),
     )
+    stability = calculate_alliance_stability(ordered_member_ids, houseguests, network)
     name = _generate_alliance_name(ordered_member_ids, random_generator)
 
     alliance_id = _insert_alliance_row(
@@ -346,6 +453,7 @@ def form_alliance(
         secrecy=secrecy,
         integrity=integrity,
         fracture_risk=fracture_risk,
+        stability=stability,
     )
     _insert_alliance_members(connection, alliance_id, ordered_member_ids, week_number)
 
@@ -366,6 +474,7 @@ def form_alliance(
                 "secrecy": secrecy,
                 "integrity": integrity,
                 "fracture_risk": fracture_risk,
+                "stability": stability,
             }
         ),
     )
@@ -380,8 +489,12 @@ def form_alliance(
         secrecy=secrecy,
         integrity=integrity,
         fracture_risk=fracture_risk,
+        stability=stability,
         status=AllianceStatus.ACTIVE,
     )
+
+
+MAX_ALLIANCES_PER_PERSON: int = 3
 
 
 def check_alliance_formation_probability(
@@ -396,7 +509,14 @@ def check_alliance_formation_probability(
     trust_threshold: float = DEFAULT_TRUST_THRESHOLD,
 ) -> list[AllianceFormationAttempt]:
     """
-    Evaluate eligible 2-5 member groups and run formation probability rolls.
+    Evaluate eligible 2-6 member groups and run formation probability rolls.
+
+    Formation gate (Pass 1):
+    - Size 2: all pairs must exceed trust_threshold (strict, unchanged).
+    - Size 3+: relaxed gate — average pair trust >= threshold AND at least
+      ceil(0.6 * pair_count) pairs individually above threshold.
+    - Per-person cap: skip any group where any member is already in
+      MAX_ALLIANCES_PER_PERSON (3) active alliances.
     """
     if connection is None:
         raise ValueError("connection is required for alliance formation checks.")
@@ -410,12 +530,26 @@ def check_alliance_formation_probability(
     attempts: list[AllianceFormationAttempt] = []
 
     candidate_member_ids = sorted(houseguest.id for houseguest in houseguests)
-    max_group_size = min(5, len(candidate_member_ids))
+    max_group_size = min(6, len(candidate_member_ids))
     for group_size in range(2, max_group_size + 1):
         for member_group in combinations(candidate_member_ids, group_size):
-            if not _all_pairs_meet_trust_threshold(member_group, network, trust_threshold):
-                continue
+            # Trust gate: strict all-pairs for duos, relaxed for larger groups
+            if group_size == 2:
+                if not _all_pairs_meet_trust_threshold(member_group, network, trust_threshold):
+                    continue
+            else:
+                if not _large_group_meets_trust_threshold(member_group, network, trust_threshold):
+                    continue
+
             if not _has_required_game_awareness(member_group, houseguests):
+                continue
+
+            # Per-person cap: skip if any member is already at the cap
+            over_cap = any(
+                _count_active_alliances_for_member(mid, connection) >= MAX_ALLIANCES_PER_PERSON
+                for mid in member_group
+            )
+            if over_cap:
                 continue
 
             probability = _calculate_formation_probability(
@@ -797,8 +931,10 @@ def dissolve_alliance(
 __all__ = [
     "AllianceFormationAttempt",
     "FractureCheckResult",
+    "MAX_ALLIANCES_PER_PERSON",
     "SecrecyCheckResult",
     "apply_fracture_outcome",
+    "calculate_alliance_stability",
     "check_alliance_formation_probability",
     "check_fracture",
     "check_secrecy",

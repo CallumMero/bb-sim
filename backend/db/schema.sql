@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS alliances (
         last_fracture_outcome IN ('departure', 'subgroup_split', 'dissolution', 'confrontation')
         OR last_fracture_outcome IS NULL
     ),
+    stability REAL NOT NULL DEFAULT 50 CHECK (stability >= 0 AND stability <= 100),
     status TEXT NOT NULL CHECK (status IN ('active', 'dissolved')),
     dissolved_week INTEGER NULL,
     FOREIGN KEY (season_id) REFERENCES seasons (id) ON DELETE CASCADE

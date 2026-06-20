@@ -204,6 +204,7 @@ def _load_alliances(connection: sqlite3.Connection, season_id: int) -> list[Alli
                 secrecy=float(row["secrecy"]),
                 integrity=float(row["integrity"]) if row["integrity"] is not None else 75.0,
                 fracture_risk=float(row["fracture_risk"]) if row["fracture_risk"] is not None else 0.0,
+                stability=float(row["stability"]) if row["stability"] is not None else 50.0,
                 last_fracture_week=(
                     int(row["last_fracture_week"]) if row["last_fracture_week"] is not None else None
                 ),
@@ -1299,12 +1300,13 @@ def restore_snapshot(
                     secrecy,
                     integrity,
                     fracture_risk,
+                    stability,
                     last_fracture_week,
                     last_fracture_outcome,
                     status,
                     dissolved_week
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """,
                 (
                     int(alliance_payload["id"]),
@@ -1315,6 +1317,7 @@ def restore_snapshot(
                     float(alliance_payload.get("secrecy", 50.0)),
                     float(alliance_payload.get("integrity", 75.0)),
                     float(alliance_payload.get("fracture_risk", 0.0)),
+                    float(alliance_payload.get("stability", 50.0)),
                     alliance_payload.get("last_fracture_week"),
                     alliance_payload.get("last_fracture_outcome"),
                     str(alliance_payload.get("status", AllianceStatus.ACTIVE.value)),

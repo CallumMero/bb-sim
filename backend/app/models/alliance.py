@@ -37,6 +37,7 @@ class Alliance(BaseModel):
     secrecy: float
     integrity: float = Field(default=75.0, ge=0.0, le=100.0)
     fracture_risk: float = Field(default=0.0, ge=0.0, le=1.0)
+    stability: float = Field(default=50.0, ge=0.0, le=100.0)
     last_fracture_week: int | None = Field(default=None, ge=1)
     last_fracture_outcome: AllianceFractureOutcome | None = None
     status: AllianceStatus = AllianceStatus.ACTIVE

@@ -78,6 +78,7 @@ def _load_active_alliances(connection: sqlite3.Connection, season_id: int) -> li
                 secrecy=float(row["secrecy"]),
                 integrity=float(row["integrity"]) if row["integrity"] is not None else 75.0,
                 fracture_risk=float(row["fracture_risk"]) if row["fracture_risk"] is not None else 0.0,
+                stability=float(row["stability"]) if row["stability"] is not None else 50.0,
                 last_fracture_week=(
                     int(row["last_fracture_week"]) if row["last_fracture_week"] is not None else None
                 ),
@@ -1295,7 +1296,7 @@ def run_week(
                 "evicted_id": week.evicted_id,
                 "hoh_id": week.hoh_id,
             },
-        )
+           )
     return week
 
 
