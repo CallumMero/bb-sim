@@ -85,7 +85,11 @@ def build_continuity_context(
 ) -> dict[str, Any]:
     """Return continuity variables for one event render pass."""
     context: dict[str, Any] = {
-        "continuity_last_evicted_name": "Unknown",
+        # `continuity_last_evicted_name` is intentionally None until a prior
+        # eviction is found.  In week 1 there is no evictee, so any template
+        # that references it must gate on a prior eviction existing (e.g.
+        # continuity_current_week_number >= 2) rather than render "Unknown".
+        "continuity_last_evicted_name": None,
         "continuity_last_hoh_name": "Unknown",
         "continuity_previous_event_type": "none",
         "continuity_current_week_number": 0,
@@ -106,7 +110,10 @@ def build_continuity_context(
     eviction_data = _row_data(eviction_row)
     evicted_id_raw = eviction_data.get("evicted_id")
     evicted_id = int(evicted_id_raw) if evicted_id_raw is not None else None
-    context["continuity_last_evicted_name"] = _houseguest_name(houseguest_lookup, evicted_id)
+    # Only populate when a real prior evictee exists; otherwise leave None so
+    # week-1 narration never renders "Last week, Unknown left."
+    if evicted_id is not None:
+        context["continuity_last_evicted_name"] = _houseguest_name(houseguest_lookup, evicted_id)
 
     competition_row = _fetch_previous_event_row(
         connection,

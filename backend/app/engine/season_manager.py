@@ -645,6 +645,9 @@ def create_season(
         cast_count = len(draft_global_ids) + rookie_count
         season_config["houseguest_count"] = cast_count
 
+    if cast_count < 4:
+        raise ValueError(f"Cast size must be at least 4 (got {cast_count}).")
+
     if db_path is None:
         from backend.app.database import get_db_path
 
@@ -799,6 +802,10 @@ def run_finale(
         finalists = finalists[:finale_threshold]
         if len(finalists) < 2:
             raise ValueError("Finale requires at least two finalists.")
+        if int(season_state.current_week) <= 0:
+            raise ValueError(
+                "Finale requires at least one completed week before a winner can be crowned."
+            )
 
         jurors = [
             houseguest
@@ -931,10 +938,16 @@ def run_finale(
         is_unanimous_result = runner_up_votes_count == 0 and jury_size_count > 0
 
         finale_involved = [winner_id] + ([runner_up_id] if runner_up_id is not None else [])
+        # Attach the finale to the final week so it appears in week recaps.
+        final_week_row = connection.execute(
+            "SELECT id FROM weeks WHERE season_id = ? ORDER BY week_number DESC LIMIT 1;",
+            (season.id,),
+        ).fetchone()
+        final_week_id = int(final_week_row["id"]) if final_week_row is not None else None
         finale_event_id = insert_event(
             connection=connection,
             season_id=season.id,
-            week_id=None,
+            week_id=final_week_id,
             day_number=max(1, int(season_state.current_week) * 3),
             event_type=EventType.FINALE.value,
             description=f"Season finale: {winner_id} wins",
@@ -959,7 +972,7 @@ def run_finale(
         finale_event_obj = Event(
             id=finale_event_id,
             season_id=season.id,
-            week_id=None,
+            week_id=final_week_id,
             day_number=max(1, int(season_state.current_week) * 3),
             event_type=EventType.FINALE,
             description=f"Season finale: {winner_id} wins",
@@ -973,17 +986,21 @@ def run_finale(
                 "is_unanimous": is_unanimous_result,
             },
         )
-        try:
-            generate_event_narrative(
-                finale_event_obj,
-                houseguest_lookup=_hg_lookup,
-                connection=connection,
-                rng=_finale_narrative_rng(season.id, finale_event_id),
-                persist=True,
-            )
-        except ValueError:
-            # Narrative templates may not be available in all test configurations; swallow gracefully.
-            pass
+        # With zero jurors there is no jury vote, so the jury-vote finale
+        # narrative ("wins X to Y ... closer than the house expected") would be
+        # nonsensical. Skip narrative emission entirely in that degenerate case.
+        if jury_size_count > 0:
+            try:
+                generate_event_narrative(
+                    finale_event_obj,
+                    houseguest_lookup=_hg_lookup,
+                    connection=connection,
+                    rng=_finale_narrative_rng(season.id, finale_event_id),
+                    persist=True,
+                )
+            except ValueError:
+                # Narrative templates may not be available in all test configurations; swallow gracefully.
+                pass
 
         season.status = SeasonStatus.COMPLETE
         connection.execute(
@@ -1037,6 +1054,13 @@ def run_full_season(
     finale_threshold = int(season.config.get("finale_threshold", DEFAULT_FINALE_THRESHOLD))
     random_generator = rng
 
+    # Safety ceiling: a healthy season removes at least one houseguest per week,
+    # so the loop must terminate well within this bound. If the active count
+    # ever stops decreasing we break with a clear error instead of spinning
+    # forever.
+    max_iterations = int(season.houseguest_count) * 2 + 5
+    iteration_count = 0
+
     while True:
         connection = get_connection(db_path=db_path)
         try:
@@ -1045,6 +1069,13 @@ def run_full_season(
             connection.close()
         if active_count <= finale_threshold:
             break
+        iteration_count += 1
+        if iteration_count > max_iterations:
+            raise RuntimeError(
+                "run_full_season exceeded its maximum iteration ceiling "
+                f"({max_iterations}); active houseguest count is not decreasing "
+                f"(stuck at {active_count})."
+            )
         run_next_week(
             season,
             db_path=db_path,

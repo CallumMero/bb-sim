@@ -200,6 +200,28 @@ def _create_event(
     )
 
 
+# At most this many GENERIC social-beat lines are narrated per week.  Generic
+# beats are the DIARY_ROOM social-interaction events emitted for every daily
+# pairing (rendered as "share a house moment..." / "Another social beat lands
+# as..." filler).  Meaningful beats (ARGUMENT, BONDING) are NOT capped and do
+# NOT count against this budget.
+_GENERIC_SOCIAL_NARRATE_CAP_PER_WEEK: int = 3
+
+
+def _generic_social_significance(event: Event) -> float:
+    """Rank a generic social beat by relationship impact (higher = more significant).
+
+    Larger swings (positive or negative) are preferred so the few lines that do
+    surface are the most consequential.  Falls back to 0.0 when no probability
+    data is present.
+    """
+    data = event.data or {}
+    positive = float(data.get("positive_probability", 0.0) or 0.0)
+    negative = float(data.get("negative_probability", 0.0) or 0.0)
+    # Distance from a flat neutral outcome: bigger means a more decisive beat.
+    return abs(positive - negative)
+
+
 def _emit_social_narrative(
     social_events: Sequence[Event],
     *,
@@ -207,22 +229,52 @@ def _emit_social_narrative(
     week_number: int,
     houseguest_lookup: Mapping[int, Houseguest],
     connection: sqlite3.Connection,
+    generic_budget: list[int] | None = None,
 ) -> None:
-    """Generate narrative lines for social beats without changing callback payloads."""
+    """Generate narrative lines for social beats without changing callback payloads.
+
+    `generic_budget` is a single-element mutable list carrying the remaining
+    number of GENERIC social-beat lines allowed for the current week.  Because
+    this function is invoked several times within one week (pre-nom, mid-week,
+    campaign), the caller threads the same list through every call so the cap
+    persists across them.  ARGUMENT / BONDING beats are always narrated and do
+    not draw down the budget.
+    """
+    # Always-narrate meaningful beats vs. capped generic filler.
+    meaningful: list[Event] = []
+    generic: list[Event] = []
     for social_event in social_events:
-        if social_event.event_type not in {EventType.DIARY_ROOM, EventType.ARGUMENT, EventType.BONDING}:
-            continue
+        if social_event.event_type in {EventType.ARGUMENT, EventType.BONDING}:
+            meaningful.append(social_event)
+        elif social_event.event_type == EventType.DIARY_ROOM:
+            generic.append(social_event)
+        # Any other event types are not narrated here (unchanged behaviour).
+
+    def _narrate(event: Event) -> None:
         generate_narrative(
-            event=social_event,
+            event=event,
             houseguest_lookup=houseguest_lookup,
             connection=connection,
             rng=_narrative_rng(
                 season_id=season_id,
                 week_number=week_number,
-                event_id=social_event.id,
+                event_id=event.id,
                 channel=5,
             ),
         )
+
+    for event in meaningful:
+        _narrate(event)
+
+    # Most significant generic beats first, so the budget is spent on the
+    # weightiest moments rather than the first few arbitrary pairings.
+    generic.sort(key=_generic_social_significance, reverse=True)
+    for event in generic:
+        if generic_budget is not None and generic_budget[0] <= 0:
+            break
+        _narrate(event)
+        if generic_budget is not None:
+            generic_budget[0] -= 1
 
 
 # Event types narrated by the dramatic sweep.
@@ -501,6 +553,10 @@ def run_week(
     # and other dramatic narration that references non-active houseguests.
     # Gameplay code uses season.houseguests / season.active_houseguests directly.
     houseguest_lookup = _build_full_narrative_lookup(connection, season.id, season.houseguests)
+    # Per-week budget for generic social-beat narration (filler).  Threaded
+    # through every _emit_social_narrative call this week so the cap persists
+    # across the pre-nom, mid-week, and campaign social phases.
+    generic_social_budget = [_GENERIC_SOCIAL_NARRATE_CAP_PER_WEEK]
     day_cursor = 1
     scheduled_twist_entries = resolve_twist_schedule_entries(season.config, week_number)
     active_twists: dict[str, tuple[object, dict[str, Any], dict[str, Any]]] = {}
@@ -666,6 +722,7 @@ def run_week(
             week_number=week_number,
             houseguest_lookup=houseguest_lookup,
             connection=connection,
+            generic_budget=generic_social_budget,
         )
         if event_callback is not None:
             for social_event in new_social_events:
@@ -854,6 +911,7 @@ def run_week(
         week_number=week_number,
         houseguest_lookup=houseguest_lookup,
         connection=connection,
+        generic_budget=generic_social_budget,
     )
 
     # Phase 7: veto ceremony.
@@ -972,6 +1030,7 @@ def run_week(
             week_number=week_number,
             houseguest_lookup=houseguest_lookup,
             connection=connection,
+            generic_budget=generic_social_budget,
         )
         if event_callback is not None:
             for social_event in new_social_events:

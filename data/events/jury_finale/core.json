@@ -2,6 +2,21 @@
   "category": "jury_finale",
   "templates": [
     {
+      "id": "finale_specific_unanimous_single_juror",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": ["finale", "unanimous"],
+      "conditions": {
+        "is_unanimous": true,
+        "jury_size": { "lte": 1 }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "A unanimous verdict. {winner_name} wins the season, taking the sole jury vote over {runner_up_name}. With one juror left to decide it, the call was clear."
+    },
+    {
       "id": "finale_specific_unanimous",
       "tier": "specific",
       "priority": 92,
@@ -9,11 +24,12 @@
       "tag_cooldown_weeks": 0,
       "tags": ["finale", "unanimous"],
       "conditions": {
-        "is_unanimous": true
+        "is_unanimous": true,
+        "jury_size": { "gte": 2 }
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "A unanimous verdict. {winner_name} wins the season with all {jury_size} jury votes, leaving {runner_up_name} without a single vote in their favor. The jury spoke with one voice."
+      "text": "A unanimous verdict. {winner_name} wins the season, sweeping all {jury_size} jury votes and leaving {runner_up_name} without a single vote in their favor. The jury spoke with one voice."
     },
     {
       "id": "finale_specific_close_vote",
@@ -51,7 +67,7 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The {jury_size} jurors have spoken. {winner_name} earns the win over {runner_up_name} by a margin of {winner_votes} to {runner_up_votes}. Every move, every deal, every vote has led to this moment."
+      "text": "The jury has spoken. {winner_name} earns the win over {runner_up_name} by a margin of {winner_votes} to {runner_up_votes}. Every move, every deal, every vote has led to this moment."
     },
     {
       "id": "finale_standard_runner_up",
@@ -63,7 +79,7 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "After {jury_size} jury votes, {winner_name} takes the title. {runner_up_name} finishes as runner-up with {runner_up_votes} votes — so close, but not close enough."
+      "text": "When the jury votes were counted, {winner_name} took the title. {runner_up_name} finishes as runner-up with {runner_up_votes} votes — so close, but not close enough."
     },
     {
       "id": "finale_fallback_generic",

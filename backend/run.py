@@ -313,10 +313,20 @@ def main() -> None:
         print(f"Database reset at {db_path}")
         return
     if args.command == "new-season":
+        try:
+            count = int(args.count)
+        except (TypeError, ValueError):
+            print("Error: --count must be an integer >= 4.", file=sys.stderr)
+            sys.exit(1)
+        if count < 4:
+            print(f"Error: --count must be an integer >= 4 (got {count}).", file=sys.stderr)
+            sys.exit(1)
+        # Pass rng=None so the engine derives its deterministic RNG from the
+        # stored rng_seed instead of an unseeded Random().
         season = create_season(
-            {"name": args.name, "houseguest_count": int(args.count)},
+            {"name": args.name, "houseguest_count": count},
             db_path=db_path,
-            rng=RandomSeed.default(),
+            rng=None,
         )
         print(f"Created Season {season.id}: {season.name}")
         print("Cast:")
@@ -336,14 +346,14 @@ def main() -> None:
 
     if args.command == "run-week":
         season = _load_season_model(db_path, season_id)
-        week = run_next_week(season, db_path=db_path, rng=RandomSeed.default())
+        week = run_next_week(season, db_path=db_path, rng=None)
         print(f"Ran Week {week.week_number} for Season {season_id}.")
         _print_week_summary(db_path, season_id, week.week_number)
         return
 
     if args.command == "run-season":
         season = _load_season_model(db_path, season_id)
-        finale_result = run_full_season(season, db_path=db_path, rng=RandomSeed.default())
+        finale_result = run_full_season(season, db_path=db_path, rng=None)
         print(f"Completed Season {season_id}. Winner: HG {finale_result['winner_id']}")
         _print_status(db_path, season_id)
         return

@@ -12,7 +12,8 @@
         "upset"
       ],
       "conditions": {
-        "is_upset": true
+        "is_upset": true,
+        "continuity_current_week_number": { "gte": 2 }
       },
       "continuity_refs": [
         "last_evicted_name"
@@ -25,6 +26,30 @@
         }
       ],
       "text": "Upset alert: {winner_name} stole the {comp_type} {category} comp at just {winner_prob}% odds, while {runner_up_name} sat at {runner_up_prob}%. Last week, {continuity_last_evicted_name} left; this week, the power map flips."
+    },
+    {
+      "id": "comp_specific_upset_week1",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 2,
+      "tags": [
+        "competition",
+        "upset"
+      ],
+      "conditions": {
+        "is_upset": true,
+        "continuity_current_week_number": { "lte": 1 }
+      },
+      "continuity_refs": [],
+      "state_changes": [
+        {
+          "type": "threat_heat_spike",
+          "target": "winner_id",
+          "magnitude": 4.0
+        }
+      ],
+      "text": "Upset alert: {winner_name} stole the {comp_type} {category} comp at just {winner_prob}% odds, while {runner_up_name} sat at {runner_up_prob}%. The power map flips before the house even settles in."
     },
     {
       "id": "comp_specific_dominant",

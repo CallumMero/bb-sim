@@ -314,7 +314,16 @@ def generate_competition_event(
 ) -> Event:
     """Create and persist a COMPETITION event for one resolved competition."""
     winner_entry = competition.get_entry(competition.winner_id or -1)
-    runner_up_entry = competition.entries[1] if len(competition.entries) > 1 else None
+    winner_id = competition.winner_id
+    # The runner-up is the highest-probability entry that is NOT the winner.
+    # Entries are sorted by descending probability, but the winner is chosen by
+    # a weighted roll, so entries[0]/entries[1] are not guaranteed to differ
+    # from the winner — taking entries[1] blindly can make a houseguest their
+    # own runner-up ("X beats X"). Skip the winner explicitly instead.
+    runner_up_entry = next(
+        (entry for entry in competition.entries if entry.houseguest_id != winner_id),
+        None,
+    )
 
     event_data = {
         "competition_id": competition.id,
@@ -335,10 +344,29 @@ def generate_competition_event(
             for entry in competition.entries
         ],
     }
-    description = (
-        f"{competition.comp_type.value.upper()} {competition.category.value} competition resolved. "
-        f"Winner: HG {competition.winner_id}."
-    )
+    # Resolve the winner's display name so stored descriptions never leak a raw
+    # "HG <id>" token (which previously got interpolated verbatim into diary-room
+    # confessional templates). Fall back gracefully if the row is missing.
+    winner_name: str | None = None
+    if winner_id is not None:
+        name_row = connection.execute(
+            "SELECT name FROM houseguests WHERE id = ?;",
+            (winner_id,),
+        ).fetchone()
+        if name_row is not None and name_row["name"] is not None:
+            winner_name = str(name_row["name"])
+    # Build the description with the resolved name and no trailing fragment, so
+    # it embeds cleanly into downstream confessional templates.
+    if winner_name is not None:
+        description = (
+            f"{competition.comp_type.value.upper()} {competition.category.value} "
+            f"competition won by {winner_name}"
+        )
+    else:
+        description = (
+            f"{competition.comp_type.value.upper()} {competition.category.value} "
+            f"competition resolved"
+        )
     involved_ids = [entry.houseguest_id for entry in competition.entries]
     event_id = insert_event(
         connection=connection,

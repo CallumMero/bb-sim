@@ -119,7 +119,7 @@ _CATEGORY_CONDITION_KEYS: dict[str, frozenset[str]] = {
     "betrayal": frozenset({"is_blindside"}),
     "alliance": frozenset({"alliance_event"}),
     "twist": frozenset({"twist_type"}),
-    "jury_finale": frozenset({"is_unanimous"}),
+    "jury_finale": frozenset({"is_unanimous", "jury_size"}),
 }
 
 # Per-category variable names allowed in {placeholder} expressions.
@@ -905,7 +905,7 @@ def _jury_finale_context(
     runner_up_votes = int(event.data.get("runner_up_votes", 0))
     jury_size = int(event.data.get("jury_size", winner_votes + runner_up_votes))
     is_unanimous = bool(event.data.get("is_unanimous", runner_up_votes == 0))
-    conditions = {"is_unanimous": is_unanimous}
+    conditions = {"is_unanimous": is_unanimous, "jury_size": jury_size}
     variables = {
         "winner_name": _houseguest_name(houseguest_lookup, winner_id),
         "runner_up_name": _houseguest_name(houseguest_lookup, runner_up_id),

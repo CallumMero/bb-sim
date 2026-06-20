@@ -65,6 +65,40 @@
       "text": "{name_a} and {name_b} keep things light, but even neutral chats can alter future votes."
     },
     {
+      "id": "social_standard_neutral_chat_alt1",
+      "tier": "standard",
+      "priority": 61,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "social",
+        "neutral_chat"
+      ],
+      "conditions": {
+        "event_subtype": "neutral_chat"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} trade small talk by the kitchen counter, each quietly filing the other away."
+    },
+    {
+      "id": "social_standard_neutral_chat_alt2",
+      "tier": "standard",
+      "priority": 60,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 1,
+      "tags": [
+        "social",
+        "neutral_chat"
+      ],
+      "conditions": {
+        "event_subtype": "neutral_chat"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "A low-key exchange between {name_a} and {name_b} reveals nothing yet shifts everything underneath."
+    },
+    {
       "id": "social_fallback_generic",
       "tier": "fallback",
       "priority": 20,
@@ -93,6 +127,51 @@
       "continuity_refs": [],
       "state_changes": [],
       "text": "Another social beat lands as {name_a} and {name_b} exchange information and read each other's intentions."
+    },
+    {
+      "id": "social_fallback_kitchen_corner",
+      "tier": "fallback",
+      "priority": 17,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} catches {name_b} for a quiet word, the kind of moment that decides loyalties later."
+    },
+    {
+      "id": "social_fallback_backyard_drift",
+      "tier": "fallback",
+      "priority": 16,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Out in the backyard, {name_a} and {name_b} feel each other out without tipping their hands."
+    },
+    {
+      "id": "social_fallback_passing_read",
+      "tier": "fallback",
+      "priority": 15,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "fallback"
+      ],
+      "conditions": {},
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} cross paths and take a careful read on where the house is leaning."
     }
   ]
 }
