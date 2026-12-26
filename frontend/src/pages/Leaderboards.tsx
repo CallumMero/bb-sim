@@ -6,6 +6,7 @@ import { RosterProfileModal } from "../components/roster/RosterProfileCard";
 import { LoadingState } from "../components/system/LoadingState";
 import { getRoster, getRosterProfile } from "../services/api";
 import type { GlobalRosterEntry, RosterProfile } from "../types/simulation";
+import { archetypeLabel } from "../utils/format";
 
 type LeaderboardTab =
   | "seasons_played"
@@ -247,7 +248,7 @@ export function LeaderboardsPage() {
                     <div>
                       <p className="font-semibold">{row.name}</p>
                       <p className="text-xs text-[var(--text-muted)]">
-                        {profileBusyId === row.id ? "Loading profile..." : row.archetype}
+                        {profileBusyId === row.id ? "Loading profile..." : archetypeLabel(row.archetype)}
                       </p>
                     </div>
                     <span className="text-right font-semibold">{row.valueLabel}</span>

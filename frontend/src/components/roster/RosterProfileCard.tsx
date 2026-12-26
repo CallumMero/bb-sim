@@ -1,7 +1,28 @@
 import { useMemo, useState } from "react";
 
 import { AttributeBar } from "../houseguest/AttributeBar";
-import type { RosterProfile, RosterSeasonAppearance } from "../../types/simulation";
+import type { RosterKeyMoment, RosterProfile, RosterSeasonAppearance } from "../../types/simulation";
+import { archetypeLabel, shortStatus } from "../../utils/format";
+
+/** Career moments keep every stored event; only these are worth reading back. */
+const MOMENT_TYPES = new Set([
+  "competition",
+  "nomination",
+  "veto_ceremony",
+  "eviction",
+  "betrayal",
+  "alliance_formed",
+  "alliance_dissolved",
+  "argument",
+  "bonding",
+  "finale",
+]);
+
+function readableMoments(moments: RosterKeyMoment[]): RosterKeyMoment[] {
+  return moments
+    .filter((moment) => MOMENT_TYPES.has(moment.event_type))
+    .map((moment) => ({ ...moment, description: moment.description.replace(/\bHG \d+\b/g, "a houseguest") }));
+}
 
 interface RosterProfileCardProps {
   profile: RosterProfile;
@@ -77,7 +98,7 @@ export function RosterProfileCard({ profile }: RosterProfileCardProps) {
           )}
         </div>
         <p className="panel-subtle mt-1">
-          {houseguest.archetype} | Age {profile.current_age} | {houseguest.hometown} | {houseguest.occupation}
+          {archetypeLabel(houseguest.archetype)} | Age {profile.current_age} | {houseguest.hometown} | {houseguest.occupation}
         </p>
       </header>
 
@@ -148,7 +169,7 @@ interface SeasonHistoryRowProps {
 }
 
 function SeasonHistoryRow({ appearance, expanded, onToggle }: SeasonHistoryRowProps) {
-  const moments = appearance.key_moments;
+  const moments = readableMoments(appearance.key_moments);
   const result = appearanceResult(appearance);
   return (
     <>
@@ -181,7 +202,7 @@ function SeasonHistoryRow({ appearance, expanded, onToggle }: SeasonHistoryRowPr
             <ul className="space-y-1 text-xs text-[var(--text-muted)]">
               {moments.slice(0, 6).map((moment, index) => (
                 <li key={`${appearance.season_id}-${index}`}>
-                  <span className="text-[var(--accent-cyan)]">[{moment.event_type}]</span> {moment.description}
+                  <span className="text-[var(--accent-cyan)]">{shortStatus(moment.event_type)}:</span> {moment.description}
                 </li>
               ))}
               {moments.length > 6 && <li>...and {moments.length - 6} more.</li>}

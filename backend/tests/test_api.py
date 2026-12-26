@@ -72,54 +72,50 @@ def test_season_endpoints_create_and_advance_three_weeks(tmp_path: Path) -> None
         assert missing_response.status_code == 404
 
 
-def test_create_season_supports_24_rookies_without_archetype_cap(tmp_path: Path) -> None:
-    """Season creation should allow full 24-rookie casts without archetype duplication caps."""
+def test_create_season_accepts_only_classic_cast_sizes(tmp_path: Path) -> None:
+    """Classic is 12 to 18 houseguests; other sizes are refused before anything is written."""
+    client = _build_client(tmp_path)
+    headers = {"X-Producer-Key": "api-test-key"}
+
+    def create(count: int):
+        body = {"name": f"Cast of {count}", "houseguest_count": count, "config": {}}
+        return client.post("/api/seasons", json=body, headers=headers)
+
+    with client:
+        for count in (11, 19):
+            assert create(count).status_code == 422
+        assert client.get("/api/seasons").json()["seasons"] == []
+        for count in (12, 18):
+            created = create(count)
+            assert created.status_code == 201
+            assert len(created.json()["houseguests"]) == count
+
+
+def test_websocket_announces_an_advance_without_results(tmp_path: Path) -> None:
+    """Viewers hear that the season moved, in order, and nothing about what happened."""
     client = _build_client(tmp_path)
     producer_headers = {"X-Producer-Key": "api-test-key"}
     with client:
         create_response = client.post(
             "/api/seasons",
-            json={"name": "Twenty Four Rookies", "houseguest_count": 24, "config": {}},
-            headers=producer_headers,
-        )
-        assert create_response.status_code == 201
-        payload = create_response.json()
-        assert len(payload["houseguests"]) == 24
-
-
-def test_websocket_stream_orders_probability_before_result(tmp_path: Path) -> None:
-    """WebSocket should receive probability_distribution before competition_result."""
-    client = _build_client(tmp_path)
-    producer_headers = {"X-Producer-Key": "api-test-key"}
-    with client:
-        create_response = client.post(
-            "/api/seasons",
-            json={"name": "WS Test Season", "houseguest_count": 10, "config": {}},
+            json={"name": "WS Test Season", "houseguest_count": 12, "config": {}},
             headers=producer_headers,
         )
         assert create_response.status_code == 201
         season_id = int(create_response.json()["season"]["id"])
 
-        event_types: list[str] = []
         with client.websocket_connect(f"/ws/seasons/{season_id}") as websocket:
-            # Consume initial connection heartbeat.
-            first = websocket.receive_json()
-            event_types.append(first["type"])
-
+            websocket.receive_json()  # Connection confirmation.
             advance_response = client.post(f"/api/seasons/{season_id}/advance", headers=producer_headers)
             assert advance_response.status_code == 200
+            messages = [websocket.receive_json() for _ in range(3)]
 
-            # Collect until week_complete.
-            for _ in range(80):
-                message = websocket.receive_json()
-                event_type = str(message["type"])
-                event_types.append(event_type)
-                if event_type == "week_complete":
-                    break
-
-        assert "probability_distribution" in event_types
-        assert "competition_result" in event_types
-        assert event_types.index("probability_distribution") < event_types.index("competition_result")
+        assert [message["type"] for message in messages] == [
+            "simulation_started",
+            "simulation_finished",
+            "cursor_changed",
+        ]
+        assert messages[-1]["data"] == {"viewing": advance_response.json()["viewing"]}
 
 
 def test_mutating_season_endpoints_require_producer_key(tmp_path: Path) -> None:
@@ -128,7 +124,7 @@ def test_mutating_season_endpoints_require_producer_key(tmp_path: Path) -> None:
     with client:
         missing_key_create = client.post(
             "/api/seasons",
-            json={"name": "Missing Key", "houseguest_count": 10, "config": {}},
+            json={"name": "Missing Key", "houseguest_count": 12, "config": {}},
         )
         assert missing_key_create.status_code == 403
 
@@ -140,7 +136,7 @@ def test_websocket_client_messages_are_ack_only_and_rate_limited(tmp_path: Path)
     with client:
         create_response = client.post(
             "/api/seasons",
-            json={"name": "WS Client Message Test", "houseguest_count": 8, "config": {}},
+            json={"name": "WS Client Message Test", "houseguest_count": 12, "config": {}},
             headers=producer_headers,
         )
         assert create_response.status_code == 201

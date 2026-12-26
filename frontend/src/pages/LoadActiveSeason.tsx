@@ -40,13 +40,7 @@ export function LoadActiveSeasonPage() {
     };
   }, []);
 
-  const activePlayableSeasons = useMemo(
-    () =>
-      seasons.filter(
-        (season) => season.status === "active" && Number.isFinite(season.current_week) && season.current_week > 0,
-      ),
-    [seasons],
-  );
+  const activePlayableSeasons = useMemo(() => seasons.filter((season) => season.status === "active"), [seasons]);
 
   return (
     <main className="relative isolate flex min-h-screen items-center justify-center overflow-hidden px-4 py-8">
@@ -87,7 +81,9 @@ export function LoadActiveSeasonPage() {
                   className="w-full rounded-lg border border-[var(--line)] bg-[rgba(24,29,41,0.66)] p-4 text-left transition hover:border-[var(--accent-cyan)]"
                 >
                   <p className="text-lg font-semibold">{season.name}</p>
-                  <p className="panel-subtle">Week {season.current_week} | {season.status}</p>
+                  <p className="panel-subtle">
+                    {season.current_week > 0 ? `Week ${season.current_week}` : "Not started yet"} | {season.houseguest_count} houseguests
+                  </p>
                 </button>
               ))
             )}

@@ -5,69 +5,73 @@
       "id": "dr_specific_comp_beast",
       "tier": "specific",
       "priority": 90,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "diary_room",
         "comp_beast"
       ],
       "conditions": {
-        "archetype": "COMP_BEAST"
+        "archetype": "COMP_BEAST",
+        "moment": "won_hoh"
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name} (DR): \"After {event_desc}, I am locked in. Winning out is still on the table.\""
+      "text": "{name} (DR): \"I came here to win things. That was a thing. I won it. Next question.\""
     },
     {
       "id": "dr_specific_strategist",
       "tier": "specific",
-      "priority": 88,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "diary_room",
         "strategist"
       ],
       "conditions": {
-        "archetype": "STRATEGIST"
+        "archetype": "STRATEGIST",
+        "moment": "won_hoh"
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name} (DR): \"{event_desc} changes the win tree. I'm already rerouting my endgame lines.\""
+      "text": "{name} (DR): \"Everybody's going to come and tell me what they think I should do. And I'm going to nod, and say that's a really good point, and then do what I decided on about four seconds after I won.\""
     },
     {
       "id": "dr_standard_manipulator",
-      "tier": "standard",
-      "priority": 65,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "diary_room",
         "manipulator"
       ],
       "conditions": {
-        "archetype": "MANIPULATOR"
+        "archetype": "MANIPULATOR",
+        "moment": "won_hoh"
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name} (DR): \"{event_desc} looked messy, but the best games are built in messy moments.\""
+      "text": "{name} (DR): \"The beautiful part about being HoH is I don't have to go looking for anybody. They come to me, they tell me each other's secrets, and I say, wow, that must be so hard for you.\""
     },
     {
       "id": "dr_standard_social_butterfly",
-      "tier": "standard",
-      "priority": 62,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "diary_room",
         "social_butterfly"
       ],
       "conditions": {
-        "archetype": "SOCIAL_BUTTERFLY"
+        "archetype": "SOCIAL_BUTTERFLY",
+        "moment": "won_hoh"
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name} (DR): \"After {event_desc}, every conversation matters even more. I need people calm and close.\""
+      "text": "{name} (DR): \"I'm so happy! And then I remembered I have to put two people on the block and I went, oh no, I like people. Why did I win this? No, I'm happy. I'm so happy.\""
     },
     {
       "id": "dr_fallback_generic",
@@ -82,12 +86,12 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name} (DR): \"{event_desc} changes the board. I need to adapt before anyone else does.\""
+      "text": "{name} (DR): \"I'm going to need a minute with this one. Can we take a minute? Is that a thing we do in here?\""
     },
     {
       "id": "dr_fallback_pressure",
       "tier": "fallback",
-      "priority": 18,
+      "priority": 20,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
       "tags": [
@@ -97,7 +101,635 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name} (DR): \"This game never slows down. {event_desc} means I have to stay one step ahead.\""
+      "text": "{name} (DR): \"Every time I think I've got a handle on this house, the handle comes off.\""
+    },
+    {
+      "id": "dr_specific_floater_hoh",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "floater"
+      ],
+      "conditions": {
+        "archetype": "FLOATER",
+        "moment": "won_hoh"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"My whole plan was to not be in charge of anything. So this is, um. This is a setback.\""
+    },
+    {
+      "id": "dr_specific_wildcard_hoh",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "wildcard"
+      ],
+      "conditions": {
+        "archetype": "WILDCARD",
+        "moment": "won_hoh"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Do I have a plan? No. Does anybody else know I don't have a plan? Also no. This is the most powerful I've ever been in my life.\""
+    },
+    {
+      "id": "dr_specific_showmance_hoh",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "showmance"
+      ],
+      "conditions": {
+        "archetype": "SHOWMANCE",
+        "moment": "won_hoh"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"The first thing I thought about was who I wanted to tell. The second thing I thought was, oh, that's going to be a problem for me, isn't it.\""
+    },
+    {
+      "id": "dr_specific_underdog_hoh",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "underdog"
+      ],
+      "conditions": {
+        "archetype": "UNDERDOG",
+        "moment": "won_hoh"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I'd like to thank everybody who didn't think I could do this. I won't read out the whole list, because I've got nominations to make and we'd be here all night.\""
+    },
+    {
+      "id": "dr_specific_villain_hoh",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "villain"
+      ],
+      "conditions": {
+        "archetype": "VILLAIN",
+        "moment": "won_hoh"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Everybody's about to be so sweet to me. I hope they really commit to it, because I love it, and it isn't going to change a single thing.\""
+    },
+    {
+      "id": "dr_standard_hoh_great_system",
+      "tier": "standard",
+      "priority": 70,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room"
+      ],
+      "conditions": {
+        "moment": "won_hoh"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Okay. Okay! I'm HoH. I get one week where nobody can touch me, and I have to spend it making two people hate me. Great system. Love it here.\""
+    },
+    {
+      "id": "dr_standard_hoh_humble",
+      "tier": "standard",
+      "priority": 72,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "streak"
+      ],
+      "conditions": {
+        "moment": "won_hoh",
+        "season_wins": {
+          "gte": 2
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"That's {season_wins} wins now. I'm trying to be humble about it, and I'm being told it isn't working.\""
+    },
+    {
+      "id": "dr_specific_final_hoh",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "endgame"
+      ],
+      "conditions": {
+        "moment": "won_final_hoh"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Three of us left, and I get to pick who's sitting next to me at the end. I've wanted this the entire time, and right now I'd give it to literally anybody else.\""
+    },
+    {
+      "id": "dr_specific_veto_oxygen",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "veto_win"
+      ],
+      "conditions": {
+        "moment": "won_veto",
+        "speaker_on_block": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"When you're on the block, the veto isn't a prize, it's oxygen. And I got it. So, hi. Still breathing.\""
+    },
+    {
+      "id": "dr_specific_veto_attention",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "veto_win"
+      ],
+      "conditions": {
+        "moment": "won_veto",
+        "speaker_on_block": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"So now I've got the veto, and I've also got everybody's full attention. Funny how those two showed up together.\""
+    },
+    {
+      "id": "dr_specific_veto_let_them_be_nice",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "veto_win"
+      ],
+      "conditions": {
+        "moment": "won_veto",
+        "speaker_on_block": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I could save somebody. I could save nobody. I could also just let them all be nice to me for a day, and I'm not ruling that out.\""
+    },
+    {
+      "id": "dr_specific_comp_beast_nominated",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "comp_beast"
+      ],
+      "conditions": {
+        "archetype": "COMP_BEAST",
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"{hoh_first} put me on the block, and the way off the block is to go win something. That's like threatening a fish with a lake.\""
+    },
+    {
+      "id": "dr_specific_strategist_nominated",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "strategist"
+      ],
+      "conditions": {
+        "archetype": "STRATEGIST",
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I'm not upset. I'm doing math. It just happens that {hoh_first}'s name keeps turning up in the math.\""
+    },
+    {
+      "id": "dr_specific_manipulator_nominated",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "manipulator"
+      ],
+      "conditions": {
+        "archetype": "MANIPULATOR",
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Here's what's going to happen. I'm going to be so gracious about this that {hoh_first} starts to feel terrible. And then we'll find out who's really on the block.\""
+    },
+    {
+      "id": "dr_specific_social_butterfly_nominated",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "social_butterfly"
+      ],
+      "conditions": {
+        "archetype": "SOCIAL_BUTTERFLY",
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I'm not going to cry about it. I'm going to go and talk to every single person in this house, and then maybe I'll cry about it.\""
+    },
+    {
+      "id": "dr_specific_floater_nominated",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "floater"
+      ],
+      "conditions": {
+        "archetype": "FLOATER",
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I've worked so hard at being nobody's problem. And {hoh_first} looked at all of that work and went, sure, how about you.\""
+    },
+    {
+      "id": "dr_specific_wildcard_nominated",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "wildcard"
+      ],
+      "conditions": {
+        "archetype": "WILDCARD",
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Me and {other_nominee_first} on the block. You want to know the truth? I was getting bored. Let's go.\""
+    },
+    {
+      "id": "dr_specific_showmance_nominated",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "showmance"
+      ],
+      "conditions": {
+        "archetype": "SHOWMANCE",
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"The block's bad. What's worse is finding out who can still look at you over breakfast, because I'm somebody who really needs to be looked at over breakfast.\""
+    },
+    {
+      "id": "dr_specific_underdog_nominated",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "underdog"
+      ],
+      "conditions": {
+        "archetype": "UNDERDOG",
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Cool. The block. I've been counted out by better than {hoh_first}, and I'm still the one sitting here talking to you.\""
+    },
+    {
+      "id": "dr_specific_villain_nominated",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "villain"
+      ],
+      "conditions": {
+        "archetype": "VILLAIN",
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I want to be very clear that I'm not angry with {hoh_first}. I'm just taking notes. And I have lovely handwriting.\""
+    },
+    {
+      "id": "dr_standard_nominated_mug",
+      "tier": "standard",
+      "priority": 74,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "block_history"
+      ],
+      "conditions": {
+        "moment": "nominated",
+        "times_nominated": {
+          "gte": 3
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"This is trip number {times_nominated} to the block. I should have my own mug up there by now.\""
+    },
+    {
+      "id": "dr_standard_nominated_personally",
+      "tier": "standard",
+      "priority": 70,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room"
+      ],
+      "conditions": {
+        "moment": "nominated"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"They all tell you not to take it personally. It's my person up there. How else am I supposed to take it?\""
+    },
+    {
+      "id": "dr_specific_replacement_nice_week",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "veto_fallout"
+      ],
+      "conditions": {
+        "moment": "replacement"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I wasn't even part of this! I was having a nice week. I was giving people advice.\""
+    },
+    {
+      "id": "dr_specific_replacement_somebody_else",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "veto_fallout"
+      ],
+      "conditions": {
+        "moment": "replacement"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"The veto gets used, somebody comes down, somebody else goes up. I always wondered how the somebody else feels about it. So, quick update.\""
+    },
+    {
+      "id": "dr_specific_replacement_rest_of_the_list",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "veto_fallout"
+      ],
+      "conditions": {
+        "moment": "replacement",
+        "house_size": {
+          "gte": 6
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Somebody had to go up, and out of everybody in this house, {hoh_first} landed on me. I'd love to see the rest of that list.\""
+    },
+    {
+      "id": "dr_specific_comp_beast_survived",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "comp_beast"
+      ],
+      "conditions": {
+        "archetype": "COMP_BEAST",
+        "moment": "survived"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I don't love it when it comes down to a vote. You can't train for a vote. But {evicted_first} is out and I'm not, so I'll take it.\""
+    },
+    {
+      "id": "dr_specific_strategist_survived",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "strategist"
+      ],
+      "conditions": {
+        "archetype": "STRATEGIST",
+        "moment": "survived",
+        "vote_kind": "house_vote"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"So now I know a little more about who I can count on and a lot more about who I can't. Terrible week. Great information.\""
+    },
+    {
+      "id": "dr_specific_manipulator_survived",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "manipulator"
+      ],
+      "conditions": {
+        "archetype": "MANIPULATOR",
+        "moment": "survived"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I said a lot of things to a lot of people this week. And now I've got to remember which things, because I'm still here.\""
+    },
+    {
+      "id": "dr_specific_social_butterfly_survived",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "social_butterfly"
+      ],
+      "conditions": {
+        "archetype": "SOCIAL_BUTTERFLY",
+        "moment": "survived"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I'm sad about {evicted_first}, I really am, and I'm also so relieved I could scream, and I think you're allowed to be both. Right? You can be both?\""
+    },
+    {
+      "id": "dr_specific_floater_survived",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "floater"
+      ],
+      "conditions": {
+        "archetype": "FLOATER",
+        "moment": "survived"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"You know what's great about being a little bit forgettable? Nights like this one.\""
+    },
+    {
+      "id": "dr_specific_wildcard_survived",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "wildcard"
+      ],
+      "conditions": {
+        "archetype": "WILDCARD",
+        "moment": "survived"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"I had a goodbye speech ready and everything. It was really good. Now I have to save it, and I'm honestly a little annoyed.\""
+    },
+    {
+      "id": "dr_specific_showmance_survived",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "showmance"
+      ],
+      "conditions": {
+        "archetype": "SHOWMANCE",
+        "moment": "survived"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"My heart's still going. Feel that. No, I know you can't, I'm just saying, if you could.\""
+    },
+    {
+      "id": "dr_specific_underdog_survived",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "underdog"
+      ],
+      "conditions": {
+        "archetype": "UNDERDOG",
+        "moment": "survived"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"That was the chance to get rid of me. That was it, right there, and it walked out the door with {evicted_first}.\""
+    },
+    {
+      "id": "dr_specific_villain_survived",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room",
+        "villain"
+      ],
+      "conditions": {
+        "archetype": "VILLAIN",
+        "moment": "survived"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Goodnight, {evicted_first}. And if anybody voted against me tonight, don't worry, I'm not going to ask. I'd much rather guess out loud.\""
+    },
+    {
+      "id": "dr_standard_survived_sinks_in",
+      "tier": "standard",
+      "priority": 70,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "diary_room"
+      ],
+      "conditions": {
+        "moment": "survived"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name} (DR): \"Still here. I'm going to say that a few more times tonight until it sinks in. Still here.\""
     }
   ]
 }

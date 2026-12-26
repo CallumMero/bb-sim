@@ -141,7 +141,7 @@ def test_rewind_guard_and_roster_archive_endpoints(tmp_path: Path) -> None:
     with client:
         create_response = client.post(
             "/api/seasons",
-            json={"name": "Rewind/API", "houseguest_count": 8, "config": {"seed": 42}},
+            json={"name": "Rewind/API", "houseguest_count": 12, "config": {"seed": 42}},
             headers=producer_headers,
         )
         assert create_response.status_code == 201
@@ -215,11 +215,11 @@ def test_rewind_guard_and_roster_archive_endpoints(tmp_path: Path) -> None:
 
         archive_detail = client.get(f"/api/archive/{season_id}")
         assert archive_detail.status_code == 200
-        assert len(archive_detail.json()["standings"]) == 8
+        assert len(archive_detail.json()["standings"]) == 12
 
         roster = client.get("/api/roster")
         assert roster.status_code == 200
-        assert len(roster.json()["items"]) >= 8
+        assert len(roster.json()["items"]) >= 12
         global_id = int(roster.json()["items"][0]["id"])
 
         roster_profile = client.get(f"/api/roster/{global_id}")
@@ -234,7 +234,7 @@ def test_season_lock_returns_conflict_when_already_held(tmp_path: Path) -> None:
     with client:
         created = client.post(
             "/api/seasons",
-            json={"name": "Lock Test", "houseguest_count": 8, "config": {}},
+            json={"name": "Lock Test", "houseguest_count": 12, "config": {}},
             headers=producer_headers,
         )
         assert created.status_code == 201
@@ -265,7 +265,7 @@ def test_force_nomination_validates_inputs_and_still_allows_valid_payload(tmp_pa
     with client:
         create_response = client.post(
             "/api/seasons",
-            json={"name": "Force Nomination Validation", "houseguest_count": 8, "config": {"seed": 7}},
+            json={"name": "Force Nomination Validation", "houseguest_count": 12, "config": {"seed": 7}},
             headers=producer_headers,
         )
         assert create_response.status_code == 201
@@ -319,7 +319,7 @@ def test_malformed_config_json_is_handled_without_500s(tmp_path: Path) -> None:
     with client:
         created = client.post(
             "/api/seasons",
-            json={"name": "Malformed Config", "houseguest_count": 8, "config": {}},
+            json={"name": "Malformed Config", "houseguest_count": 12, "config": {}},
             headers=producer_headers,
         )
         assert created.status_code == 201
@@ -362,7 +362,7 @@ def test_completed_season_cannot_be_advanced_or_rerun(tmp_path: Path) -> None:
     with client:
         created = client.post(
             "/api/seasons",
-            json={"name": "Complete Guard", "houseguest_count": 8, "config": {"seed": 42}},
+            json={"name": "Complete Guard", "houseguest_count": 12, "config": {"seed": 42}},
             headers=producer_headers,
         )
         assert created.status_code == 201

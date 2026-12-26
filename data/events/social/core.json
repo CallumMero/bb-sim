@@ -5,8 +5,8 @@
       "id": "social_specific_argument",
       "tier": "specific",
       "priority": 85,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "social",
         "argument"
@@ -22,14 +22,14 @@
           "magnitude": 5.0
         }
       ],
-      "text": "Tension explodes as {name_a} and {name_b} clash, sending shockwaves through this week's strategy talks."
+      "text": "{name_a} and {name_b} got into it today, and neither one came out of it liking the other any better."
     },
     {
       "id": "social_standard_bonding",
-      "tier": "standard",
-      "priority": 65,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "tier": "specific",
+      "priority": 85,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "social",
         "bonding"
@@ -45,14 +45,14 @@
           "magnitude": 3.0
         }
       ],
-      "text": "{name_a} and {name_b} connect on a calmer note, strengthening social trust in the middle of the chaos."
+      "text": "{name_a} and {name_b} got closer today. In any other house that's sweet. In this one it's evidence."
     },
     {
       "id": "social_standard_neutral_chat",
       "tier": "standard",
       "priority": 62,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "social",
         "neutral_chat"
@@ -62,14 +62,14 @@
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name_a} and {name_b} keep things light, but even neutral chats can alter future votes."
+      "text": "{name_a} and {name_b} talked today and nothing came of it. Enjoy it, because that's as calm as this place gets."
     },
     {
       "id": "social_standard_neutral_chat_alt1",
       "tier": "standard",
-      "priority": 61,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "priority": 62,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "social",
         "neutral_chat"
@@ -79,14 +79,14 @@
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name_a} and {name_b} trade small talk by the kitchen counter, each quietly filing the other away."
+      "text": "{name_a} and {name_b} made polite conversation. Nobody gained anything, nobody lost anything, everybody survived."
     },
     {
       "id": "social_standard_neutral_chat_alt2",
       "tier": "standard",
-      "priority": 60,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "priority": 62,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "social",
         "neutral_chat"
@@ -96,7 +96,7 @@
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "A low-key exchange between {name_a} and {name_b} reveals nothing yet shifts everything underneath."
+      "text": "A perfectly ordinary chat between {name_a} and {name_b}. There's nothing to report, and here we are reporting it."
     },
     {
       "id": "social_fallback_generic",
@@ -111,12 +111,12 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name_a} and {name_b} share a house moment that subtly shifts future decisions."
+      "text": "{name_a} and {name_b} had a moment today, and in this house there's no such thing as a small one."
     },
     {
       "id": "social_fallback_house_murmur",
       "tier": "fallback",
-      "priority": 18,
+      "priority": 20,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
       "tags": [
@@ -126,12 +126,12 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Another social beat lands as {name_a} and {name_b} exchange information and read each other's intentions."
+      "text": "Put {name_a} and {name_b} down as today's pair to watch."
     },
     {
       "id": "social_fallback_kitchen_corner",
       "tier": "fallback",
-      "priority": 17,
+      "priority": 20,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
       "tags": [
@@ -141,12 +141,12 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name_a} catches {name_b} for a quiet word, the kind of moment that decides loyalties later."
+      "text": "{name_a} and {name_b} left an impression on each other today. Ask again in a week which kind."
     },
     {
       "id": "social_fallback_backyard_drift",
       "tier": "fallback",
-      "priority": 16,
+      "priority": 20,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
       "tags": [
@@ -156,12 +156,12 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Out in the backyard, {name_a} and {name_b} feel each other out without tipping their hands."
+      "text": "Something shifted between {name_a} and {name_b} today. Give it a few days to turn into strategy."
     },
     {
       "id": "social_fallback_passing_read",
       "tier": "fallback",
-      "priority": 15,
+      "priority": 20,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
       "tags": [
@@ -171,7 +171,261 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{name_a} and {name_b} cross paths and take a careful read on where the house is leaning."
+      "text": "{name_a}, {name_b}, one conversation, and probably two versions of it by bedtime."
+    },
+    {
+      "id": "social_specific_same_fight_again",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "rivalry"
+      ],
+      "conditions": {
+        "event_subtype": "argument",
+        "prior_arguments": {
+          "gte": 1
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} are fighting again. At this point it's less of an argument and more of a standing appointment."
+    },
+    {
+      "id": "social_specific_allies_argue",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "alliance_drama"
+      ],
+      "conditions": {
+        "event_subtype": "argument",
+        "are_allies": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "On paper, {name_a} and {name_b} are both in {alliance_label}. Out loud, today, they were in an argument."
+    },
+    {
+      "id": "social_specific_nominee_argues_with_hoh",
+      "tier": "specific",
+      "priority": 96,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "block_pressure"
+      ],
+      "conditions": {
+        "event_subtype": "argument",
+        "nominee_involved": true,
+        "hoh_involved": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "There are smarter things to do on the block than argue with the HoH. {nominee_name} argued with {hoh_name} anyway."
+    },
+    {
+      "id": "social_specific_nominee_argues",
+      "tier": "specific",
+      "priority": 93,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "block_pressure"
+      ],
+      "conditions": {
+        "event_subtype": "argument",
+        "nominee_involved": true,
+        "hoh_involved": false,
+        "house_size": {
+          "gte": 4
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{nominee_name} needs votes this week. {nominee_first} also had an argument with {not_nominee_name} today. Those two facts aren't friends."
+    },
+    {
+      "id": "social_specific_friends_fall_out",
+      "tier": "specific",
+      "priority": 93,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "rivalry"
+      ],
+      "conditions": {
+        "event_subtype": "argument",
+        "prior_bonds": {
+          "gte": 1
+        },
+        "prior_arguments": 0
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Remember when {name_a} and {name_b} were getting along? They'd rather you didn't. Today it was an argument."
+    },
+    {
+      "id": "social_specific_argument_no_prize",
+      "tier": "specific",
+      "priority": 85,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social"
+      ],
+      "conditions": {
+        "event_subtype": "argument"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Today's entertainment was {name_a} versus {name_b}. There was no prize, and they both lost."
+    },
+    {
+      "id": "social_specific_fighters_make_up",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "reconciliation"
+      ],
+      "conditions": {
+        "event_subtype": "bonding",
+        "prior_arguments": {
+          "gte": 1
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} have argued in this house before. Today they got along, and honestly that's the more suspicious of the two."
+    },
+    {
+      "id": "social_specific_bonding_with_hoh",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "power_shift"
+      ],
+      "conditions": {
+        "event_subtype": "bonding",
+        "hoh_involved": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{not_hoh_name} got a lot closer to {hoh_name} today. What a lovely coincidence that {hoh_first} is the one in charge."
+    },
+    {
+      "id": "social_specific_bonding_again",
+      "tier": "specific",
+      "priority": 91,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social",
+        "close_pair"
+      ],
+      "conditions": {
+        "event_subtype": "bonding",
+        "prior_bonds": {
+          "gte": 1
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} got on famously again today. If they think nobody's keeping track, somebody is. It's us."
+    },
+    {
+      "id": "social_specific_bonding_trust",
+      "tier": "specific",
+      "priority": 85,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social"
+      ],
+      "conditions": {
+        "event_subtype": "bonding"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Somewhere between small talk and strategy, {name_a} and {name_b} started trusting each other a little more. People have been evicted for less."
+    },
+    {
+      "id": "social_standard_positive_chat",
+      "tier": "standard",
+      "priority": 66,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social"
+      ],
+      "conditions": {
+        "event_subtype": "positive_chat"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} had a good talk today. It wasn't a deal and it wasn't a pact, just two people who came away liking each other a bit more."
+    },
+    {
+      "id": "social_standard_positive_chat_votes",
+      "tier": "standard",
+      "priority": 66,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social"
+      ],
+      "conditions": {
+        "event_subtype": "positive_chat"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "An easy conversation for {name_a} and {name_b}, the kind nobody thinks about until it's time to count votes."
+    },
+    {
+      "id": "social_standard_negative_chat",
+      "tier": "standard",
+      "priority": 66,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social"
+      ],
+      "conditions": {
+        "event_subtype": "negative_chat"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} tried small talk. It got smaller."
+    },
+    {
+      "id": "social_standard_negative_chat_cooler",
+      "tier": "standard",
+      "priority": 66,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "social"
+      ],
+      "conditions": {
+        "event_subtype": "negative_chat"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{name_a} and {name_b} had a chat today that did neither of them any favors. They'll both be perfectly polite about it, which is worse."
     }
   ]
 }

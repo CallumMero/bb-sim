@@ -5,14 +5,15 @@
       "id": "veto_specific_used",
       "tier": "specific",
       "priority": 85,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "veto_ceremony",
         "used"
       ],
       "conditions": {
-        "veto_used": true
+        "veto_used": true,
+        "self_save": false
       },
       "continuity_refs": [],
       "state_changes": [
@@ -22,20 +23,21 @@
           "magnitude": 1.0
         }
       ],
-      "text": "{veto_winner_name} uses the veto, saving {saved_name}. {replacement_name} takes the replacement seat on the block."
+      "text": "{veto_winner_name} uses the veto on {saved_name}, and {replacement_name} gets the seat nobody wanted."
     },
     {
       "id": "veto_specific_hoh_plan_hit",
       "tier": "specific",
-      "priority": 82,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "priority": 85,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "veto_ceremony",
         "used"
       ],
       "conditions": {
-        "veto_used": true
+        "veto_used": true,
+        "self_save": false
       },
       "continuity_refs": [],
       "state_changes": [
@@ -45,41 +47,49 @@
           "magnitude": 1.0
         }
       ],
-      "text": "Veto shake-up: {veto_winner_name} changes the board, pulling down {saved_name} and forcing {replacement_name} into danger."
+      "text": "Down comes {saved_name}, courtesy of {veto_winner_name}. Up goes {replacement_name}, who'd been safe all week right until now."
     },
     {
       "id": "veto_standard_unused",
       "tier": "standard",
       "priority": 65,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "veto_ceremony",
         "unused"
       ],
       "conditions": {
-        "veto_used": false
+        "veto_used": false,
+        "veto_available": {
+          "neq": false
+        },
+        "winner_on_block": false
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{veto_winner_name} keeps nominations the same, and both nominees remain in danger."
+      "text": "{veto_winner_name} has the veto and leaves it at that. {nominee1_name} and {nominee2_name} are staying on the block."
     },
     {
       "id": "veto_standard_locked_block",
       "tier": "standard",
-      "priority": 63,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "priority": 65,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "veto_ceremony",
         "unused"
       ],
       "conditions": {
-        "veto_used": false
+        "veto_used": false,
+        "veto_available": {
+          "neq": false
+        },
+        "winner_on_block": false
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "No veto move this week: {veto_winner_name} stands down and the block stays frozen."
+      "text": "No save this week. {veto_winner_name} doesn't touch the nominations, and {nominee1_name} and {nominee2_name} go back to counting votes."
     },
     {
       "id": "veto_fallback_generic",
@@ -94,7 +104,7 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The veto ceremony ends with the block now set for eviction night."
+      "text": "The veto ceremony is over, and the block is set for eviction night."
     },
     {
       "id": "veto_fallback_final_board",
@@ -109,7 +119,119 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "With veto decisions complete, the house turns to final campaign mode before eviction."
+      "text": "With the veto settled, all that's left this week is the vote."
+    },
+    {
+      "id": "veto_specific_self_save_guess",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "veto_ceremony",
+        "self_save"
+      ],
+      "conditions": {
+        "veto_used": true,
+        "self_save": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "You'll never guess who {veto_winner_name} saved. It was {veto_winner_name}. {replacement_name} is the new name on the block."
+    },
+    {
+      "id": "veto_specific_self_save_sensible",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "veto_ceremony",
+        "self_save"
+      ],
+      "conditions": {
+        "veto_used": true,
+        "self_save": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{veto_winner_name} won the veto and did the sensible thing with it, which is leave. {hoh_name} fills the empty seat with {replacement_name}."
+    },
+    {
+      "id": "veto_specific_saves_ally",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "veto_ceremony",
+        "alliance_drama"
+      ],
+      "conditions": {
+        "saves_ally": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Membership has its benefits. {veto_winner_name} pulls {saved_name}, a fellow member of {alliance_label}, off the block, and {replacement_name} is the one who gets the bill."
+    },
+    {
+      "id": "veto_specific_hoh_replaces_with_ally",
+      "tier": "specific",
+      "priority": 93,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "veto_ceremony",
+        "alliance_drama"
+      ],
+      "conditions": {
+        "replacement_is_hoh_ally": true,
+        "saves_ally": false,
+        "house_size": {
+          "gte": 6
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{replacement_name} is in {alliance_label} with {hoh_name}. It didn't help. {hoh_first} needed a replacement nominee, and {replacement_first} is it."
+    },
+    {
+      "id": "veto_specific_nominee_does_not_use_it",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "veto_ceremony"
+      ],
+      "conditions": {
+        "veto_used": false,
+        "winner_on_block": true,
+        "veto_available": {
+          "neq": false
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{veto_winner_name} is on the block, holding the one thing that gets people off the block, and doesn't use it. Read that again if you need to."
+    },
+    {
+      "id": "veto_specific_nobody_can_replace",
+      "tier": "specific",
+      "priority": 96,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "veto_ceremony",
+        "endgame"
+      ],
+      "conditions": {
+        "veto_used": false,
+        "veto_available": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{veto_winner_name} has the veto and no way to use it, because there's nobody left who could take the empty seat. {nominee1_name} and {nominee2_name} stay on the block."
     }
   ]
 }

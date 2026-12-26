@@ -6,9 +6,11 @@ __pycache__/
 *.pyd
 .env
 *.db
+*.pre-migration-*
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+.quality/
 .claude/
 node_modules/
 frontend/node_modules/

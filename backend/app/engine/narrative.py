@@ -91,7 +91,9 @@ def select_template(
         if all(conditions.get(condition_key) == condition_value for condition_key, condition_value in candidate_conditions.items()):
             exact_matches.append(text)
 
-    pool = exact_matches or generic_matches or [str(candidate.get("text", "")) for candidate in candidates]
+    pool = exact_matches or generic_matches
+    if not pool:
+        raise ValueError(f"No template fits this '{key}' event.")
     return rng.choice(pool)
 
 
@@ -290,6 +292,7 @@ def generate_confessional(
     houseguest: Houseguest,
     event: Event,
     *,
+    houseguest_lookup: Mapping[int, Houseguest] | None = None,
     templates: dict[str, list[dict[str, Any]]] | None = None,
     connection: sqlite3.Connection | None = None,
     rng: Random,
@@ -301,6 +304,7 @@ def generate_confessional(
         return generate_diary_confessional(
             houseguest,
             event,
+            houseguest_lookup=houseguest_lookup,
             connection=connection,
             rng=rng,
             persist=True,

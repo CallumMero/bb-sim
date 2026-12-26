@@ -1,0 +1,16 @@
+.git
+venv
+.venv
+**/node_modules
+**/dist
+**/__pycache__
+.quality
+.pytest_cache
+.mypy_cache
+.ruff_cache
+**/.env
+**/.env.*
+.gh-token
+**/*.db
+**/*.db-wal
+**/*.db-shm

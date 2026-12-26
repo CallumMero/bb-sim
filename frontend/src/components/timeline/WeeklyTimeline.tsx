@@ -1,13 +1,19 @@
 import { useMemo } from "react";
 
-import type { EventLog, WeekSummary } from "../../types/simulation";
+import type { EventLog, StoryBeat, WeekSummary } from "../../types/simulation";
+import { shortStatus } from "../../utils/format";
 import { EventCard } from "./EventCard";
+
+/** Bookkeeping events that are not something a viewer watches happen. */
+const HIDDEN_EVENT_TYPES = new Set(["relationship_change", "alliance_exposed", "diary_room"]);
 
 interface WeeklyTimelineProps {
   weeks: WeekSummary[];
   currentWeek: number;
   selectedWeek: number | null;
   events: EventLog[];
+  /** Story beats for the season. When given, they replace the raw event list. */
+  beats?: StoryBeat[];
   onSelectWeek: (weekNumber: number) => void;
   onRewindWeek: (weekNumber: number) => Promise<void>;
   rewindBusy?: boolean;
@@ -18,6 +24,7 @@ export function WeeklyTimeline({
   currentWeek,
   selectedWeek,
   events,
+  beats,
   onSelectWeek,
   onRewindWeek,
   rewindBusy = false,
@@ -30,20 +37,19 @@ export function WeeklyTimeline({
     () => (selectedWeek === null ? null : (orderedWeeks.find((week) => week.week_number === selectedWeek)?.id ?? null)),
     [orderedWeeks, selectedWeek],
   );
-  const weekEvents = useMemo(() => {
-    if (selectedWeekId === null) {
-      return [];
-    }
-    return events
-      .filter((event) => event.week_id === selectedWeekId)
-      .sort((left, right) => {
-        const dayDelta = left.day_number - right.day_number;
-        if (dayDelta !== 0) {
-          return dayDelta;
-        }
-        return left.id - right.id;
-      });
-  }, [events, selectedWeekId]);
+  const weekEvents = useMemo(
+    () =>
+      beats !== undefined || selectedWeekId === null
+        ? []
+        : events
+            .filter((event) => event.week_id === selectedWeekId && !HIDDEN_EVENT_TYPES.has(event.event_type))
+            .sort((left, right) => left.id - right.id),
+    [beats, events, selectedWeekId],
+  );
+  const weekBeats = useMemo(
+    () => (beats ?? []).filter((beat) => beat.week_number === selectedWeek),
+    [beats, selectedWeek],
+  );
 
   return (
     <div className="grid gap-3 lg:grid-cols-[220px_minmax(0,1fr)]">
@@ -74,10 +80,18 @@ export function WeeklyTimeline({
         ))}
       </aside>
       <section className="soft-scrollbar max-h-[560px] space-y-2 overflow-y-auto pr-1">
-        {weekEvents.length === 0 ? (
-          <p className="panel-subtle">No events for this week yet.</p>
-        ) : (
-          weekEvents.map((event) => <EventCard key={event.id} event={event} />)
+        {weekBeats.map((beat) => (
+          <EventCard key={beat.event_id} beat={beat} />
+        ))}
+        {weekEvents.map((event) => (
+          <article key={event.id} className="card-shell px-3 py-2">
+            <p className="text-sm font-semibold">{shortStatus(event.event_type)}</p>
+            <p className="panel-subtle">Day {event.day_number}</p>
+            <p className="text-sm">{event.description}</p>
+          </article>
+        ))}
+        {weekBeats.length === 0 && weekEvents.length === 0 && (
+          <p className="panel-subtle">{selectedWeek === null ? "Choose a week." : "Nothing to show for this week yet."}</p>
         )}
       </section>
     </div>

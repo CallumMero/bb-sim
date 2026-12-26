@@ -1,48 +1,14 @@
 # Development Workflow
 
-This document exists to keep bb-sim stable across Windows and WSL during the renovation pass.
+The current workflow is in [development setup and quality gate](development.md). It replaces the older renovation-era install instructions. Use the declared versions and committed locks; keep Windows and WSL dependencies in separate checkouts.
 
-## Intended Local Workflow
+Track work through the [completion checklist](product-completion-checklist.md), [local issue conventions](agents/issue-tracker.md) and dated evidence under `docs/baselines/`. The [release scope](release-scope.md) controls which features belong in the first release.
 
-bb-sim can be worked on from either:
-- Windows PowerShell / Command Prompt
-- WSL / bash
+## Branches
 
-But you must treat frontend dependencies as environment-specific.
+`main` is the core project and should always work. Nothing is committed straight to it.
 
-## Frontend Rule
-
-Do not reuse the same `frontend/node_modules` install across Windows and WSL.
-
-Why:
-- the frontend toolchain uses native optional dependencies
-- those dependencies can install differently per OS/runtime
-- reusing a Windows install from WSL can break `npm run build`
-
-If you switch environments:
-1. delete `frontend/node_modules`
-2. run `npm install` again in the environment you are actually using
-
-## Backend Rule
-
-Backend dependencies are simpler, but still easier to reason about if each environment uses its own virtual environment.
-
-Recommended:
-- Windows: `venv/`
-- WSL: `.venv/`
-
-## Renovation Baseline
-
-During this cleanup pass, the verified baseline was:
-- backend tests passing locally
-- frontend build/lint expected to run after reinstalling frontend dependencies in the active environment
-- README updated to reflect current routes, scope, and file names
-
-## Practical Advice
-
-Pick one environment for a given work session and stay there.
-
-That means:
-- do not bounce back and forth between Windows npm and WSL npm on the same install
-- do not assume a dirty working tree proves the app is broken
-- rerun validation after reinstalling dependencies when switching environments
+1. Start each update from an up-to-date `main` on its own branch, named for what it does, such as `voting-history-grid`.
+2. Push the branch and wait for all three GitHub checks to pass.
+3. Merge it once Cal has approved it, as one squashed commit.
+4. Delete the branch, then bring local copies of `main` up to date.

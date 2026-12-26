@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 
 from backend.app.database import get_connection
+from backend.app.engine.story import build_story
+from backend.app.models.event import EventType
+from backend.app.viewing.cursor import hidden_season_ids
 
 router = APIRouter(prefix="/api/archive", tags=["archive"])
 
@@ -30,6 +34,45 @@ def _safe_json_loads(payload: str | None, default: Any) -> Any:
         return default
 
 
+# The moments worth keeping: the week's big beats and what broke alliances.
+_KEY_MOMENT_KINDS: frozenset[str] = frozenset(
+    {
+        EventType.COMPETITION.value,
+        EventType.NOMINATION.value,
+        EventType.VETO_CEREMONY.value,
+        EventType.EVICTION.value,
+        EventType.TWIST.value,
+        EventType.BETRAYAL.value,
+        EventType.ALLIANCE_FORMED.value,
+        EventType.ALLIANCE_DISSOLVED.value,
+        EventType.JURY_VOTE.value,
+        EventType.FINALE.value,
+    }
+)
+
+
+def _key_moments(connection: sqlite3.Connection, season_id: int) -> list[dict[str, Any]]:
+    """Return one readable moment per event, in order.
+
+    Read from `events` rather than the copy frozen in each appearance, which
+    repeats an event once per person and only knows the week's row id.
+    """
+    beats = build_story(connection, season_id, through_event_id=None)
+    first_week_event = next((beat["event_id"] for beat in beats if beat["week_number"] is not None), None)
+    moments = []
+    for beat in beats:
+        if beat["kind"] not in _KEY_MOMENT_KINDS:
+            continue
+        if beat["week_number"] is not None:
+            week_label = f"Week {beat['week_number']}"
+        elif first_week_event is None or beat["event_id"] < first_week_event:
+            week_label = "Pre-season"
+        else:
+            week_label = "Week unknown"
+        moments.append({**beat, "week_label": week_label})
+    return moments
+
+
 @router.get("", status_code=status.HTTP_200_OK)
 def list_archived_seasons() -> dict[str, Any]:
     """List completed seasons with summary metadata."""
@@ -44,9 +87,13 @@ def list_archived_seasons() -> dict[str, Any]:
             """
         ).fetchall()
 
+        # A finished season stays out until its finale has been watched.
+        hidden = hidden_season_ids(connection)
         payload: list[dict[str, Any]] = []
         for season_row in season_rows:
             season_id = int(season_row["id"])
+            if season_id in hidden:
+                continue
             winner_row = connection.execute(
                 """
                 SELECT h.id, h.name
@@ -56,20 +103,6 @@ def list_archived_seasons() -> dict[str, Any]:
                 """,
                 (season_id,),
             ).fetchone()
-            key_moment_rows = connection.execute(
-                """
-                SELECT key_moments_json
-                FROM season_appearances
-                WHERE season_id = ?;
-                """,
-                (season_id,),
-            ).fetchall()
-            key_moment_count = 0
-            for row in key_moment_rows:
-                moments = _safe_json_loads(row["key_moments_json"], [])
-                if isinstance(moments, list):
-                    key_moment_count += len(moments)
-
             payload.append(
                 {
                     "season_id": season_id,
@@ -78,7 +111,7 @@ def list_archived_seasons() -> dict[str, Any]:
                     "weeks_played": int(season_row["current_week"]),
                     "winner_id": int(winner_row["id"]) if winner_row is not None else None,
                     "winner_name": str(winner_row["name"]) if winner_row is not None else None,
-                    "key_moment_count": key_moment_count,
+                    "key_moment_count": len(_key_moments(connection, season_id)),
                     "created_at": season_row["created_at"],
                     "completed_at": season_row["updated_at"],
                 }
@@ -101,7 +134,7 @@ def get_archive_season_detail(season_id: int) -> dict[str, Any]:
             """,
             (season_id,),
         ).fetchone()
-        if season_row is None:
+        if season_row is None or season_id in hidden_season_ids(connection):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Completed season {season_id} not found.",
@@ -159,32 +192,6 @@ def get_archive_season_detail(season_id: int) -> dict[str, Any]:
         ).fetchall()
         final_relationships = [dict(row) for row in relationship_rows]
 
-        key_moment_rows = connection.execute(
-            """
-            SELECT sa.global_houseguest_id, gh.name, sa.key_moments_json
-            FROM season_appearances sa
-            INNER JOIN global_houseguests gh ON gh.id = sa.global_houseguest_id
-            WHERE sa.season_id = ?;
-            """,
-            (season_id,),
-        ).fetchall()
-        key_moments: list[dict[str, Any]] = []
-        for row in key_moment_rows:
-            moments = _safe_json_loads(row["key_moments_json"], [])
-            if not isinstance(moments, list):
-                continue
-            for moment in moments:
-                if not isinstance(moment, dict):
-                    continue
-                key_moments.append(
-                    {
-                        "global_houseguest_id": int(row["global_houseguest_id"]),
-                        "houseguest_name": str(row["name"]),
-                        **moment,
-                    }
-                )
-        key_moments.sort(key=lambda item: (int(item.get("week_id") or 0), int(item.get("day_number") or 0)))
-
         return {
             "season": {
                 "id": int(season_row["id"]),
@@ -196,7 +203,7 @@ def get_archive_season_detail(season_id: int) -> dict[str, Any]:
                 "config": _safe_json_loads(season_row["config_json"], {}),
             },
             "standings": standings,
-            "key_moments": key_moments,
+            "key_moments": _key_moments(connection, season_id),
             "alliances": alliances,
             "final_relationships": final_relationships,
         }

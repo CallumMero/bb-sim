@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 
 import type { Competition } from "../../types/simulation";
-import { asPercent } from "../../utils/format";
+import { asPercent, competitionLabel } from "../../utils/format";
 
 interface CompetitionResultsProps {
   competitions: Competition[];
@@ -55,7 +55,7 @@ export function CompetitionResults({ competitions }: CompetitionResultsProps) {
               onClick={() => toggleExpanded(competition.id)}
             >
               <span className="font-semibold">
-                Week {competition.week_number ?? "?"} | {competition.comp_type.toUpperCase()} {competition.category}
+                Week {competition.week_number ?? "?"} | {competition.comp_type === "hoh" ? "HoH" : "Veto"}: {competitionLabel(competition.category)}
               </span>
               <span className="panel-subtle">{open ? "Hide" : "Show"} odds</span>
             </button>

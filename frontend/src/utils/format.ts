@@ -25,3 +25,21 @@ export function parseEventData(dataJson?: string): Record<string, unknown> {
 export function shortStatus(status: string): string {
   return status.replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
+
+// Same wording as the timeline (backend/app/engine/story.py).
+const COMPETITION_LABELS: Record<string, string> = {
+  pure_strength: "Strength",
+  endurance_mental: "Endurance and mental",
+  physical_mental: "Physical and mental",
+  full_blend: "Mixed skills",
+  crapshoot: "Luck",
+};
+
+export function competitionLabel(category: string): string {
+  return COMPETITION_LABELS[category] ?? shortStatus(category);
+}
+
+/** "COMP_BEAST" -> "Comp Beast". */
+export function archetypeLabel(archetype: string): string {
+  return shortStatus(archetype.toLowerCase());
+}

@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import exp
 from random import Random
 import sqlite3
 from typing import Mapping, Sequence
 
 from backend.app.engine.attributes import get_vote_scores
+from backend.app.engine.probability import weighted_random_select
 from backend.app.engine.ticket_calculations import apply_floor, tickets_to_probability_distribution
 from backend.app.engine.ticket_contexts import (
     ALLIANCE_DIRECTIVE_MULTIPLIER_MAX,
@@ -38,6 +39,22 @@ from backend.app.models.houseguest import Houseguest, HouseguestStatus
 from backend.app.models.relationship import Relationship, RelationshipNetwork
 
 
+# Late-game vote-shift tuning constants.
+LATE_GAME_HOUSE_SIZE = 8
+LATE_THREAT_BONUS_MAX = 0.6
+ALLIANCE_LOYALTY_DECAY = 0.7
+
+
+def _endgame_factor(active_house_size: int | None) -> float:
+    """Return endgame factor in [0, 1] (0 at house>=8, ramping to 1 near final 2-3)."""
+    if active_house_size is None:
+        return 0.0
+    return max(
+        0.0,
+        min(1.0, (LATE_GAME_HOUSE_SIZE - active_house_size) / float(LATE_GAME_HOUSE_SIZE - 2)),
+    )
+
+
 @dataclass(frozen=True)
 class VoteResult:
     """One resolved eviction vote cast by one voter."""
@@ -59,6 +76,8 @@ class EvictionVoteResult:
     evicted_id: int
     tie_breaker_used: bool
     hoh_tiebreak_vote: int | None
+    # Ordinary ballots only; `tally` also counts an HoH tie-break.
+    ordinary_tally: dict[int, int] = field(default_factory=dict)
 
 
 def _normalize_relationship_scale(value: float) -> float:
@@ -164,8 +183,10 @@ def calculate_vote_probability(
     relationships: RelationshipNetwork | Sequence[Relationship] | None = None,
     alliances: Sequence[Alliance] | None = None,
     campaign_effectiveness: Mapping[int, float] | None = None,
+    active_house_size: int | None = None,
 ) -> tuple[float, float]:
     """Return (prob_evict_nominee_a, prob_evict_nominee_b) that sums to 1.0."""
+    endgame_factor = _endgame_factor(active_house_size)
     base_score_a, base_score_b = get_vote_scores(
         voter=voter,
         nominee_a=nominee_a,
@@ -194,8 +215,11 @@ def calculate_vote_probability(
     )
 
     # Better campaigns reduce eviction pressure for that nominee.
-    tickets_a *= 1.15 - (campaign_a * 0.45)
-    tickets_b *= 1.15 - (campaign_b * 0.45)
+    # SOCIAL AMPLIFICATION: campaigning matters more late, so strong campaigners
+    # shed more eviction pressure as the house shrinks.
+    campaign_weight = 0.45 + (endgame_factor * 0.30)
+    tickets_a *= 1.15 - (campaign_a * campaign_weight)
+    tickets_b *= 1.15 - (campaign_b * campaign_weight)
 
     if nominee_a.attributes.get(AttributeName.CHARISMA).effective_value > CHARISMA_SYMPATHY_THRESHOLD:
         tickets_a *= CHARISMA_SYMPATHY_MULTIPLIER
@@ -213,6 +237,9 @@ def calculate_vote_probability(
         directive = ALLIANCE_DIRECTIVE_MULTIPLIER_MIN + (
             (ALLIANCE_DIRECTIVE_MULTIPLIER_MAX - ALLIANCE_DIRECTIVE_MULTIPLIER_MIN) * loyalty
         )
+        # ALLIANCE LOYALTY DECAY: alliance multipliers weaken toward 1.0 late game.
+        protection = 1.0 + (protection - 1.0) * (1.0 - endgame_factor * ALLIANCE_LOYALTY_DECAY)
+        directive = 1.0 + (directive - 1.0) * (1.0 - endgame_factor * ALLIANCE_LOYALTY_DECAY)
         tickets_a *= protection
         tickets_b *= directive
     elif _shares_active_alliance(voter.id, nominee_b.id, alliances) and not _shares_active_alliance(
@@ -225,6 +252,9 @@ def calculate_vote_probability(
         directive = ALLIANCE_DIRECTIVE_MULTIPLIER_MIN + (
             (ALLIANCE_DIRECTIVE_MULTIPLIER_MAX - ALLIANCE_DIRECTIVE_MULTIPLIER_MIN) * loyalty
         )
+        # ALLIANCE LOYALTY DECAY: alliance multipliers weaken toward 1.0 late game.
+        protection = 1.0 + (protection - 1.0) * (1.0 - endgame_factor * ALLIANCE_LOYALTY_DECAY)
+        directive = 1.0 + (directive - 1.0) * (1.0 - endgame_factor * ALLIANCE_LOYALTY_DECAY)
         tickets_b *= protection
         tickets_a *= directive
 
@@ -237,6 +267,12 @@ def calculate_vote_probability(
         tickets_a *= hoh_pressure
     else:
         tickets_b *= hoh_pressure
+
+    # THREAT CONSENSUS: late game, the house piles eviction pressure on the
+    # higher-threat nominee across alliance lines (temporary coalitions).
+    if endgame_factor > 0.0:
+        tickets_a *= 1.0 + endgame_factor * LATE_THREAT_BONUS_MAX * (nominee_a.threat_heat / 100.0)
+        tickets_b *= 1.0 + endgame_factor * LATE_THREAT_BONUS_MAX * (nominee_b.threat_heat / 100.0)
 
     distribution = tickets_to_probability_distribution(
         apply_floor(
@@ -309,6 +345,7 @@ def cast_vote(
     relationships: RelationshipNetwork | Sequence[Relationship] | None = None,
     alliances: Sequence[Alliance] | None = None,
     campaign_effectiveness: Mapping[int, float] | None = None,
+    active_house_size: int | None = None,
 ) -> VoteResult:
     """Resolve one eviction vote and persist it."""
     probability_evict_a, probability_evict_b = calculate_vote_probability(
@@ -318,6 +355,7 @@ def cast_vote(
         relationships=relationships,
         alliances=alliances,
         campaign_effectiveness=campaign_effectiveness,
+        active_house_size=active_house_size,
     )
     roll_value = rng.random()
     voted_to_evict_id = nominee_a.id if roll_value <= probability_evict_a else nominee_b.id
@@ -366,8 +404,14 @@ def run_eviction_vote(
     relationships: RelationshipNetwork | Sequence[Relationship] | None = None,
     alliances: Sequence[Alliance] | None = None,
     campaign_effectiveness: Mapping[int, float] | None = None,
+    active_house_size: int | None = None,
+    weighted_tiebreak: bool = False,
 ) -> EvictionVoteResult:
-    """Run full eviction voting and return tally + evictee."""
+    """Run full eviction voting and return tally + evictee.
+
+    `weighted_tiebreak` makes the HoH's deciding ballot a weighted draw;
+    otherwise the likelier choice is always taken (legacy seasons).
+    """
     eligible_voters = [
         voter
         for voter in voters
@@ -387,10 +431,12 @@ def run_eviction_vote(
             relationships=relationships,
             alliances=alliances,
             campaign_effectiveness=campaign_effectiveness,
+            active_house_size=active_house_size,
         )
         vote_results.append(vote_result)
         tally[vote_result.voted_to_evict_id] += 1
 
+    ordinary_tally = dict(tally)
     tie_breaker_used = False
     hoh_tiebreak_vote: int | None = None
     if tally[nominee_a.id] == tally[nominee_b.id]:
@@ -402,8 +448,14 @@ def run_eviction_vote(
             relationships=relationships,
             alliances=alliances,
             campaign_effectiveness=campaign_effectiveness,
+            active_house_size=active_house_size,
         )
-        if hoh_prob_a == hoh_prob_b:
+        if weighted_tiebreak:
+            hoh_tiebreak_vote, _ = weighted_random_select(
+                [(nominee_a.id, hoh_prob_a), (nominee_b.id, hoh_prob_b)],
+                rng=rng,
+            )
+        elif hoh_prob_a == hoh_prob_b:
             hoh_tiebreak_vote = nominee_a.id if rng.random() < 0.5 else nominee_b.id
         else:
             hoh_tiebreak_vote = nominee_a.id if hoh_prob_a > hoh_prob_b else nominee_b.id
@@ -416,6 +468,60 @@ def run_eviction_vote(
         evicted_id=evicted_id,
         tie_breaker_used=tie_breaker_used,
         hoh_tiebreak_vote=hoh_tiebreak_vote,
+        ordinary_tally=ordinary_tally,
+    )
+
+
+def run_sole_hoh_vote(
+    hoh: Houseguest,
+    nominee_a: Houseguest,
+    nominee_b: Houseguest,
+    *,
+    week_id: int,
+    connection: sqlite3.Connection,
+    rng: Random,
+    relationships: RelationshipNetwork | Sequence[Relationship] | None = None,
+    alliances: Sequence[Alliance] | None = None,
+    campaign_effectiveness: Mapping[int, float] | None = None,
+) -> EvictionVoteResult:
+    """Resolve the final-three eviction: one weighted ballot, cast by the HoH."""
+    probability_a, probability_b = calculate_vote_probability(
+        voter=hoh,
+        nominee_a=nominee_a,
+        nominee_b=nominee_b,
+        relationships=relationships,
+        alliances=alliances,
+        campaign_effectiveness=campaign_effectiveness,
+        active_house_size=3,
+    )
+    evicted_id, roll_value = weighted_random_select(
+        [(nominee_a.id, probability_a), (nominee_b.id, probability_b)],
+        rng=rng,
+    )
+    connection.execute(
+        """
+        INSERT INTO votes (week_id, voter_id, voted_to_evict_id, probability_evict_a, probability_evict_b, roll_value)
+        VALUES (?, ?, ?, ?, ?, ?);
+        """,
+        (week_id, hoh.id, evicted_id, probability_a, probability_b, roll_value),
+    )
+    tally = {nominee_a.id: 0, nominee_b.id: 0}
+    tally[evicted_id] = 1
+    return EvictionVoteResult(
+        votes=[
+            VoteResult(
+                voter_id=hoh.id,
+                voted_to_evict_id=evicted_id,
+                probability_evict_a=probability_a,
+                probability_evict_b=probability_b,
+                roll_value=roll_value,
+            )
+        ],
+        tally=tally,
+        evicted_id=evicted_id,
+        tie_breaker_used=False,
+        hoh_tiebreak_vote=None,
+        ordinary_tally=dict(tally),
     )
 
 
@@ -426,4 +532,5 @@ __all__ = [
     "calculate_vote_probability",
     "cast_vote",
     "run_eviction_vote",
+    "run_sole_hoh_vote",
 ]

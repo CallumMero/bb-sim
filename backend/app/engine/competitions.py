@@ -321,6 +321,7 @@ def generate_competition_event(
     season_id: int,
     day_number: int,
     connection: sqlite3.Connection,
+    extra_data: Mapping[str, object] | None = None,
 ) -> Event:
     """Create and persist a COMPETITION event for one resolved competition."""
     winner_entry = competition.get_entry(competition.winner_id or -1)
@@ -354,6 +355,7 @@ def generate_competition_event(
             for entry in competition.entries
         ],
     }
+    event_data.update(extra_data or {})
     # Resolve the winner's display name so stored descriptions never leak a raw
     # "HG <id>" token (which previously got interpolated verbatim into diary-room
     # confessional templates). Fall back gracefully if the row is missing.

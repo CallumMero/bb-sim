@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import closing
+from datetime import datetime, timezone
 import re
 import sqlite3
 from pathlib import Path
@@ -40,6 +42,10 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 MIGRATION_FILE_PATTERN = re.compile(r"^(?P<version>\d+)_.*\.sql$")
 
 
+class MigrationBackupError(RuntimeError):
+    """Raised when the safety copy fails; the database has not been migrated."""
+
+
 def _resolve_path(db_path: str) -> Path:
     """Resolve a database path and ensure its parent directory exists."""
     resolved_path = Path(db_path).expanduser().resolve()
@@ -69,21 +75,52 @@ def _is_duplicate_safe_migration_error(error: sqlite3.OperationalError) -> bool:
     )
 
 
-def _apply_sql_migration_script(connection: sqlite3.Connection, migration_path: Path) -> None:
-    """Apply one SQL migration script when present.
+def _split_sql_statements(sql_script: str) -> list[str]:
+    """Split a script into single statements, respecting strings and comments."""
+    statements: list[str] = []
+    pending = ""
+    for piece in sql_script.split(";"):
+        pending += piece + ";"
+        if sqlite3.complete_statement(pending):
+            statements.append(pending.strip())
+            pending = ""
+    remainder = pending.removesuffix(";").strip()
+    if remainder:  # A final statement without a semicolon, or trailing comments.
+        statements.append(remainder)
+    return statements
 
-    Re-running migrations is supported; duplicate-column errors are safely ignored.
+
+def _apply_migration(connection: sqlite3.Connection, version: int, migration_path: Path) -> None:
+    """Apply one migration and its version stamp in a single transaction.
+
+    An interruption leaves the database exactly at the previous version. A
+    statement whose change is already present (a fresh schema, or a migration
+    half-applied by an older release) is skipped; the statements after it still
+    run. The connection must be in autocommit mode.
     """
-    if not migration_path.exists():
-        return
-
-    sql_script = migration_path.read_text(encoding="utf-8")
+    # Table rebuilds would cascade deletes, and this pragma is ignored inside a
+    # transaction, so it has to be switched here rather than by the script.
+    connection.execute("PRAGMA foreign_keys = OFF;")
     try:
-        connection.executescript(sql_script)
-    except sqlite3.OperationalError as error:
-        if _is_duplicate_safe_migration_error(error):
-            return
-        raise
+        connection.execute("BEGIN IMMEDIATE;")
+        try:
+            violations_before = len(connection.execute("PRAGMA foreign_key_check;").fetchall())
+            for statement in _split_sql_statements(migration_path.read_text(encoding="utf-8")):
+                try:
+                    connection.execute(statement)
+                except sqlite3.OperationalError as error:
+                    if not _is_duplicate_safe_migration_error(error):
+                        raise
+            if len(connection.execute("PRAGMA foreign_key_check;").fetchall()) > violations_before:
+                raise sqlite3.IntegrityError(f"Migration {migration_path.name} left broken references.")
+            _set_schema_version(connection, version)
+            connection.execute("COMMIT;")
+        except BaseException:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK;")
+            raise
+    finally:
+        connection.execute("PRAGMA foreign_keys = ON;")
 
 
 def _ensure_schema_version_table(connection: sqlite3.Connection) -> None:
@@ -147,6 +184,80 @@ def _quote_identifier(identifier: str) -> str:
     return f'"{escaped}"'
 
 
+def _saved_schema_version(database_path: Path) -> int | None:
+    """Return the stored schema version, or None when there is nothing to protect.
+
+    Files that are missing, empty or hold no tables yet return None. A database
+    from before version tracking returns 0.
+    """
+    if not database_path.is_file() or database_path.stat().st_size == 0:
+        return None
+    with closing(sqlite3.connect(database_path)) as connection:
+        tables = {
+            str(row[0])
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';"
+            )
+        }
+        if not tables:
+            return None
+        return _get_current_schema_version(connection) if "schema_version" in tables else 0
+
+
+def _reserve_backup_path(database_path: Path, version: int) -> Path:
+    """Create an empty, uniquely named backup file beside the database."""
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    base_name = f"{database_path.stem}.pre-migration-v{version}-{stamp}"
+    attempt = 1
+    while True:
+        suffix = "" if attempt == 1 else f"-{attempt}"
+        candidate = database_path.with_name(f"{base_name}{suffix}.db")
+        try:
+            candidate.open("xb").close()  # Exclusive create: never overwrites.
+        except FileExistsError:
+            attempt += 1
+            continue
+        return candidate
+
+
+def _backup_before_migration(database_path: Path, version: int) -> Path:
+    """Write and check a consistent copy of the database; raise if that fails."""
+    backup_path: Path | None = None
+    try:
+        backup_path = _reserve_backup_path(database_path, version)
+        with (
+            closing(sqlite3.connect(database_path)) as source,
+            closing(sqlite3.connect(backup_path)) as target,
+        ):
+            source.backup(target)
+            # The copy inherits WAL mode; make it one self-contained file.
+            target.execute("PRAGMA journal_mode = DELETE;")
+            check = target.execute("PRAGMA quick_check;").fetchone()
+            if check is None or str(check[0]) != "ok":
+                raise sqlite3.DatabaseError(f"backup failed its integrity check: {check}")
+    except (sqlite3.Error, OSError) as error:
+        if backup_path is not None:
+            try:
+                backup_path.unlink(missing_ok=True)
+            except OSError:
+                pass  # Report the original failure, not the cleanup.
+        raise MigrationBackupError(
+            f"Could not back up {database_path} before updating it, so nothing was changed. "
+            f"Check free disk space and folder permissions, then try again. Cause: {error}"
+        ) from error
+    return backup_path
+
+
+def _backup_if_migration_pending(database_path: Path) -> Path | None:
+    """Back up an existing database when a newer migration is waiting."""
+    current_version = _saved_schema_version(database_path)
+    if current_version is None:
+        return None
+    if not any(version > current_version for version, _ in _load_migration_files()):
+        return None
+    return _backup_before_migration(database_path, current_version)
+
+
 def init_database(db_path: str) -> None:
     """Initialize the SQLite database schema and indexes.
 
@@ -158,11 +269,18 @@ def init_database(db_path: str) -> None:
 
     Side effects:
         Creates the database file and schema if they do not already exist.
+        An existing database with pending migrations is first copied to
+        `<name>.pre-migration-v<version>-<UTC time>.db` in the same folder.
+
+    Raises:
+        MigrationBackupError: The copy failed; the database was left unmigrated.
     """
     resolved_path = _resolve_path(db_path)
     schema_sql = _load_schema_sql()
+    if db_path != ":memory:":
+        _backup_if_migration_pending(resolved_path)
 
-    with sqlite3.connect(resolved_path) as connection:
+    with closing(sqlite3.connect(resolved_path, isolation_level=None)) as connection:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON;")
         connection.execute("PRAGMA journal_mode = WAL;")
@@ -173,11 +291,9 @@ def init_database(db_path: str) -> None:
         for version, migration_path in _load_migration_files():
             if version <= current_version:
                 continue
-            _apply_sql_migration_script(connection, migration_path)
-            _set_schema_version(connection, version)
+            _apply_migration(connection, version, migration_path)
 
         _create_required_indexes(connection)
-        connection.commit()
 
 
 def reset_database(db_path: str) -> None:

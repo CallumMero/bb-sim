@@ -4,74 +4,123 @@
     {
       "id": "nom_specific_strategist_hoh",
       "tier": "specific",
-      "priority": 91,
-      "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
-      "tags": ["nomination", "strategic", "archetype_driven"],
-      "conditions": {"hoh_archetype": {"eq": "strategist"}},
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "strategic",
+        "archetype_driven"
+      ],
+      "conditions": {
+        "hoh_archetype": {
+          "eq": "strategist"
+        },
+        "round": "ordinary"
+      },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "A Strategist at the helm means nothing is accidental. {hoh_name} places {nominee1_name} and {nominee2_name} on the block with surgical precision."
+      "text": "Strategists don't nominate people, they file paperwork. {hoh_name} puts {nominee1_name} and {nominee2_name} on the block."
     },
     {
       "id": "nom_specific_repeat_nominee",
       "tier": "specific",
       "priority": 89,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
-      "tags": ["nomination", "repeat_nominee"],
-      "conditions": {"is_repeat_nominee": true},
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "repeat_nominee"
+      ],
+      "conditions": {
+        "is_repeat_nominee": true,
+        "round": "ordinary"
+      },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{hoh_name} goes back to the well: {nominee1_name} is back on the block, nomination number {times_nominated} for them this season, alongside {nominee2_name}. The house keeps circling back to the same name."
+      "text": "{repeat_nominee_name} is back on the block, and that makes {times_nominated} trips this season. {hoh_name} sends {other_nominee_name} up there too, presumably for company."
     },
     {
       "id": "nom_specific_revenge",
       "tier": "specific",
-      "priority": 90,
+      "priority": 95,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
-      "tags": ["nomination", "revenge"],
-      "conditions": {"nomination_style": "revenge"},
-      "continuity_refs": ["last_hoh_name"],
-      "state_changes": [{"type": "alliance_stress", "scope": "house", "magnitude": 3.0}],
-      "text": "{hoh_name} makes it personal and nominates {nominee1_name} with {nominee2_name}. The aftermath of {continuity_last_hoh_name}'s reign is still hanging over the house."
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "payback"
+      ],
+      "conditions": {
+        "is_payback": true
+      },
+      "continuity_refs": [
+        "last_hoh_name"
+      ],
+      "state_changes": [
+        {
+          "type": "alliance_stress",
+          "scope": "house",
+          "magnitude": 3.0
+        }
+      ],
+      "text": "Back in week {payback_week}, {payback_name} put {hoh_name} on the block. Now {hoh_first} has the key, and guess who's sitting up there. {payback_other_name} is on the block too, but come on."
     },
     {
       "id": "nom_specific_alliance_pressure",
       "tier": "specific",
-      "priority": 88,
+      "priority": 94,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
-      "tags": ["nomination", "alliance_driven"],
-      "conditions": {"nomination_style": "alliance_driven"},
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "alliance_drama"
+      ],
+      "conditions": {
+        "nominates_ally": true
+      },
       "continuity_refs": [],
-      "state_changes": [{"type": "alliance_stress", "scope": "house", "magnitude": 2.0}],
-      "text": "Alliance pressure takes the wheel as {hoh_name} targets {nominee1_name} and {nominee2_name} to satisfy the numbers."
+      "state_changes": [
+        {
+          "type": "alliance_stress",
+          "scope": "house",
+          "magnitude": 2.0
+        }
+      ],
+      "text": "{hoh_name} and {ally_name} are both in {alliance_label}. {ally_first} is also on the block next to {ally_other_name}, because {hoh_first} put them there. Somebody call a family meeting."
     },
     {
       "id": "nom_standard_strategic",
       "tier": "standard",
       "priority": 70,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
-      "tags": ["nomination", "strategic"],
-      "conditions": {"nomination_style": "strategic"},
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination"
+      ],
+      "conditions": {
+        "round": "ordinary"
+      },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Playing the numbers, {hoh_name} places {nominee1_name} and {nominee2_name} on the block."
+      "text": "Two names, one key. {hoh_name} puts {nominee1_name} and {nominee2_name} on the block, and everyone else gets to breathe out."
     },
     {
       "id": "nom_standard_pawn_plan",
       "tier": "standard",
       "priority": 66,
       "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
-      "tags": ["nomination", "pawn"],
-      "conditions": {"nomination_style": "pawn"},
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "pawn"
+      ],
+      "conditions": {
+        "nomination_style": "pawn"
+      },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{hoh_name} frames the move as a pawn setup, but both {nominee1_name} and {nominee2_name} know the danger is real."
+      "text": "{hoh_name} frames the move as a pawn setup, but both {nominee1_name} and {nominee2_name} know the danger is real.",
+      "unreachable": true
     },
     {
       "id": "nom_fallback_generic",
@@ -79,11 +128,14 @@
       "priority": 20,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
-      "tags": ["nomination", "fallback"],
+      "tags": [
+        "nomination",
+        "fallback"
+      ],
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Nomination ceremony complete: {hoh_name} nominates {nominee1_name} and {nominee2_name}."
+      "text": "{nominee1_name} and {nominee2_name} are on the block this week, and one of them could be gone by the end of it."
     },
     {
       "id": "nom_fallback_block_set",
@@ -91,11 +143,105 @@
       "priority": 18,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
-      "tags": ["nomination", "fallback"],
+      "tags": [
+        "nomination",
+        "fallback"
+      ],
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The block is set: {nominee1_name} and {nominee2_name} are now fighting for safety, placed there by {hoh_name}."
+      "text": "The block is set: {nominee1_name} on one side, {nominee2_name} on the other."
+    },
+    {
+      "id": "nom_specific_own_saver",
+      "tier": "specific",
+      "priority": 97,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "payback"
+      ],
+      "conditions": {
+        "nominates_own_saver": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "In week {saver_week}, {saver_name} used the veto to get {hoh_name} off the block. This week {hoh_first} says thank you by putting {saver_first} up with {saver_other_name}."
+    },
+    {
+      "id": "nom_specific_previous_hoh",
+      "tier": "specific",
+      "priority": 93,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "power_shift"
+      ],
+      "conditions": {
+        "nominates_previous_hoh": true,
+        "is_payback": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Last week {previous_hoh_name} had the HoH key. This week it's a seat on the block beside {previous_hoh_other_name}, courtesy of {hoh_name}. It's a short trip and everybody makes it eventually."
+    },
+    {
+      "id": "nom_specific_first_timers",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "block_history"
+      ],
+      "conditions": {
+        "both_first_timers": true,
+        "round": "ordinary",
+        "continuity_current_week_number": {
+          "gte": 3
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Neither {nominee1_name} nor {nominee2_name} had been on the block before now. {hoh_name} takes care of that for both of them at once."
+    },
+    {
+      "id": "nom_specific_opening_week",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "opening_week"
+      ],
+      "conditions": {
+        "continuity_current_week_number": 1,
+        "round": "ordinary"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The first nominations of the season belong to {hoh_name}, and so do the first two grudges: {nominee1_name} and {nominee2_name}."
+    },
+    {
+      "id": "nom_specific_final_three",
+      "tier": "specific",
+      "priority": 97,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "nomination",
+        "endgame"
+      ],
+      "conditions": {
+        "round": "final_three"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "No nomination speeches this time. {hoh_name} won the final HoH, so {nominee1_name} and {nominee2_name} are on the block automatically, and one of them is about to finish third."
     }
   ]
 }

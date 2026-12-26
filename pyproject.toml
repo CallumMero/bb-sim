@@ -3,7 +3,7 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 120
-target-version = "py311"
+target-version = "py312"
 exclude = [
   "venv",
   "frontend/node_modules",
@@ -16,7 +16,7 @@ exclude = [
 select = ["E4", "E7", "E9", "F"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 ignore_missing_imports = true
 warn_unused_configs = true
 pretty = true

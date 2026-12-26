@@ -6,66 +6,87 @@
       "tier": "specific",
       "priority": 92,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
-      "tags": ["betrayal", "blindside"],
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "betrayal",
+        "blindside"
+      ],
       "conditions": {
         "is_blindside": true
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Nobody saw it coming. {betrayer_name} pulled the trigger on {betrayed_name} in a move so clean it left the house in stunned silence. That is what a true blindside looks like."
+      "text": "Nobody saw it coming. {betrayer_name} pulled the trigger on {betrayed_name} in a move so clean it left the house in stunned silence. That is what a true blindside looks like.",
+      "unreachable": true
     },
     {
       "id": "betrayal_specific_blindside_alliance",
       "tier": "specific",
-      "priority": 90,
-      "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
-      "tags": ["betrayal", "blindside", "alliance_drama"],
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "betrayal",
+        "fracture"
+      ],
       "conditions": {
-        "is_blindside": true
+        "outcome": "confrontation"
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{betrayer_name} just torched {alliance_name} in the most dramatic way possible. {betrayed_name} never had a clue it was coming."
+      "text": "{alliance_label} had it out today. Nobody left, {betrayer_name} was right in the middle of it, and they're all going to tell each other that was healthy."
     },
     {
       "id": "betrayal_standard_open",
-      "tier": "standard",
+      "tier": "specific",
       "priority": 70,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
-      "tags": ["betrayal"],
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "betrayal"
+      ],
       "conditions": {
-        "is_blindside": false
+        "outcome": "departure"
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The signs were there, but {betrayed_name} could not act fast enough. {betrayer_name} made the cut and walked away from {alliance_name} without looking back."
+      "text": "{betrayer_name} is out of {alliance_label}. {betrayed_name} is still in it, holding what's left."
     },
     {
       "id": "betrayal_standard_fracture",
-      "tier": "standard",
-      "priority": 68,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
-      "tags": ["betrayal", "fracture"],
-      "conditions": {},
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "betrayal",
+        "fracture"
+      ],
+      "conditions": {
+        "outcome": "subgroup_split",
+        "departed_count": {
+          "gte": 2
+        }
+      },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Cracks that had been forming for weeks finally gave way. {betrayer_name} stepped away from {betrayed_name} and the loyalty they once shared is now rubble."
+      "text": "{departed_names} are out of {alliance_label}. Whoever's left in it is about to become very, very close."
     },
     {
       "id": "betrayal_standard_calculated",
-      "tier": "standard",
-      "priority": 66,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
-      "tags": ["betrayal"],
-      "conditions": {},
+      "tier": "specific",
+      "priority": 70,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "betrayal"
+      ],
+      "conditions": {
+        "outcome": "departure"
+      },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "It was a calculated cut. {betrayer_name} determined that keeping {betrayed_name} around no longer served the game plan, and acted accordingly."
+      "text": "Loyalty has a shelf life, and {betrayer_name}'s ran out today. {alliance_label} will have to carry on without them."
     },
     {
       "id": "betrayal_fallback_generic",
@@ -73,11 +94,67 @@
       "priority": 20,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
-      "tags": ["betrayal", "fallback"],
+      "tags": [
+        "betrayal",
+        "fallback"
+      ],
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Loyalty took a hit today. {betrayer_name} made a move against {betrayed_name} that will not be forgotten."
+      "text": "There's trouble inside {alliance_label}, and {betrayer_name} is at the center of it."
+    },
+    {
+      "id": "betrayal_specific_nominee_leaves_alliance",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "betrayal",
+        "block_pressure"
+      ],
+      "conditions": {
+        "outcome": "departure",
+        "involves_nominee": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{betrayer_name} is on the block and, as of today, no longer in {alliance_label}. It's a bold week to be running low on friends."
+    },
+    {
+      "id": "betrayal_specific_hoh_leaves_alliance",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "betrayal",
+        "power_shift"
+      ],
+      "conditions": {
+        "outcome": "departure",
+        "involves_hoh": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{betrayer_name} has the HoH key and has just left {alliance_label}. Power is a hell of a time to start seeing other people."
+    },
+    {
+      "id": "betrayal_specific_confrontation_noise",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "betrayal",
+        "fracture"
+      ],
+      "conditions": {
+        "outcome": "confrontation"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Things got tense inside {alliance_label} today. They're all still in it, {betrayer_name} included, the way you're still in a car that's started making a noise."
     }
   ]
 }

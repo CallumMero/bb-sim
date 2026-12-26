@@ -1,14 +1,14 @@
 import { create } from "zustand";
 
 import {
-  advanceWeek,
   getAlliances,
   getCompetitions,
   getNarrative,
   getRelationships,
   getSeasonState,
   getSeasonWeeks,
-  getWeekDetail,
+  getStory,
+  getViewing,
 } from "../services/api";
 import type {
   Alliance,
@@ -18,11 +18,14 @@ import type {
   NarrativeEntry,
   Relationship,
   SeasonMeta,
-  WebSocketEnvelope,
+  StoryBeat,
+  ViewingState,
   WeekSummary,
 } from "../types/simulation";
 
-let nextSyntheticEventId = -1;
+/** The season kept moving under every attempt to read it, so give up rather than mix moments. */
+const MAX_CONSISTENT_READS = 4;
+
 let latestLoadRequestId = 0;
 
 function toFiniteNumber(value: unknown, fallback: number): number {
@@ -31,18 +34,6 @@ function toFiniteNumber(value: unknown, fallback: number): number {
     return fallback;
   }
   return parsed;
-}
-
-function eventDedupKey(event: EventLog): string {
-  return [
-    event.season_id,
-    event.week_id ?? "null",
-    event.day_number,
-    event.event_type,
-    event.description,
-    event.involved_houseguests_json ?? "",
-    event.data_json ?? "",
-  ].join("|");
 }
 
 function normalizeHouseguest(rawHouseguest: Record<string, unknown>): Houseguest {
@@ -89,79 +80,29 @@ function normalizeHouseguest(rawHouseguest: Record<string, unknown>): Houseguest
   } as Houseguest;
 }
 
-function normalizeIncomingEvent(rawEvent: unknown, fallbackSeasonId: number | null): EventLog | null {
-  if (rawEvent === null || typeof rawEvent !== "object") {
-    return null;
+/** Fetches everything the dashboard shows, all from the same revision. */
+async function fetchSeason(seasonId: number) {
+  for (let attempt = 0; attempt < MAX_CONSISTENT_READS; attempt += 1) {
+    const [state, weeks, competitions, relationships, alliances, narrative, beats] = await Promise.all([
+      getSeasonState(seasonId),
+      getSeasonWeeks(seasonId),
+      getCompetitions(seasonId),
+      getRelationships(seasonId),
+      getAlliances(seasonId),
+      getNarrative(seasonId),
+      getStory(seasonId),
+    ]);
+    const after = await getViewing(seasonId);
+    if (after.revision === state.viewing.revision) {
+      return { state, weeks, competitions, relationships, alliances, narrative, beats };
+    }
   }
-  const event = rawEvent as Record<string, unknown>;
-  const parsedSeasonId = Number(event.season_id ?? fallbackSeasonId ?? 0);
-  const parsedDayNumber = Number(event.day_number ?? 0);
-  const eventType = typeof event.event_type === "string" ? event.event_type : null;
-  const description = typeof event.description === "string" ? event.description : null;
-
-  if (!Number.isFinite(parsedSeasonId) || parsedSeasonId <= 0) {
-    return null;
-  }
-  if (!Number.isFinite(parsedDayNumber) || parsedDayNumber <= 0) {
-    return null;
-  }
-  if (eventType === null || description === null) {
-    return null;
-  }
-
-  const parsedEventId = Number(event.id);
-  const eventId = Number.isFinite(parsedEventId) && parsedEventId > 0 ? parsedEventId : nextSyntheticEventId--;
-  const parsedWeekId = Number(event.week_id);
-  const weekId = Number.isFinite(parsedWeekId) && parsedWeekId > 0 ? parsedWeekId : null;
-
-  const involvedHouseguestsJson = typeof event.involved_houseguests_json === "string"
-    ? event.involved_houseguests_json
-    : Array.isArray(event.involved_houseguests)
-      ? JSON.stringify(event.involved_houseguests)
-      : undefined;
-
-  const dataJson = typeof event.data_json === "string"
-    ? event.data_json
-    : event.data !== undefined
-      ? JSON.stringify(event.data)
-      : undefined;
-
-  return {
-    id: eventId,
-    season_id: parsedSeasonId,
-    week_id: weekId,
-    day_number: parsedDayNumber,
-    event_type: eventType,
-    description,
-    involved_houseguests_json: involvedHouseguestsJson,
-    data_json: dataJson,
-  };
+  throw new Error("This season is moving in another window. Try again in a moment.");
 }
 
-interface SeasonStoreState {
-  seasonId: number | null;
-  season: SeasonMeta | null;
-  houseguests: Houseguest[];
-  relationships: Relationship[];
-  alliances: Alliance[];
-  weeks: WeekSummary[];
-  competitions: Competition[];
-  events: EventLog[];
-  narrative: NarrativeEntry[];
-  selectedWeek: number | null;
-  loading: boolean;
-  error: string | null;
-  setSeasonId: (seasonId: number | null) => void;
-  setSelectedWeek: (weekNumber: number | null) => void;
-  loadSeason: (seasonId: number) => Promise<void>;
-  refreshCurrentWeek: () => Promise<void>;
-  advanceOneWeek: () => Promise<void>;
-  applyWebSocketMessage: (message: WebSocketEnvelope) => void;
-}
-
-export const useSeasonStore = create<SeasonStoreState>((set, get) => ({
-  seasonId: null,
+const EMPTY_SEASON = {
   season: null,
+  viewing: null,
   houseguests: [],
   relationships: [],
   alliances: [],
@@ -169,39 +110,59 @@ export const useSeasonStore = create<SeasonStoreState>((set, get) => ({
   competitions: [],
   events: [],
   narrative: [],
+  beats: [],
   selectedWeek: null,
+};
+
+interface SeasonStoreState {
+  seasonId: number | null;
+  season: SeasonMeta | null;
+  /** How far this season has been watched. Null until loaded. */
+  viewing: ViewingState | null;
+  houseguests: Houseguest[];
+  relationships: Relationship[];
+  alliances: Alliance[];
+  weeks: WeekSummary[];
+  competitions: Competition[];
+  events: EventLog[];
+  narrative: NarrativeEntry[];
+  beats: StoryBeat[];
+  selectedWeek: number | null;
+  /** True only while there is nothing to show yet; a refresh keeps the current view. */
+  loading: boolean;
+  error: string | null;
+  setSelectedWeek: (weekNumber: number | null) => void;
+  loadSeason: (seasonId: number) => Promise<void>;
+}
+
+export const useSeasonStore = create<SeasonStoreState>((set, get) => ({
+  seasonId: null,
+  ...EMPTY_SEASON,
   loading: false,
   error: null,
 
-  setSeasonId: (seasonId) => set({ seasonId }),
   setSelectedWeek: (selectedWeek) => set({ selectedWeek }),
 
   loadSeason: async (seasonId) => {
     const requestId = ++latestLoadRequestId;
-    set({ loading: true, error: null });
+    if (get().seasonId !== seasonId) {
+      set({ seasonId, ...EMPTY_SEASON });
+    }
+    set({ loading: get().season === null, error: null });
     try {
-      const [state, weeks, competitions, relationships, alliances, narrative] = await Promise.all([
-        getSeasonState(seasonId),
-        getSeasonWeeks(seasonId),
-        getCompetitions(seasonId),
-        getRelationships(seasonId),
-        getAlliances(seasonId),
-        getNarrative(seasonId),
-      ]);
-
+      const { state, weeks, competitions, relationships, alliances, narrative, beats } = await fetchSeason(seasonId);
       if (requestId !== latestLoadRequestId) {
         return;
       }
-
-      const weekNumbers = new Set(weeks.map((week) => week.week_number));
       set((current) => {
-        const defaultSelectedWeek = state.season.current_week > 0 ? state.season.current_week : null;
-        const preserveSelection = current.seasonId === seasonId
-          && current.selectedWeek !== null
-          && weekNumbers.has(current.selectedWeek);
+        const viewedWeek = state.season.current_week > 0 ? state.season.current_week : null;
+        // Follow the season, unless an earlier week was deliberately opened.
+        const readingHistory = current.selectedWeek !== null
+          && current.selectedWeek !== current.season?.current_week
+          && weeks.some((week) => week.week_number === current.selectedWeek);
         return {
-          seasonId,
           season: state.season,
+          viewing: state.viewing,
           houseguests: state.houseguests.map((houseguest) =>
             normalizeHouseguest(houseguest as unknown as Record<string, unknown>)),
           relationships,
@@ -210,73 +171,21 @@ export const useSeasonStore = create<SeasonStoreState>((set, get) => ({
           competitions: competitions.map((competition) => ({ ...competition, entries: competition.entries ?? [] })),
           events: state.events,
           narrative,
-          selectedWeek: preserveSelection ? current.selectedWeek : defaultSelectedWeek,
+          beats,
+          selectedWeek: readingHistory ? current.selectedWeek : viewedWeek,
           loading: false,
         };
       });
     } catch (error) {
+      // The position is still worth having: it keeps the controls working when a view is withheld.
+      const viewing = await getViewing(seasonId).catch(() => get().viewing);
       if (requestId !== latestLoadRequestId) {
         return;
       }
       set({
+        viewing,
         loading: false,
         error: error instanceof Error ? error.message : "Failed to load season.",
-      });
-    }
-  },
-
-  refreshCurrentWeek: async () => {
-    const { seasonId, season } = get();
-    if (seasonId === null || season === null || season.current_week <= 0) {
-      return;
-    }
-    const detail = await getWeekDetail(seasonId, season.current_week);
-    set((state) => ({
-      events: [
-        ...state.events,
-        ...detail.events.filter((event) => !state.events.some((existingEvent) => existingEvent.id === event.id)),
-      ],
-      narrative: [
-        ...state.narrative,
-        ...detail.narrative.filter((entry) => !state.narrative.some((existingEntry) => existingEntry.id === entry.id)),
-      ],
-    }));
-  },
-
-  advanceOneWeek: async () => {
-    const { seasonId } = get();
-    if (seasonId === null) {
-      return;
-    }
-    set({ loading: true });
-    try {
-      await advanceWeek(seasonId);
-      await get().loadSeason(seasonId);
-    } finally {
-      set({ loading: false });
-    }
-  },
-
-  applyWebSocketMessage: (message) => {
-    const { type, data } = message;
-    if (type === "week_complete") {
-      set((state) => ({
-        season: state.season
-          ? { ...state.season, current_week: Number(data.week_number ?? state.season.current_week) }
-          : state.season,
-      }));
-    }
-    const rawEvent = data.event ?? data;
-    const normalizedEvent = normalizeIncomingEvent(rawEvent, get().seasonId);
-    if (normalizedEvent !== null) {
-      set((state) => {
-        const hasIdCollision = state.events.some((existingEvent) => existingEvent.id === normalizedEvent.id);
-        const normalizedDedupKey = eventDedupKey(normalizedEvent);
-        const hasSignatureCollision = state.events.some((existingEvent) => eventDedupKey(existingEvent) === normalizedDedupKey);
-        if (hasIdCollision || hasSignatureCollision) {
-          return state;
-        }
-        return { events: [...state.events, normalizedEvent] };
       });
     }
   },

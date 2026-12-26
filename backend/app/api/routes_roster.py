@@ -8,7 +8,9 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, status
 
 from backend.app.database import get_connection
-from backend.app.engine.roster import get_houseguest_history
+from backend.app.viewing.cursor import hidden_season_ids
+from backend.app.viewing.roster_mask import current_season_number as universe_season_number
+from backend.app.viewing.roster_mask import roster_profile, roster_source
 
 router = APIRouter(prefix="/api/roster", tags=["roster"])
 
@@ -26,30 +28,6 @@ def _parse_csv_filter(raw_value: str | None) -> set[str] | None:
         return None
     tokens = {token.strip().lower() for token in raw_value.split(",") if token.strip()}
     return tokens or None
-
-
-def _resolve_current_season_number(connection) -> int:
-    """Resolve current universe season for age calculations."""
-    active_row = connection.execute(
-        """
-        SELECT MAX(id) AS max_active_id
-        FROM seasons
-        WHERE status IN ('setup', 'active');
-        """
-    ).fetchone()
-    if active_row is not None and active_row["max_active_id"] is not None:
-        return int(active_row["max_active_id"])
-
-    complete_row = connection.execute(
-        """
-        SELECT MAX(id) AS max_complete_id
-        FROM seasons
-        WHERE status = 'complete';
-        """
-    ).fetchone()
-    if complete_row is not None and complete_row["max_complete_id"] is not None:
-        return int(complete_row["max_complete_id"]) + 1
-    return 1
 
 
 def _build_case_insensitive_in_clause(column_name: str, values: set[str]) -> tuple[str, list[str]]:
@@ -80,7 +58,10 @@ def list_roster(
 
     connection = get_connection(db_path=_db_path())
     try:
-        current_season_number = _resolve_current_season_number(connection)
+        connection.execute("BEGIN;")  # One consistent read: hidden seasons and careers must match.
+        hidden = hidden_season_ids(connection)
+        current_season_number = universe_season_number(connection, hidden)
+        source = roster_source(connection, hidden)
 
         where_clauses: list[str] = []
         where_params: list[Any] = []
@@ -121,7 +102,7 @@ def list_roster(
         total_row = connection.execute(
             f"""
             SELECT COUNT(*) AS c
-            FROM global_houseguests
+            FROM {source}
             {where_sql};
             """,
             tuple(where_params),
@@ -133,7 +114,7 @@ def list_roster(
             f"""
             SELECT *,
                    (birth_age + (? - original_season_id)) AS current_age
-            FROM global_houseguests
+            FROM {source}
             {where_sql}
             ORDER BY id ASC
             LIMIT ? OFFSET ?;
@@ -167,10 +148,14 @@ def list_roster(
 @router.get("/{global_id}", status_code=status.HTTP_200_OK)
 def get_roster_profile(global_id: int) -> dict[str, Any]:
     """Return one persistent roster profile with cross-season history."""
+    connection = get_connection(db_path=_db_path())
     try:
-        profile = get_houseguest_history(global_id, db_path=_db_path())
+        connection.execute("BEGIN;")
+        profile = roster_profile(connection, global_id, hidden_season_ids(connection))
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+    finally:
+        connection.close()
     global_payload = profile.get("global_houseguest", {})
     if isinstance(global_payload, dict):
         global_payload["is_draftable"] = str(global_payload.get("status")) == "available"

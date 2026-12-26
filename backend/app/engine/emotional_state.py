@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.app.engine.narrative_facts import count_votes
 from backend.app.models.event import Event, EventType
 
 
@@ -23,8 +24,10 @@ def derive_emotional_state(event: Event) -> dict[str, Any]:
     tone = "steady"
 
     if event_type == EventType.COMPETITION.value:
-        winner_probability = float(event.data.get("winner_probability", 0.5))
-        if winner_probability < 0.15:
+        winner_probability = float(event.data.get("winner_probability") or 0.5)
+        # Judge the odds against an even share: 8% is ordinary in a field of 13.
+        field_size = len(event.data.get("entries") or []) or 7
+        if winner_probability * field_size <= 0.6:
             tension += 20.0
             momentum += 12.0
             tone = "shock"
@@ -44,16 +47,13 @@ def derive_emotional_state(event: Event) -> dict[str, Any]:
         momentum += 4.0 if bool(event.data.get("veto_used", False)) else -3.0
         tone = "volatile"
     elif event_type == EventType.EVICTION.value:
-        vote_tally = event.data.get("vote_tally", {})
-        if isinstance(vote_tally, dict):
-            votes = [int(value) for value in vote_tally.values()]
-            if votes:
-                margin = abs(max(votes) - min(votes))
-                if margin <= 1:
-                    tension += 14.0
-                    tone = "knife_edge"
-                else:
-                    tone = "decisive"
+        votes = count_votes(event.data)
+        if votes.total > 0:
+            if abs(votes.to_evict - votes.to_keep) <= 1 and votes.total > 1:
+                tension += 14.0
+                tone = "knife_edge"
+            else:
+                tone = "decisive"
         confidence -= 10.0
     elif event_type in {EventType.ARGUMENT.value, EventType.BONDING.value}:
         subtype = str(event.data.get("event_subtype", event_type)).lower()

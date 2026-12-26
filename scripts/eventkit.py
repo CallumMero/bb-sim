@@ -1,11 +1,12 @@
 """eventkit.py — Event Template Authoring Toolkit for bb-sim.
 
-Five subcommands:
+Six subcommands:
   validate  — JSON-schema + allowlist checks against the live library.
   preview   — Select + render a template for a given category and context.
   coverage  — Show how many templates match each condition value; flag black holes.
   lint      — Duplicate ids, impossible conditions, near-duplicate text, unused tags.
-  stats     — Counts per category, tier, tag; total library size.
+  stats     — Counts per category, tier, tag; progress toward the release target.
+  simulate  — Play seeded seasons and report what was really narrated.
 
 Run from repo root with:
   PYTHONPATH=. python scripts/eventkit.py <subcommand> [args]
@@ -14,9 +15,12 @@ Run from repo root with:
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from contextlib import closing
 import json
 import re
 import sys
+import tempfile
 import unicodedata
 from pathlib import Path
 from random import Random
@@ -34,21 +38,48 @@ from backend.app.engine.event_engine import (  # noqa: E402
     _CATEGORY_VARIABLE_KEYS,
     _SHARED_CONDITION_KEYS,
     _SHARED_VARIABLE_KEYS,
+    _render_template,
     _select_template,
     load_event_template_library,
     validate_event_templates,
 )
+from backend.app.database import get_connection  # noqa: E402
 from backend.app.engine.event_conditions import conditions_match  # noqa: E402
+from backend.app.engine.season_manager import create_season, run_full_season  # noqa: E402
+from backend.app.generation.archetypes import ARCHETYPES  # noqa: E402
 
 _SCHEMA_PATH = _REPO_ROOT / "data" / "events" / "_schema.json"
 _EVENT_DIR = _REPO_ROOT / "data" / "events"
+
+# Release scope: 330 reachable templates across the nine non-twist categories.
+_RELEASE_TARGET = 330
+_ARCHETYPES = [name.lower() for name in ARCHETYPES]
 
 # ---------------------------------------------------------------------------
 # Allowlist enum values for coverage analysis.
 # These are the documented possible values for categorical condition keys.
 # ---------------------------------------------------------------------------
 _ENUM_VALUES: dict[str, list[Any]] = {
-    "vote_style": ["blindside", "unanimous", "landslide", "close"],
+    "vote_style": [
+        "blindside", "unanimous", "landslide", "clear", "close", "lone_voter", "hoh_tiebreak", "sole_hoh_vote",
+    ],
+    "vote_kind": ["house_vote", "hoh_tiebreak", "sole_hoh_vote"],
+    "round": ["ordinary", "final_three"],
+    "comp_kind": ["hoh", "veto"],
+    "outcome": ["departure", "subgroup_split", "confrontation"],
+    "dissolve_reason": ["fracture", "eviction"],
+    "moment": [
+        "won_hoh", "won_final_hoh", "won_veto", "nominated", "final_three_block", "replacement", "saved", "survived",
+    ],
+    "is_long_shot": [True, False],
+    "is_favorite": [True, False],
+    "is_payback": [True, False],
+    "nominates_ally": [True, False],
+    "is_biggest_threat": [True, False],
+    "ally_voted_out": [True, False],
+    "joins_jury": [True, False],
+    "self_save": [True, False],
+    "jury_tiebreak": [True, False],
     "season_phase": ["premiere", "early", "mid", "jury", "late", "finale"],
     "nomination_style": ["strategic", "revenge", "alliance_driven", "pawn"],
     "alliance_event": ["formed", "exposed", "dissolved"],
@@ -64,14 +95,14 @@ _ENUM_VALUES: dict[str, list[Any]] = {
     "winner_threat_level": ["low", "medium", "high"],
     "evicted_threat_level": ["low", "medium", "high"],
     "hoh_threat_level": ["low", "medium", "high"],
-    "winner_archetype": ["strategist", "comp_beast", "social_butterfly", "floater", "manipulator", "wildcard"],
-    "runner_up_archetype": ["strategist", "comp_beast", "social_butterfly", "floater", "manipulator", "wildcard"],
-    "hoh_archetype": ["strategist", "comp_beast", "social_butterfly", "floater", "manipulator", "wildcard"],
-    "nominee1_archetype": ["strategist", "comp_beast", "social_butterfly", "floater", "manipulator", "wildcard"],
-    "nominee2_archetype": ["strategist", "comp_beast", "social_butterfly", "floater", "manipulator", "wildcard"],
-    "evicted_archetype": ["strategist", "comp_beast", "social_butterfly", "floater", "manipulator", "wildcard"],
-    "archetype": ["COMP_BEAST", "STRATEGIST", "MANIPULATOR", "SOCIAL_BUTTERFLY", "FLOATER", "WILDCARD"],
-    "event_subtype": ["argument", "bonding", "neutral_chat"],
+    "winner_archetype": _ARCHETYPES,
+    "runner_up_archetype": _ARCHETYPES,
+    "hoh_archetype": _ARCHETYPES,
+    "nominee1_archetype": _ARCHETYPES,
+    "nominee2_archetype": _ARCHETYPES,
+    "evicted_archetype": _ARCHETYPES,
+    "archetype": list(ARCHETYPES),
+    "event_subtype": ["argument", "bonding", "positive_chat", "neutral_chat", "negative_chat"],
 }
 
 # ---------------------------------------------------------------------------
@@ -89,13 +120,13 @@ _PRESETS: dict[str, dict[str, Any]] = {
         "season_phase": "mid",
         "house_size": 10,
         "winner_name": "Jordan",
-        "runner_up_name": "Tyler",
+        "runner_up_name": "Milo",
         "winner_prob": 8.0,
         "runner_up_prob": 62.0,
         "comp_type": "HOH",
         "category": "competition",
-        "continuity_last_evicted_name": "Rachel",
-        "continuity_last_hoh_name": "Tyler",
+        "continuity_last_evicted_name": "Bea",
+        "continuity_last_hoh_name": "Milo",
         "continuity_previous_event_type": "eviction",
         "continuity_current_week_number": 5,
         "emotion_tension": 0.8,
@@ -111,12 +142,12 @@ _PRESETS: dict[str, dict[str, Any]] = {
         "is_repeat_nominee": False,
         "times_nominated": 1,
         "house_size": 8,
-        "evicted_name": "Dan",
+        "evicted_name": "Remy",
         "vote_count_for": 4,
         "vote_count_against": 2,
         "total_voters": 6,
-        "continuity_last_evicted_name": "Janelle",
-        "continuity_last_hoh_name": "Frank",
+        "continuity_last_evicted_name": "Noor",
+        "continuity_last_hoh_name": "Hugo",
         "continuity_previous_event_type": "veto_ceremony",
         "continuity_current_week_number": 9,
         "emotion_tension": 0.95,
@@ -128,13 +159,13 @@ _PRESETS: dict[str, dict[str, Any]] = {
         "is_unanimous": True,
         "season_phase": "finale",
         "house_size": 2,
-        "winner_name": "Derrick",
-        "runner_up_name": "Cody",
+        "winner_name": "Mateo",
+        "runner_up_name": "Jules",
         "winner_votes": 7,
         "runner_up_votes": 0,
         "jury_size": 7,
-        "continuity_last_evicted_name": "Victoria",
-        "continuity_last_hoh_name": "Derrick",
+        "continuity_last_evicted_name": "Ines",
+        "continuity_last_hoh_name": "Mateo",
         "continuity_previous_event_type": "eviction",
         "continuity_current_week_number": 14,
         "emotion_tension": 0.7,
@@ -143,7 +174,12 @@ _PRESETS: dict[str, dict[str, Any]] = {
         "emotion_tone": "triumphant",
     },
     "nom_revenge": {
-        "nomination_style": "revenge",
+        "is_payback": True,
+        "round": "ordinary",
+        "hoh_first": "Noor",
+        "payback_name": "Tess",
+        "payback_other_name": "Marlow",
+        "payback_week": 4,
         "hoh_archetype": "wildcard",
         "nominee1_archetype": "strategist",
         "nominee2_archetype": "social_butterfly",
@@ -152,11 +188,11 @@ _PRESETS: dict[str, dict[str, Any]] = {
         "times_nominated": 1,
         "season_phase": "mid",
         "house_size": 9,
-        "hoh_name": "Janelle",
-        "nominee1_name": "Alison",
-        "nominee2_name": "Nakomis",
-        "continuity_last_evicted_name": "Scott",
-        "continuity_last_hoh_name": "Alison",
+        "hoh_name": "Noor",
+        "nominee1_name": "Tess",
+        "nominee2_name": "Marlow",
+        "continuity_last_evicted_name": "Omar",
+        "continuity_last_hoh_name": "Tess",
         "continuity_previous_event_type": "eviction",
         "continuity_current_week_number": 6,
         "emotion_tension": 0.85,
@@ -166,13 +202,14 @@ _PRESETS: dict[str, dict[str, Any]] = {
     },
     "veto_used": {
         "veto_used": True,
+        "self_save": False,
         "season_phase": "jury",
         "house_size": 7,
-        "veto_winner_name": "Kaycee",
-        "saved_name": "Brett",
-        "replacement_name": "Scottie",
-        "continuity_last_evicted_name": "Haleigh",
-        "continuity_last_hoh_name": "Angela",
+        "veto_winner_name": "Priya",
+        "saved_name": "Sam",
+        "replacement_name": "Theo",
+        "continuity_last_evicted_name": "Wren",
+        "continuity_last_hoh_name": "Lena",
         "continuity_previous_event_type": "nomination",
         "continuity_current_week_number": 10,
         "emotion_tension": 0.6,
@@ -331,11 +368,7 @@ def cmd_preview(
         rng=rng,
     )
 
-    # Render text: simple placeholder substitution.
-    placeholder_re = re.compile(r"\{([^{}]+)\}")
-    def _replace(m: re.Match[str]) -> str:
-        return str(merged.get(m.group(1), "Unknown"))
-    text = placeholder_re.sub(_replace, str(selected.get("text", "")))
+    text = _render_template(str(selected.get("text", "")), merged)
 
     result: dict[str, Any] = {
         "template_id": str(selected.get("id", "")),
@@ -607,14 +640,22 @@ def cmd_stats(*, echo: bool = True) -> dict[str, Any]:
                 per_tag[str(tag)] = per_tag.get(str(tag), 0) + 1
 
     total = sum(per_category.values())
-    target = 350
-    progress_pct = round(total / target * 100, 1)
+    # Twists are outside the release, and an unreachable line is not content.
+    release_total = sum(
+        1
+        for category, templates in library.items()
+        for template in templates
+        if category != "twist" and not template.get("unreachable")
+    )
+    target = _RELEASE_TARGET
+    progress_pct = round(release_total / target * 100, 1)
 
     result: dict[str, Any] = {
         "per_category": per_category,
         "per_tier": per_tier,
         "per_tag": per_tag,
         "total": total,
+        "release_total": release_total,
         "target": target,
         "progress_pct": progress_pct,
     }
@@ -650,8 +691,80 @@ def _print_stats(result: dict[str, Any]) -> None:
     bar_filled = int(progress_pct / 2)
     bar = "#" * bar_filled + "-" * (50 - bar_filled)
     print(f"\nTotal templates : {total}")
+    print(f"Release content : {result['release_total']} (reachable, without twists)")
     print(f"Target          : {target}")
     print(f"Progress        : [{bar}] {progress_pct}%")
+
+
+# ---------------------------------------------------------------------------
+# 6. SIMULATE
+# ---------------------------------------------------------------------------
+
+def cmd_simulate(*, seasons: int = 10, first_seed: int = 100, echo: bool = True) -> dict[str, Any]:
+    """Play whole seasons in a temporary database and report what was narrated.
+
+    Casts cycle through 12 to 18. Returns the fallback share, the share per
+    category, the templates used and never used, and the worst repetition.
+    """
+    lines: list[tuple[int, str, str, str]] = []
+    with tempfile.TemporaryDirectory(prefix="eventkit-") as directory:
+        for index in range(seasons):
+            db_path = Path(directory) / f"season-{index}.db"
+            season = create_season({"houseguest_count": 12 + index % 7, "seed": first_seed + index}, db_path=db_path)
+            run_full_season(season, db_path=db_path)
+            with closing(get_connection(db_path)) as connection:
+                rows = connection.execute(
+                    "SELECT template_id, template_category, content FROM narrative_log ORDER BY id;"
+                ).fetchall()
+            lines.extend((index, str(row[0]), str(row[1]), str(row[2])) for row in rows)
+
+    library = _load_library()
+    tiers = {str(t["id"]): str(t["tier"]) for templates in library.values() for t in templates}
+    used = Counter(template_id for _, template_id, _, _ in lines)
+    by_category: dict[str, dict[str, int]] = {}
+    for _, template_id, category, _ in lines:
+        counts = by_category.setdefault(category, {"lines": 0, "fallback": 0})
+        counts["lines"] += 1
+        counts["fallback"] += tiers.get(template_id) == "fallback"
+    per_season = Counter((index, template_id) for index, template_id, _, _ in lines)
+    result: dict[str, Any] = {
+        "seasons": seasons,
+        "lines": len(lines),
+        "fallback_pct": round(100 * sum(c["fallback"] for c in by_category.values()) / max(1, len(lines)), 1),
+        "by_category": by_category,
+        "templates_used": len(used),
+        "never_used": sorted(
+            str(t["id"])
+            for category, templates in library.items()
+            for t in templates
+            if category != "twist" and not t.get("unreachable") and str(t["id"]) not in used
+        ),
+        "unreachable": sorted(str(t["id"]) for ts in library.values() for t in ts if t.get("unreachable")),
+        "most_repeated_in_a_season": max(per_season.values(), default=0),
+        "adjacent_repeats": sum(
+            1 for left, right in zip(lines, lines[1:]) if left[0] == right[0] and left[3] == right[3]
+        ),
+    }
+    if echo:
+        _print_simulate(result)
+    return result
+
+
+def _print_simulate(result: dict[str, Any]) -> None:
+    print("=" * 68)
+    print("SIMULATION REPORT")
+    print("=" * 68)
+    print(f"\nSeasons: {result['seasons']}   Lines: {result['lines']}   Fallback: {result['fallback_pct']}%")
+    for category, counts in sorted(result["by_category"].items()):
+        share = round(100 * counts["fallback"] / counts["lines"])
+        print(f"  {category:<20} {counts['lines']:>5} lines  {share:>3}% fallback")
+    print(f"\nTemplates used                : {result['templates_used']}")
+    print(f"Most uses of one in a season  : {result['most_repeated_in_a_season']}")
+    print(f"Identical lines side by side  : {result['adjacent_repeats']}")
+    print(f"\nReachable but not seen ({len(result['never_used'])}):")
+    print("  " + (", ".join(result["never_used"]) or "none"))
+    print(f"\nMarked unreachable ({len(result['unreachable'])}):")
+    print("  " + (", ".join(result["unreachable"]) or "none"))
 
 
 # ---------------------------------------------------------------------------
@@ -697,6 +810,11 @@ def main(argv: list[str] | None = None) -> int:
     # stats
     subparsers.add_parser("stats", help="Template counts per category, tier, tag; progress toward target.")
 
+    # simulate
+    p_simulate = subparsers.add_parser("simulate", help="Play seeded seasons and report real usage.")
+    p_simulate.add_argument("--seasons", type=int, default=10, help="Number of seasons (default: 10).")
+    p_simulate.add_argument("--seed", type=int, default=100, help="Seed of the first season (default: 100).")
+
     args = parser.parse_args(argv)
 
     if args.subcommand == "validate":
@@ -729,6 +847,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.subcommand == "stats":
         cmd_stats()
+        return 0
+
+    if args.subcommand == "simulate":
+        cmd_simulate(seasons=args.seasons, first_seed=args.seed)
         return 0
 
     return 0

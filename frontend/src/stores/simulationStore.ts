@@ -1,45 +1,34 @@
 import { create } from "zustand";
 
-import type { WebSocketEnvelope } from "../types/simulation";
-
-const EVENT_QUEUE_LIMIT = 500;
-
 interface SimulationStoreState {
+  /** Another view of this season is moving it right now. */
   running: boolean;
-  currentPhase: string;
-  currentDay: number;
+  /** This view is waiting for its own control press. */
+  pressing: boolean;
+  connected: boolean;
   autoAdvanceEnabled: boolean;
   autoAdvanceDelaySeconds: number;
   wheelAnimationEnabled: boolean;
-  eventQueue: WebSocketEnvelope[];
   setRunning: (running: boolean) => void;
-  setCurrentPhase: (phase: string) => void;
-  setCurrentDay: (day: number) => void;
+  setPressing: (pressing: boolean) => void;
+  setConnected: (connected: boolean) => void;
   setAutoAdvanceEnabled: (enabled: boolean) => void;
   setAutoAdvanceDelaySeconds: (seconds: number) => void;
   setWheelAnimationEnabled: (enabled: boolean) => void;
-  enqueueEvent: (event: WebSocketEnvelope) => void;
-  clearEventQueue: () => void;
 }
 
 export const useSimulationStore = create<SimulationStoreState>((set) => ({
   running: false,
-  currentPhase: "Idle",
-  currentDay: 0,
+  pressing: false,
+  connected: false,
   autoAdvanceEnabled: false,
   autoAdvanceDelaySeconds: 2,
   wheelAnimationEnabled: true,
-  eventQueue: [],
 
   setRunning: (running) => set({ running }),
-  setCurrentPhase: (currentPhase) => set({ currentPhase }),
-  setCurrentDay: (currentDay) => set({ currentDay }),
+  setPressing: (pressing) => set({ pressing }),
+  setConnected: (connected) => set({ connected }),
   setAutoAdvanceEnabled: (autoAdvanceEnabled) => set({ autoAdvanceEnabled }),
   setAutoAdvanceDelaySeconds: (autoAdvanceDelaySeconds) => set({ autoAdvanceDelaySeconds }),
   setWheelAnimationEnabled: (wheelAnimationEnabled) => set({ wheelAnimationEnabled }),
-  enqueueEvent: (event) =>
-    set((state) => ({
-      eventQueue: [...state.eventQueue, event].slice(-EVENT_QUEUE_LIMIT),
-    })),
-  clearEventQueue: () => set({ eventQueue: [] }),
 }));

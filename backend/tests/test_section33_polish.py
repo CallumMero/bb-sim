@@ -113,7 +113,7 @@ def test_missing_producer_key_configuration_fails_closed(tmp_path: Path) -> None
     with client:
         create_response = client.post(
             "/api/seasons",
-            json={"name": "No Key Config", "houseguest_count": 8, "config": {}},
+            json={"name": "No Key Config", "houseguest_count": 12, "config": {}},
             headers={"X-Producer-Key": "placeholder"},
         )
         assert create_response.status_code == 503

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import dataclass
 import json
 from pathlib import Path
 from random import Random
 import sqlite3
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Literal, Mapping, Sequence
 
 from backend.app.database import get_connection, transaction
 from backend.app.engine.aging import age_all_houseguests
@@ -28,8 +29,17 @@ from backend.app.engine.reputation import (
 from backend.app.engine.relationships import initialize_relationships
 from backend.app.engine.roster import register_houseguest, update_post_season
 from backend.app.engine.similarity import initialize_similarity_bonuses
-from backend.app.engine.event_engine import generate_event_narrative, reset_season_template_state
+from backend.app.engine.event_engine import rebuild_season_template_state, reset_season_template_state
+from backend.app.engine.rules import RULES_VERSION, rules_for_config
+from backend.app.engine.snapshots import (
+    CompletedSeasonRewindError,
+    IncompatibleSnapshotError,
+    load_snapshot_tables,
+    restore_season,
+    write_snapshot,
+)
 from backend.app.engine.weekly_loop import run_week
+from backend.app.engine.weekly_narration import narrate_finale
 from backend.app.models.event import Event, EventType
 from backend.app.generation.generator import generate_cast
 from backend.app.models.alliance import Alliance, AllianceStatus
@@ -49,6 +59,15 @@ from backend.db.queries import (
 
 DEFAULT_FINALE_THRESHOLD: int = 2
 EventCallback = Callable[[str, dict[str, Any]], None]
+
+
+@dataclass(frozen=True)
+class AdvanceResult:
+    """What one step of the simulation produced."""
+
+    stage: Literal["week", "finale"]
+    week_number: int
+    finale: dict[str, Any] | None = None
 
 
 def _safe_json_object(payload: str | None) -> dict[str, Any]:
@@ -188,7 +207,7 @@ def _load_alliances(connection: sqlite3.Connection, season_id: int) -> list[Alli
             """
             SELECT houseguest_id
             FROM alliance_members
-            WHERE alliance_id = ?
+            WHERE alliance_id = ? AND left_week IS NULL
             ORDER BY houseguest_id ASC;
             """,
             (row["id"],),
@@ -313,13 +332,6 @@ def _derive_finale_rng(season: Season) -> Random:
     return Random((seed * 1_000_003) + 999_983 + int(season.current_week))
 
 
-def _finale_narrative_rng(season_id: int, event_id: int | None) -> Random:
-    """Return deterministic narrative RNG for the finale, isolated from gameplay RNG."""
-    event_component = event_id if event_id is not None else 0
-    seed = (season_id * 1_000_003) + (event_component * 97) + 77
-    return Random(seed)
-
-
 def _strongest_relationship_amplifier(
     *,
     juror: Houseguest,
@@ -400,6 +412,35 @@ def _resolve_jury_tie_with_last_juror(
         "voted_for_id": deciding_vote_id,
     }
     return deciding_vote_id, debug_payload
+
+
+class InvalidJuryError(ValueError):
+    """A standard season reached its finale without exactly the right jurors."""
+
+
+def _require_classic_jury(season: Season, jurors: Sequence[Houseguest]) -> None:
+    """Refuse a standard finale unless places nine to three make up the jury.
+
+    Legacy saves, small casts, custom thresholds and twist seasons are exempt:
+    their juries may be even-sized and use the last-juror deciding vote.
+    """
+    rules = rules_for_config(season.config)
+    is_standard = (
+        rules.version == RULES_VERSION
+        and rules.jury_start == 8
+        and rules.finale_threshold == 2
+        and len(season.houseguests) >= 9
+        and not season.config.get("twist_schedule")
+        and not season.config.get("double_eviction_weeks")
+    )
+    if not is_standard:
+        return
+    places = sorted(juror.finish_position or 0 for juror in jurors)
+    if places != list(range(3, 10)):
+        raise InvalidJuryError(
+            f"Season {season.id} should have seven jurors, placed 3rd to 9th, but has places {places}. "
+            "Rewind to an earlier week to recover."
+        )
 
 
 def _extract_draft_global_ids(config: Mapping[str, Any]) -> list[int]:
@@ -623,7 +664,9 @@ def create_season(
     cast_count = int(config.get("houseguest_count", 14))
     season_name = str(config.get("name", "Big Brother Season"))
     season_config = dict(config)
-    season_config.setdefault("jury_start", 9)
+    # The rules a season starts with are the rules it finishes with.
+    season_config["rules_version"] = RULES_VERSION
+    season_config.setdefault("jury_start", rules_for_config(season_config).jury_start)
     season_config.setdefault("double_eviction_weeks", [])
     season_config.setdefault("animation_enabled", True)
     # Deprecated: LLM track removed; retained for schema compatibility, no effect.
@@ -723,6 +766,8 @@ def create_season(
                 rng=random_generator,
             )
         cast = _load_houseguests(connection, season_id)
+        # Week 0: the state before anything happened.
+        write_snapshot(connection, season_id, 0)
 
     return Season(
         id=season_id,
@@ -760,6 +805,10 @@ def run_next_week(
             )
         relationships = _load_relationship_network(connection, season.id)
         similarity_map = _load_similarity_map(connection, season.id)
+        rebuild_season_template_state(season.id, connection=connection)
+        if load_snapshot_tables(connection, season.id, season_state.current_week) is None:
+            # A save from an older version: make its present state restorable.
+            write_snapshot(connection, season.id, season_state.current_week)
         completed_week = run_week(
             season=season_state,
             week_number=week_number,
@@ -769,8 +818,6 @@ def run_next_week(
             similarity_bonuses=similarity_map,
             event_callback=event_callback,
         )
-        season.current_week = week_number
-        season.houseguests = season_state.houseguests
         connection.execute(
             """
             UPDATE seasons
@@ -779,7 +826,10 @@ def run_next_week(
             """,
             (week_number, season.id),
         )
-    create_snapshot(season.id, week_number, db_path=db_path)
+        write_snapshot(connection, season.id, week_number)
+    # Only after the commit, so a failed week leaves the caller's season as it was.
+    season.current_week = week_number
+    season.houseguests = season_state.houseguests
     return completed_week
 
 
@@ -800,6 +850,7 @@ def run_finale(
         finalists = [houseguest for houseguest in season_state.houseguests if houseguest.status == HouseguestStatus.ACTIVE]
         finale_threshold = int(season_state.config.get("finale_threshold", DEFAULT_FINALE_THRESHOLD))
         finalists = finalists[:finale_threshold]
+        rebuild_season_template_state(season.id, connection=connection)
         if len(finalists) < 2:
             raise ValueError("Finale requires at least two finalists.")
         if int(season_state.current_week) <= 0:
@@ -820,6 +871,7 @@ def run_finale(
                 if houseguest.id not in {finalist.id for finalist in finalists}
                 and houseguest.eviction_week is not None
             ]
+        _require_classic_jury(season_state, jurors)
         comp_win_rows = connection.execute(
             """
             SELECT winner_id, COUNT(*) AS wins
@@ -892,6 +944,8 @@ def run_finale(
                     connection=connection,
                     rng=random_generator,
                 )
+                if tie_debug is not None:
+                    tie_debug["ordinary_tally"] = dict(vote_counts)
                 jury_tally[deciding_vote_id] += 1
                 winner_id = deciding_vote_id
                 jury_tie_break = tie_debug
@@ -944,65 +998,71 @@ def run_finale(
             (season.id,),
         ).fetchone()
         final_week_id = int(final_week_row["id"]) if final_week_row is not None else None
+        finale_day = (
+            7 if rules_for_config(season_state.config).fixed_seven_day_week else max(1, season_state.current_week * 3)
+        )
+        names = {houseguest.id: houseguest.name for houseguest in season_state.houseguests}
+        # Each ballot is its own event so it can be revealed one at a time.
+        eviction_order = {juror.id: juror.eviction_week or 0 for juror in jurors}
+        for ballot in sorted(jury_vote_rows, key=lambda row: (eviction_order[row["juror_id"]], row["juror_id"])):
+            insert_event(
+                connection=connection,
+                season_id=season.id,
+                week_id=final_week_id,
+                day_number=finale_day,
+                event_type=EventType.JURY_VOTE.value,
+                description=f"{names[ballot['juror_id']]} voted for {names[ballot['voted_for_id']]} to win.",
+                involved_houseguests_json=json.dumps([ballot["juror_id"], ballot["voted_for_id"]]),
+                data_json=json.dumps(
+                    {
+                        "juror_id": ballot["juror_id"],
+                        "voted_for_id": ballot["voted_for_id"],
+                        "factors": ballot["factors"],
+                    }
+                ),
+            )
+
+        finale_data: dict[str, Any] = {
+            "winner_id": winner_id,
+            "runner_up_id": runner_up_id,
+            "winner_votes": winner_votes_count,
+            "runner_up_votes": runner_up_votes_count,
+            "jury_size": jury_size_count,
+            "is_unanimous": is_unanimous_result,
+        }
+        if jury_tie_break is not None:
+            finale_data["jury_tiebreak"] = {
+                key: jury_tie_break[key] for key in ("juror_id", "voted_for_id", "ordinary_tally")
+            }
+        finale_description = f"{names[winner_id]} won the season."
         finale_event_id = insert_event(
             connection=connection,
             season_id=season.id,
             week_id=final_week_id,
-            day_number=max(1, int(season_state.current_week) * 3),
+            day_number=finale_day,
             event_type=EventType.FINALE.value,
-            description=f"Season finale: {winner_id} wins",
+            description=finale_description,
             involved_houseguests_json=json.dumps(finale_involved),
-            data_json=json.dumps(
-                {
-                    "winner_id": winner_id,
-                    "runner_up_id": runner_up_id,
-                    "winner_votes": winner_votes_count,
-                    "runner_up_votes": runner_up_votes_count,
-                    "jury_size": jury_size_count,
-                    "is_unanimous": is_unanimous_result,
-                }
-            ),
+            data_json=json.dumps(finale_data),
         )
-        # Build a houseguest lookup for narrative resolution — include ALL
-        # houseguests (active, evicted, jury) so finale and betrayal narration
-        # can resolve every name referenced in templates.
-        # season_state is freshly loaded via _load_season_model which queries ALL
-        # houseguest rows without a status filter, so this dict is always complete.
-        _hg_lookup = {houseguest.id: houseguest for houseguest in season_state.houseguests}
         finale_event_obj = Event(
             id=finale_event_id,
             season_id=season.id,
             week_id=final_week_id,
-            day_number=max(1, int(season_state.current_week) * 3),
+            day_number=finale_day,
             event_type=EventType.FINALE,
-            description=f"Season finale: {winner_id} wins",
+            description=finale_description,
             involved_houseguests=finale_involved,
-            data={
-                "winner_id": winner_id,
-                "runner_up_id": runner_up_id,
-                "winner_votes": winner_votes_count,
-                "runner_up_votes": runner_up_votes_count,
-                "jury_size": jury_size_count,
-                "is_unanimous": is_unanimous_result,
-            },
+            data=finale_data,
         )
-        # With zero jurors there is no jury vote, so the jury-vote finale
-        # narrative ("wins X to Y ... closer than the house expected") would be
-        # nonsensical. Skip narrative emission entirely in that degenerate case.
-        if jury_size_count > 0:
-            try:
-                generate_event_narrative(
-                    finale_event_obj,
-                    houseguest_lookup=_hg_lookup,
-                    connection=connection,
-                    rng=_finale_narrative_rng(season.id, finale_event_id),
-                    persist=True,
-                )
-            except ValueError:
-                # Narrative templates may not be available in all test configurations; swallow gracefully.
-                pass
+        # season_state holds every houseguest, so all names resolve.
+        narrate_finale(
+            finale_event_obj,
+            houseguests=season_state.houseguests,
+            rules=rules_for_config(season_state.config),
+            connection=connection,
+        )
 
-        season.status = SeasonStatus.COMPLETE
         connection.execute(
             """
             UPDATE seasons
@@ -1028,6 +1088,7 @@ def run_finale(
             rng=random_generator,
         )
 
+    season.status = SeasonStatus.COMPLETE
     result = {
         "winner_id": winner_id,
         "runner_up_id": runner_up_id,
@@ -1041,6 +1102,32 @@ def run_finale(
             {"season_id": season.id, **result},
         )
     return result
+
+
+def advance_season(
+    season: Season,
+    *,
+    db_path: str | Path | None = None,
+    event_callback: EventCallback | None = None,
+) -> AdvanceResult:
+    """Simulate the next stage: one week, or the finale once the final group is set.
+
+    Raises ValueError when the season is already complete.
+    """
+    connection = get_connection(db_path=db_path)
+    try:
+        season_state = _load_season_model(connection, season.id)
+        active_count = _count_active_houseguests(connection, season.id)
+    finally:
+        connection.close()
+    if season_state.status == SeasonStatus.COMPLETE:
+        raise ValueError(f"Season {season.id} is already complete.")
+    season.current_week = season_state.current_week
+    if active_count <= rules_for_config(season_state.config).finale_threshold:
+        finale = run_finale(season, db_path=db_path, event_callback=event_callback)
+        return AdvanceResult(stage="finale", week_number=season.current_week, finale=finale)
+    week = run_next_week(season, db_path=db_path, event_callback=event_callback)
+    return AdvanceResult(stage="week", week_number=week.week_number)
 
 
 def run_full_season(
@@ -1131,20 +1218,9 @@ def create_snapshot(
     *,
     db_path: str | Path | None = None,
 ) -> int:
-    """Serialize season state to snapshots table for rewind support."""
-    state = get_season_state(season_id, db_path=db_path)
-    serialized = json.dumps(state).encode("utf-8")
+    """Write a restore point for the season as it is now."""
     with transaction(db_path=db_path) as connection:
-        cursor = connection.execute(
-            """
-            INSERT INTO snapshots (season_id, week_number, snapshot_blob)
-            VALUES (?, ?, ?)
-            ON CONFLICT(season_id, week_number)
-            DO UPDATE SET snapshot_blob = excluded.snapshot_blob, created_at = CURRENT_TIMESTAMP;
-            """,
-            (season_id, week_number, serialized),
-        )
-        return int(cursor.lastrowid) if cursor.lastrowid else 0
+        return write_snapshot(connection, season_id, week_number)
 
 
 def restore_snapshot(
@@ -1153,234 +1229,22 @@ def restore_snapshot(
     *,
     db_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Restore a previously saved snapshot and remove all future season data."""
+    """Rewind an unfinished season to the end of a saved week.
+
+    Raises CompletedSeasonRewindError or IncompatibleSnapshotError when that is
+    not possible without damaging the save.
+    """
     with transaction(db_path=db_path) as connection:
-        snapshot_row = connection.execute(
-            """
-            SELECT snapshot_blob
-            FROM snapshots
-            WHERE season_id = ? AND week_number = ?;
-            """,
-            (season_id, week_number),
-        ).fetchone()
-        if snapshot_row is None:
-            raise ValueError(f"Snapshot for season {season_id} week {week_number} not found.")
-
-        snapshot_blob = snapshot_row["snapshot_blob"]
-        if isinstance(snapshot_blob, bytes):
-            snapshot_payload = json.loads(snapshot_blob.decode("utf-8"))
-        elif isinstance(snapshot_blob, str):
-            snapshot_payload = json.loads(snapshot_blob)
-        else:
-            raise ValueError("Snapshot payload format is invalid.")
-
-        future_week_ids = [
-            int(row["id"])
-            for row in connection.execute(
-                """
-                SELECT id
-                FROM weeks
-                WHERE season_id = ? AND week_number > ?;
-                """,
-                (season_id, week_number),
-            ).fetchall()
-        ]
-        if future_week_ids:
-            placeholders = ", ".join("?" for _ in future_week_ids)
-            future_event_ids = [
-                int(row["id"])
-                for row in connection.execute(
-                    f"SELECT id FROM events WHERE week_id IN ({placeholders});",
-                    future_week_ids,
-                ).fetchall()
-            ]
-            if future_event_ids:
-                event_placeholders = ", ".join("?" for _ in future_event_ids)
-                connection.execute(
-                    f"DELETE FROM modifiers WHERE source_event_id IN ({event_placeholders});",
-                    future_event_ids,
-                )
-                connection.execute(
-                    f"DELETE FROM narrative_log WHERE event_id IN ({event_placeholders});",
-                    future_event_ids,
-                )
-            connection.execute(
-                f"DELETE FROM narrative_log WHERE week_id IN ({placeholders});",
-                future_week_ids,
-            )
-            connection.execute(
-                f"DELETE FROM events WHERE week_id IN ({placeholders});",
-                future_week_ids,
-            )
-            connection.execute(
-                f"DELETE FROM votes WHERE week_id IN ({placeholders});",
-                future_week_ids,
-            )
-            connection.execute(
-                f"DELETE FROM competitions WHERE week_id IN ({placeholders});",
-                future_week_ids,
-            )
-            connection.execute(
-                f"DELETE FROM weeks WHERE id IN ({placeholders});",
-                future_week_ids,
-            )
-            connection.execute(
-                "DELETE FROM snapshots WHERE season_id = ? AND week_number > ?;",
-                (season_id, week_number),
-            )
-
-        # Finale data must be cleared when rewinding into an active season.
-        connection.execute("DELETE FROM jury_votes WHERE season_id = ?;", (season_id,))
-        connection.execute("DELETE FROM jury_respect WHERE season_id = ?;", (season_id,))
-        connection.execute("DELETE FROM jury_bitterness WHERE season_id = ?;", (season_id,))
-
-        season_payload = snapshot_payload.get("season", {})
-        connection.execute(
-            """
-            UPDATE seasons
-            SET status = ?,
-                current_week = ?,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?;
-            """,
-            (
-                str(season_payload.get("status", SeasonStatus.ACTIVE.value)),
-                int(season_payload.get("current_week", week_number)),
-                season_id,
-            ),
-        )
-
-        for houseguest_payload in snapshot_payload.get("houseguests", []):
-            connection.execute(
-                """
-                UPDATE houseguests
-                SET age = ?,
-                    status = ?,
-                    eviction_week = ?,
-                    finish_position = ?,
-                    threat_heat = ?,
-                    winning_streak = ?,
-                    streak_last_win_week = ?
-                WHERE id = ? AND season_id = ?;
-                """,
-                (
-                    int(houseguest_payload.get("age", 1)),
-                    str(houseguest_payload.get("status", HouseguestStatus.ACTIVE.value)),
-                    houseguest_payload.get("eviction_week"),
-                    houseguest_payload.get("finish_position"),
-                    float(houseguest_payload.get("threat_heat", 0.0)),
-                    int(houseguest_payload.get("winning_streak", 0)),
-                    houseguest_payload.get("streak_last_win_week"),
-                    int(houseguest_payload["id"]),
-                    season_id,
-                ),
-            )
-            attributes_payload = houseguest_payload.get("attributes", {})
-            if isinstance(attributes_payload, Mapping) and "attributes" in attributes_payload:
-                attributes_payload = attributes_payload.get("attributes", {})
-            if isinstance(attributes_payload, Mapping):
-                for stat_name, attribute_payload in attributes_payload.items():
-                    if not isinstance(attribute_payload, Mapping):
-                        continue
-                    connection.execute(
-                        """
-                        UPDATE attributes
-                        SET base_value = ?,
-                            current_value = ?
-                        WHERE houseguest_id = ? AND stat_name = ?;
-                        """,
-                        (
-                            int(attribute_payload.get("base_value", 50)),
-                            float(attribute_payload.get("current_value", 50.0)),
-                            int(houseguest_payload["id"]),
-                            str(stat_name),
-                        ),
-                    )
-
-        for relationship_payload in snapshot_payload.get("relationships", []):
-            connection.execute(
-                """
-                UPDATE relationships
-                SET personal_affinity = ?,
-                    strategic_assessment = ?,
-                    trust = ?,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE season_id = ? AND houseguest_a_id = ? AND houseguest_b_id = ?;
-                """,
-                (
-                    float(relationship_payload.get("personal_affinity", 0.0)),
-                    float(relationship_payload.get("strategic_assessment", 0.0)),
-                    float(relationship_payload.get("trust", 0.0)),
-                    season_id,
-                    int(relationship_payload["houseguest_a_id"]),
-                    int(relationship_payload["houseguest_b_id"]),
-                ),
-            )
-
-        connection.execute("DELETE FROM alliance_members WHERE alliance_id IN (SELECT id FROM alliances WHERE season_id = ?);", (season_id,))
-        connection.execute("DELETE FROM alliances WHERE season_id = ?;", (season_id,))
-        for alliance_payload in snapshot_payload.get("alliances", []):
-            cursor = connection.execute(
-                """
-                INSERT INTO alliances (
-                    id,
-                    season_id,
-                    name,
-                    formation_week,
-                    strength,
-                    secrecy,
-                    integrity,
-                    fracture_risk,
-                    stability,
-                    last_fracture_week,
-                    last_fracture_outcome,
-                    status,
-                    dissolved_week
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-                """,
-                (
-                    int(alliance_payload["id"]),
-                    season_id,
-                    str(alliance_payload.get("name", "Alliance")),
-                    int(alliance_payload.get("formation_week", 1)),
-                    float(alliance_payload.get("strength", 50.0)),
-                    float(alliance_payload.get("secrecy", 50.0)),
-                    float(alliance_payload.get("integrity", 75.0)),
-                    float(alliance_payload.get("fracture_risk", 0.0)),
-                    float(alliance_payload.get("stability", 50.0)),
-                    alliance_payload.get("last_fracture_week"),
-                    alliance_payload.get("last_fracture_outcome"),
-                    str(alliance_payload.get("status", AllianceStatus.ACTIVE.value)),
-                    alliance_payload.get("dissolved_week"),
-                ),
-            )
-            alliance_id = int(alliance_payload.get("id", cursor.lastrowid))
-            member_ids = alliance_payload.get("member_ids", [])
-            if isinstance(member_ids, list):
-                for member_id in member_ids:
-                    connection.execute(
-                        """
-                        INSERT INTO alliance_members (
-                            alliance_id,
-                            houseguest_id,
-                            joined_week,
-                            left_week,
-                            role
-                        )
-                        VALUES (?, ?, ?, NULL, 'member');
-                        """,
-                        (
-                            alliance_id,
-                            int(member_id),
-                            int(alliance_payload.get("formation_week", 1)),
-                        ),
-                    )
-
+        restore_season(connection, season_id, week_number)
     return get_season_state(season_id, db_path=db_path)
 
 
 __all__ = [
+    "AdvanceResult",
+    "CompletedSeasonRewindError",
+    "IncompatibleSnapshotError",
+    "InvalidJuryError",
+    "advance_season",
     "create_season",
     "create_snapshot",
     "get_season_state",

@@ -471,10 +471,19 @@ def simulate_day(
     connection: sqlite3.Connection | None = None,
     season_id: int | None = None,
     week_id: int | None = None,
+    active_only_alliances: bool = False,
 ) -> list[Event]:
     """
     Simulate one day of social activity and return generated events.
+
+    `active_only_alliances` leaves evicted houseguests out of every alliance
+    check. Legacy seasons counted them as if still in the house.
     """
+    alliance_house = (
+        [houseguest for houseguest in houseguests if houseguest.status == HouseguestStatus.ACTIVE]
+        if active_only_alliances
+        else list(houseguests)
+    )
     events: list[Event] = []
     interaction_pairs = generate_daily_interactions(
         houseguests=houseguests,
@@ -563,18 +572,19 @@ def simulate_day(
             continue
         check_secrecy(
             alliance=alliance,
-            all_houseguests=houseguests,
+            all_houseguests=alliance_house,
             relationships=relationships,
             connection=connection,
             rng=rng,
             day_number=day_number,
+            week_id=week_id,
         )
         fracture_result = check_fracture(
             alliance=alliance,
             relationships=relationships,
             rng=rng,
             trust_threshold=45.0,
-            houseguests=houseguests,
+            houseguests=alliance_house,
         )
         if week_number_for_day is None:
             persist_alliance_integrity_state(alliance, connection=connection)
@@ -585,6 +595,7 @@ def simulate_day(
             week_number=week_number_for_day,
             connection=connection,
             day_number=day_number,
+            week_id=week_id,
         )
 
     if connection is not None and week_id is not None:
@@ -594,7 +605,7 @@ def simulate_day(
             # late-season flexibility as relationships evolve.
             formation_trust_threshold = max(18.0, 30.0 - ((week_number - 1) * 1.5))
             formation_attempts = check_alliance_formation_probability(
-                houseguests=houseguests,
+                houseguests=alliance_house,
                 relationships=relationships,
                 similarity_bonuses=similarity_bonuses,
                 connection=connection,
@@ -602,12 +613,14 @@ def simulate_day(
                 week_number=week_number,
                 rng=rng,
                 trust_threshold=formation_trust_threshold,
+                day_number=day_number,
+                week_id=week_id,
             )
             if not any(attempt.formed_alliance_id is not None for attempt in formation_attempts):
                 relaxed_threshold = max(12.0, formation_trust_threshold - 10.0)
                 if relaxed_threshold < formation_trust_threshold:
                     check_alliance_formation_probability(
-                        houseguests=houseguests,
+                        houseguests=alliance_house,
                         relationships=relationships,
                         similarity_bonuses=similarity_bonuses,
                         connection=connection,
@@ -615,6 +628,8 @@ def simulate_day(
                         week_number=week_number,
                         rng=rng,
                         trust_threshold=relaxed_threshold,
+                        day_number=day_number,
+                        week_id=week_id,
                     )
 
     return events

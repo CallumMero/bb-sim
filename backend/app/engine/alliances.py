@@ -28,6 +28,12 @@ from backend.db.queries import insert_event
 DEFAULT_TRUST_THRESHOLD: float = 30.0
 DEFAULT_MIN_FORMATION_PROBABILITY: float = 0.02
 
+# Endgame pressure: once the house shrinks to this size, self-interest
+# rises and shaky alliances start cracking. The pressure is dampened by
+# stability so genuinely loyal alliances can still survive to the end.
+ENDGAME_HOUSE_SIZE: int = 7
+ENDGAME_MAX_FRACTURE_PRESSURE: float = 0.12
+
 
 @dataclass(frozen=True)
 class AllianceFormationAttempt:
@@ -420,6 +426,7 @@ def form_alliance(
     connection: sqlite3.Connection,
     rng: Random | None = None,
     day_number: int = 1,
+    week_id: int | None = None,
 ) -> Alliance:
     """
     Create and persist an alliance with members, strength, secrecy, and event log.
@@ -460,7 +467,7 @@ def form_alliance(
     insert_event(
         connection=connection,
         season_id=season_id,
-        week_id=None,
+        week_id=week_id,
         day_number=day_number,
         event_type=EventType.ALLIANCE_FORMED.value,
         description=f"Alliance formed: {name}",
@@ -507,6 +514,8 @@ def check_alliance_formation_probability(
     week_number: int = 1,
     rng: Random | None = None,
     trust_threshold: float = DEFAULT_TRUST_THRESHOLD,
+    day_number: int = 1,
+    week_id: int | None = None,
 ) -> list[AllianceFormationAttempt]:
     """
     Evaluate eligible 2-6 member groups and run formation probability rolls.
@@ -612,6 +621,8 @@ def check_alliance_formation_probability(
                 relationships=network,
                 connection=connection,
                 rng=random_generator,
+                day_number=day_number,
+                week_id=week_id,
             )
             formed_alliance_id = formed_alliance.id
             formed_member_sets.add(frozenset(member_group))
@@ -682,6 +693,8 @@ def check_alliance_formation_probability(
                 relationships=network,
                 connection=connection,
                 rng=random_generator,
+                day_number=day_number,
+                week_id=week_id,
             )
             formed_alliance_id = formed_alliance.id
             formed_member_sets.add(frozenset(members))
@@ -737,6 +750,7 @@ def check_secrecy(
     connection: sqlite3.Connection | None = None,
     rng: Random | None = None,
     day_number: int = 1,
+    week_id: int | None = None,
 ) -> SecrecyCheckResult:
     """
     Run alliance discovery probability check and update state if exposed.
@@ -777,7 +791,7 @@ def check_secrecy(
             insert_event(
                 connection=connection,
                 season_id=alliance.season_id,
-                week_id=None,
+                week_id=week_id,
                 day_number=day_number,
                 event_type="alliance_exposed",
                 description=f"Alliance exposed: {alliance.name}",
@@ -843,6 +857,16 @@ def check_fracture(
         alliance.stability = stability
         stability_pressure = (60.0 - stability) / 250.0
         fracture_probability = _clamp_probability(fracture_probability + stability_pressure)
+
+        # Endgame pressure: as the house shrinks, even allies turn on each
+        # other. Scaled by how deep we are AND dampened by stability, so shaky
+        # alliances crack late while loyal, stable ones can survive to the end.
+        active_house_size = len(houseguests)
+        if active_house_size <= ENDGAME_HOUSE_SIZE:
+            depth = (ENDGAME_HOUSE_SIZE - active_house_size) / float(ENDGAME_HOUSE_SIZE)
+            stability_resistance = max(0.0, min(1.0, stability / 100.0))
+            endgame_pressure = ENDGAME_MAX_FRACTURE_PRESSURE * depth * (1.0 - stability_resistance)
+            fracture_probability = _clamp_probability(fracture_probability + endgame_pressure)
 
     alliance.integrity = integrity
     alliance.fracture_risk = fracture_probability
@@ -916,6 +940,7 @@ def apply_fracture_outcome(
     week_number: int,
     connection: sqlite3.Connection,
     day_number: int = 1,
+    week_id: int | None = None,
 ) -> None:
     """Apply one fracture outcome to alliance persistence/state."""
     alliance.integrity = fracture_result.integrity
@@ -927,6 +952,7 @@ def apply_fracture_outcome(
     alliance.last_fracture_week = week_number
     alliance.last_fracture_outcome = fracture_result.outcome
     outcome = fracture_result.outcome
+    departed_member_ids: list[int] = []
 
     if outcome == AllianceFractureOutcome.DISSOLUTION:
         persist_alliance_integrity_state(alliance, connection=connection)
@@ -935,10 +961,12 @@ def apply_fracture_outcome(
             week_number=week_number,
             connection=connection,
             day_number=day_number,
+            week_id=week_id,
         )
         return
 
     if outcome in {AllianceFractureOutcome.DEPARTURE, AllianceFractureOutcome.SUBGROUP_SPLIT}:
+        members_before = list(alliance.member_ids)
         leaver_ids = list(fracture_result.wavering_member_ids)
         if outcome == AllianceFractureOutcome.DEPARTURE:
             leaver_ids = leaver_ids[:1]
@@ -953,6 +981,7 @@ def apply_fracture_outcome(
             )
             if int(leaver_id) in alliance.member_ids:
                 alliance.member_ids.remove(int(leaver_id))
+                departed_member_ids.append(int(leaver_id))
 
         if len(alliance.member_ids) < 2:
             persist_alliance_integrity_state(alliance, connection=connection)
@@ -961,6 +990,8 @@ def apply_fracture_outcome(
                 week_number=week_number,
                 connection=connection,
                 day_number=day_number,
+                week_id=week_id,
+                member_ids=members_before,
             )
             return
 
@@ -989,7 +1020,7 @@ def apply_fracture_outcome(
     insert_event(
         connection=connection,
         season_id=alliance.season_id,
-        week_id=None,
+        week_id=week_id,
         day_number=day_number,
         event_type=EventType.BETRAYAL.value,
         description=f"Alliance fracture ({outcome.value}): {alliance.name}",
@@ -1000,6 +1031,7 @@ def apply_fracture_outcome(
                 "alliance_name": alliance.name,
                 "betrayer_id": _betrayer_id,
                 "betrayed_id": _betrayed_id,
+                "departed_member_ids": departed_member_ids,
                 "outcome": outcome.value,
                 "integrity": alliance.integrity,
                 "fracture_probability": fracture_result.fracture_probability,
@@ -1014,9 +1046,15 @@ def dissolve_alliance(
     *,
     connection: sqlite3.Connection,
     day_number: int = 1,
+    week_id: int | None = None,
+    member_ids: Sequence[int] | None = None,
+    reason: str = "fracture",
 ) -> bool:
     """
     Mark an alliance dissolved, set dissolved_week, and emit event log.
+
+    The event names the members the alliance had until this moment. Pass
+    `member_ids` when an exit that caused the collapse is already recorded.
     """
     row = connection.execute(
         "SELECT id, season_id, name FROM alliances WHERE id = ?;",
@@ -1034,16 +1072,24 @@ def dissolve_alliance(
         (AllianceStatus.DISSOLVED.value, week_number, alliance_id),
     )
 
-    member_rows = connection.execute(
-        "SELECT houseguest_id FROM alliance_members WHERE alliance_id = ? ORDER BY houseguest_id ASC;",
-        (alliance_id,),
-    ).fetchall()
-    member_ids = [int(member_row["houseguest_id"]) for member_row in member_rows]
+    if member_ids is None:
+        member_ids = [
+            int(member_row["houseguest_id"])
+            for member_row in connection.execute(
+                """
+                SELECT houseguest_id FROM alliance_members
+                WHERE alliance_id = ? AND left_week IS NULL
+                ORDER BY houseguest_id ASC;
+                """,
+                (alliance_id,),
+            ).fetchall()
+        ]
+    member_ids = sorted(int(member_id) for member_id in member_ids)
 
     insert_event(
         connection=connection,
         season_id=int(row["season_id"]),
-        week_id=None,
+        week_id=week_id,
         day_number=day_number,
         event_type=EventType.ALLIANCE_DISSOLVED.value,
         description=f"Alliance dissolved: {row['name']}",
@@ -1054,10 +1100,59 @@ def dissolve_alliance(
                 "alliance_name": str(row["name"]),
                 "member_ids": member_ids,
                 "dissolved_week": week_number,
+                "reason": reason,
             }
         ),
     )
     return True
+
+
+def remove_evictee_from_alliances(
+    houseguest_id: int,
+    *,
+    season_id: int,
+    week_number: int,
+    connection: sqlite3.Connection,
+    day_number: int,
+    week_id: int,
+) -> None:
+    """End an evictee's memberships and dissolve alliances left with one player."""
+    alliance_ids = [
+        int(row["alliance_id"])
+        for row in connection.execute(
+            """
+            SELECT am.alliance_id
+            FROM alliance_members am
+            INNER JOIN alliances a ON a.id = am.alliance_id
+            WHERE am.houseguest_id = ? AND am.left_week IS NULL
+              AND a.season_id = ? AND a.status = ?
+            ORDER BY am.alliance_id ASC;
+            """,
+            (houseguest_id, season_id, AllianceStatus.ACTIVE.value),
+        ).fetchall()
+    ]
+    for alliance_id in alliance_ids:
+        members = [
+            int(row["houseguest_id"])
+            for row in connection.execute(
+                "SELECT houseguest_id FROM alliance_members WHERE alliance_id = ? AND left_week IS NULL;",
+                (alliance_id,),
+            ).fetchall()
+        ]
+        connection.execute(
+            "UPDATE alliance_members SET left_week = ? WHERE alliance_id = ? AND houseguest_id = ?;",
+            (week_number, alliance_id, houseguest_id),
+        )
+        if len(members) - 1 < 2:
+            dissolve_alliance(
+                alliance_id,
+                week_number,
+                connection=connection,
+                day_number=day_number,
+                week_id=week_id,
+                member_ids=members,
+                reason="eviction",
+            )
 
 
 __all__ = [
@@ -1073,5 +1168,6 @@ __all__ = [
     "dissolve_alliance",
     "form_alliance",
     "persist_alliance_integrity_state",
+    "remove_evictee_from_alliances",
     "update_alliance_strength",
 ]

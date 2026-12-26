@@ -7,9 +7,11 @@ from random import Random
 import sqlite3
 from typing import Any
 
+from backend.app.engine.alliances import remove_evictee_from_alliances
 from backend.app.engine.modifiers import apply_modifier
 from backend.app.engine.nominations import select_nominees
 from backend.app.engine.probability import weighted_random_select
+from backend.app.engine.rules import rules_for_config
 from backend.app.engine.voting import calculate_vote_probability
 from backend.app.models.alliance import Alliance, AllianceStatus
 from backend.app.models.attributes import AttributeName
@@ -117,8 +119,7 @@ class DoubleEvictionTwist(BaseTwist):
         remaining_active = len(
             [hg for hg in season.houseguests if hg.status == HouseguestStatus.ACTIVE and hg.id != houseguest.id]
         )
-        jury_start_remaining = int(season.config.get("jury_start", 9))
-        if remaining_active <= jury_start_remaining and remaining_active > 1:
+        if rules_for_config(season.config).joins_jury(remaining_active):
             houseguest.status = HouseguestStatus.JURY
         else:
             houseguest.status = HouseguestStatus.EVICTED
@@ -210,6 +211,15 @@ class DoubleEvictionTwist(BaseTwist):
                 }
             ),
         )
+        if rules_for_config(season.config).prune_evicted_members:
+            remove_evictee_from_alliances(
+                second_evicted.id,
+                season_id=season.id,
+                week_number=week.week_number,
+                connection=connection,
+                day_number=7,
+                week_id=week.id,
+            )
         return {
             "event_id": event_id,
             "second_hoh_id": second_hoh.id,

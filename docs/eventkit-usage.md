@@ -53,7 +53,7 @@ PYTHONPATH=. python scripts/eventkit.py preview --category competition --preset 
 category : competition
 template : comp_specific_upset
 tier     : specific
-text     : Upset alert: Jordan stole the HOH competition comp at just 8.0% odds, while Tyler sat at 62.0%. Last week, Rachel left; this week, the power map flips.
+text     : The smart money was nowhere near Jordan. Milo had far better odds, and a week after Bea walked out the door, the house has a brand new surprise to pretend it saw coming.
 ```
 
 ```
@@ -64,7 +64,7 @@ PYTHONPATH=. python scripts/eventkit.py preview --category eviction --preset evi
 category : eviction
 template : evict_specific_jury_blindside
 tier     : specific
-text     : Jury stage, and somebody just torched a jury vote. Dan walks out blindsided — 4 to 2 — and the look on their face says they will not forget it come finale night.
+text     : Remy never saw it coming, 4 to 2, and now they get to sit on the jury and think about it.
 ```
 
 ```
@@ -75,13 +75,13 @@ PYTHONPATH=. python scripts/eventkit.py preview --category jury_finale --preset 
 category : jury_finale
 template : finale_specific_unanimous
 tier     : specific
-text     : A unanimous verdict. Derrick wins the season with all 7 jury votes, leaving Cody without a single vote in their favor. The jury spoke with one voice.
+text     : Every single jury vote, all 7 of them, goes to Mateo. Jules made it to the final two and got the best view of somebody else's landslide.
 ```
 
 Inline context:
 
 ```
-PYTHONPATH=. python scripts/eventkit.py preview --category social --context '{"event_subtype":"argument","name_a":"Janelle","name_b":"Alison"}'
+PYTHONPATH=. python scripts/eventkit.py preview --category social --context '{"event_subtype":"argument","name_a":"Noor","name_b":"Tess"}'
 ```
 
 Any keys in your context that are not in the category allowlist print a `WARNING` line.
@@ -114,7 +114,7 @@ COVERAGE REPORT
     ...
 ```
 
-Black holes show where the library is thin. The current library at 65 templates has many — especially `winner_archetype`, `runner_up_archetype`, `evicted_archetype`, `nominee1/2_archetype`, and most `season_phase` values outside of `finale`. Those are the priority gaps for Phase 4 authoring.
+Black holes show where the library is thin.
 
 ---
 
@@ -131,72 +131,39 @@ Informational-only (always exits 0). Reports:
 PYTHONPATH=. python scripts/eventkit.py lint
 ```
 
-Sample output (current library):
-
-```
-====================================================================
-LINT REPORT
-====================================================================
-
-Duplicate ids across files: 0
-
-Impossible conditions: 0
-
-Near-duplicate text (>0.90 Jaccard): 0
-
-Single-use tags (orphan tags): 29
-  alliance_drama, alliance_driven, archetype_driven, argument, battle_back, big_move, ...
-
-(lint exits 0 — informational only)
-```
-
-The 29 single-use tags are expected in a small library — as more templates share tag themes, this count will fall naturally.
+Orphan tags are expected in a small library. As more templates share tag themes, the count falls.
 
 ---
 
 ## 5. `stats`
 
-Counts templates per category, per tier, and per tag; shows total library size and a progress bar toward the ~350-template Phase 4 target.
+Counts templates per category, per tier, and per tag, then shows progress toward the release target of 330. Release content leaves out twists and any template marked `"unreachable": true`.
 
 ```
 PYTHONPATH=. python scripts/eventkit.py stats
 ```
 
-Sample output:
+---
+
+## 6. `simulate`
+
+Plays seeded Classic seasons in a temporary database and reports what was really narrated: fallback share, templates never seen, and the worst repetition. Use it after every content change; `coverage` only checks conditions one at a time.
 
 ```
-====================================================================
-STATS REPORT
-====================================================================
-
-Templates per category:
-  alliance                  6
-  betrayal                  6
-  competition               8
-  diary_room                6
-  eviction                  8
-  jury_finale               6
-  nomination                8
-  social                    5
-  twist                     6
-  veto_ceremony             6
-
-Templates per tier:
-  specific                 29
-  standard                 20
-  fallback                 16
-
-Templates per tag (top 20):
-  fallback                         16
-  competition                       8
-  eviction                          8
-  nomination                        8
-  ...
-
-Total templates : 65
-Target          : 350
-Progress        : [#########-----------------------------------------] 18.6%
+PYTHONPATH=. python scripts/eventkit.py simulate --seasons 12 --seed 100
 ```
+
+---
+
+## 7. Writing a template
+
+- Say only what the conditions prove. The facts come from `backend/app/engine/narrative_facts.py`; the allowed keys are listed in `event_engine.py`. Competition entries record odds, not how anyone played, so never write a photo finish.
+- A template is skipped when a condition fails or when a name it uses is unknown.
+- `{hoh_name}` is the full name and `{hoh_first}` the spoken one. Confessionals use first names.
+- Leave `state_changes` empty and `tag_cooldown_weeks` at 0 unless related lines really must block each other. A category's own tag never blocks.
+- `nominates_*` and `is_payback` are false for the automatic final-three block, because nobody chose it.
+- Mark a line `"unreachable": true` if it needs a fact the simulation never records.
+- Add a matching case and a near miss to `backend/tests/test_narrative_templates.py`. A missing case fails the suite.
 
 ---
 
@@ -205,5 +172,3 @@ Progress        : [#########-----------------------------------------] 18.6%
 ```
 PYTHONPATH=. python -m pytest backend/tests/test_eventkit.py -v
 ```
-
-All 31 tests pass against the live library.

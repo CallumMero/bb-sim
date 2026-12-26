@@ -5,6 +5,7 @@ import { LoadingState } from "../components/system/LoadingState";
 import { RosterProfileCard } from "../components/roster/RosterProfileCard";
 import { getArchive, getArchiveSeason, getRoster, getRosterProfile } from "../services/api";
 import type { ArchiveSeasonDetail, ArchiveSeasonSummary, GlobalRosterEntry, RosterProfile } from "../types/simulation";
+import { archetypeLabel } from "../utils/format";
 
 type UniverseTab = "archive" | "roster";
 interface LeaderboardHighlight {
@@ -290,10 +291,14 @@ export function UniverseArchivePage() {
                     </div>
                     <div className="rounded-lg border border-[var(--line)] p-3">
                       <h3 className="text-sm font-semibold">Key Moments</h3>
-                      <ul className="mt-2 max-h-[240px] space-y-1 overflow-y-auto text-sm">
-                        {selectedArchive.key_moments.slice(0, 40).map((moment, index) => (
-                          <li key={`${index}-${String(moment.event_id ?? "x")}`}>
-                            W{String(moment.week_id ?? "?")}: {String(moment.houseguest_name)} - {String(moment.description ?? moment.event_type)}
+                      <ul className="mt-2 max-h-[240px] space-y-2 overflow-y-auto text-sm">
+                        {selectedArchive.key_moments.map((moment) => (
+                          <li key={String(moment.event_id)}>
+                            <span className="text-xs text-[var(--accent-cyan)]">
+                              {String(moment.week_label)}: {String(moment.title)}
+                            </span>
+                            <br />
+                            {String(moment.summary)}
                           </li>
                         ))}
                       </ul>
@@ -333,7 +338,7 @@ export function UniverseArchivePage() {
                   >
                     <p className="font-semibold">{item.name}</p>
                     <p className="panel-subtle">
-                      Age {item.current_age} | {item.archetype}
+                      Age {item.current_age} | {archetypeLabel(item.archetype)}
                     </p>
                     <p className="panel-subtle">Status: {item.status}</p>
                     {rosterBusyId === item.id && <p className="panel-subtle">Loading profile...</p>}

@@ -70,6 +70,10 @@
               "type": "object"
             }
           },
+          "unreachable": {
+            "type": "boolean",
+            "description": "True when a condition needs a fact the simulation never records. Not counted as content."
+          },
           "text": {
             "type": "string",
             "minLength": 1

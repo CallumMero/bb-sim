@@ -3,6 +3,11 @@ import { useMemo, useState } from "react";
 import type { Houseguest, NarrativeEntry } from "../../types/simulation";
 import { SpeechBubble } from "./SpeechBubble";
 
+/** Stored lines read `Name (DR): "..."`; the bubble already shows the name. */
+function spokenText(content: string): string {
+  return /^.+? \(DR\): "([\s\S]*)"$/.exec(content)?.[1] ?? content;
+}
+
 interface DiaryRoomProps {
   entries: NarrativeEntry[];
   houseguests: Houseguest[];
@@ -18,12 +23,15 @@ export function DiaryRoom({ entries, houseguests }: DiaryRoomProps) {
     [houseguests],
   );
 
-  const filtered = useMemo(() => {
-    if (filterHouseguestId === "all") {
-      return entries;
-    }
-    return entries.filter((entry) => entry.houseguest_id === filterHouseguestId);
-  }, [entries, filterHouseguestId]);
+  const filtered = useMemo(
+    () =>
+      entries.filter(
+        (entry) =>
+          entry.narrative_type === "confessional" &&
+          (filterHouseguestId === "all" || entry.houseguest_id === filterHouseguestId),
+      ),
+    [entries, filterHouseguestId],
+  );
 
   const orderedEntries = useMemo(
     () =>
@@ -63,14 +71,13 @@ export function DiaryRoom({ entries, houseguests }: DiaryRoomProps) {
       </div>
       <div className="soft-scrollbar max-h-[560px] space-y-2 overflow-y-auto pr-1">
         {orderedEntries.length === 0 && (
-          <p className="panel-subtle">No diary entries match this filter yet.</p>
+          <p className="panel-subtle">No confessionals to show yet.</p>
         )}
         {orderedEntries.map((entry) => (
           <SpeechBubble
             key={entry.id}
-            speaker={entry.houseguest_id !== null ? houseguestById[entry.houseguest_id] ?? `HG ${entry.houseguest_id}` : "Narrator"}
-            text={entry.content}
-            tag={entry.narrative_type}
+            speaker={(entry.houseguest_id !== null ? houseguestById[entry.houseguest_id] : undefined) ?? "A houseguest"}
+            text={spokenText(entry.content)}
           />
         ))}
       </div>

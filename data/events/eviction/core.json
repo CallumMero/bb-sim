@@ -6,15 +6,19 @@
       "tier": "specific",
       "priority": 96,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "eviction",
         "blindside",
         "jury"
       ],
       "conditions": {
-        "season_phase": {"eq": "jury"},
-        "vote_style": {"eq": "blindside"}
+        "season_phase": {
+          "eq": "jury"
+        },
+        "vote_style": {
+          "eq": "blindside"
+        }
       },
       "continuity_refs": [],
       "state_changes": [
@@ -24,31 +28,36 @@
           "magnitude": 3.5
         }
       ],
-      "text": "Jury stage, and somebody just torched a jury vote. {evicted_name} walks out blindsided — {vote_count_for} to {vote_count_against} — and the look on their face says they will not forget it come finale night."
+      "text": "{evicted_name} never saw it coming, {vote_count_for} to {vote_count_against}, and now they get to sit on the jury and think about it.",
+      "unreachable": true
     },
     {
       "id": "evict_specific_high_threat_evicted",
       "tier": "specific",
       "priority": 93,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "eviction",
         "big_move"
       ],
       "conditions": {
-        "evicted_threat_level": {"eq": "high"}
+        "is_biggest_threat": true,
+        "has_house_vote": true,
+        "total_voters": {
+          "gte": 2
+        }
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The house finally pulled the trigger. {evicted_name} — the {evicted_archetype} everyone feared — is evicted {vote_count_for}-{vote_count_against}. It took {times_nominated} nomination(s) to get here, but the biggest threat in the game is done."
+      "text": "{evicted_name} leaves with the biggest target in the house still attached. It's {vote_count_for} votes to {vote_count_against}, and somebody else gets to wear it now."
     },
     {
       "id": "evict_specific_blindside",
       "tier": "specific",
       "priority": 95,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "eviction",
         "blindside"
@@ -64,20 +73,24 @@
           "magnitude": 2.0
         }
       ],
-      "text": "Blindside complete. By a {vote_count_for}-{vote_count_against} vote, {evicted_name} is evicted and trust fractures all over the house."
+      "text": "{evicted_name} is evicted {vote_count_for} to {vote_count_against}, and by the look of it, {evicted_name} was the last to know.",
+      "unreachable": true
     },
     {
       "id": "evict_specific_unanimous",
       "tier": "specific",
       "priority": 90,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "eviction",
         "unanimous"
       ],
       "conditions": {
-        "vote_style": "unanimous"
+        "vote_style": "unanimous",
+        "total_voters": {
+          "gte": 2
+        }
       },
       "continuity_refs": [],
       "state_changes": [
@@ -87,31 +100,32 @@
           "magnitude": 1.0
         }
       ],
-      "text": "The house moves as one: {evicted_name} exits unanimously at {vote_count_for}-{vote_count_against}, and alliances immediately reposition."
+      "text": "{vote_count_for} to {vote_count_against}. {evicted_name} didn't get a single vote to stay, so at least nobody has to lie about it later."
     },
     {
       "id": "evict_standard_close",
       "tier": "standard",
-      "priority": 70,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "eviction",
         "close_vote"
       ],
       "conditions": {
-        "vote_style": "close"
+        "vote_style": "close",
+        "has_house_vote": true
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Every vote mattered. {evicted_name} exits by a narrow {vote_count_for}-{vote_count_against} result."
+      "text": "{evicted_name} goes home {vote_count_for} to {vote_count_against}. One vote the other way and we're having a completely different evening."
     },
     {
       "id": "evict_standard_landslide",
       "tier": "standard",
-      "priority": 66,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "eviction",
         "landslide"
@@ -121,7 +135,7 @@
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The margin is decisive: {evicted_name} is evicted {vote_count_for}-{vote_count_against} with little resistance."
+      "text": "It wasn't close and nobody's going to pretend it was. {evicted_name} is out, {vote_count_for} to {vote_count_against}."
     },
     {
       "id": "evict_fallback_generic",
@@ -136,7 +150,7 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "By a vote of {vote_count_for} to {vote_count_against}, {evicted_name} has been evicted from the Big Brother house."
+      "text": "{evicted_name} has been evicted, and there's one less person to blame the dishes on."
     },
     {
       "id": "evict_fallback_house_decides",
@@ -151,7 +165,258 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{evicted_name} leaves after a {vote_count_for}-{vote_count_against} tally, and the game moves into its next power cycle."
+      "text": "{evicted_name} is out, and the house is one person quieter."
+    },
+    {
+      "id": "evict_specific_endgame_threat_coalition",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "big_move",
+        "endgame"
+      ],
+      "conditions": {
+        "season_phase": {
+          "in": [
+            "jury",
+            "late"
+          ]
+        },
+        "is_biggest_threat": true,
+        "vote_style": {
+          "in": [
+            "landslide",
+            "unanimous"
+          ]
+        },
+        "total_voters": {
+          "gte": 3
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "When a house this small votes {vote_count_for} to {vote_count_against}, that isn't a debate. {evicted_name} was the biggest threat left, and now there's an opening."
+    },
+    {
+      "id": "evict_specific_endgame_threat_pileon",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "big_move",
+        "endgame",
+        "threat"
+      ],
+      "conditions": {
+        "season_phase": {
+          "in": [
+            "late",
+            "finale"
+          ]
+        },
+        "is_biggest_threat": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{house_size} people left, and the biggest threat among them was {evicted_name}. Was. It's a slightly easier game tonight for everybody still in it."
+    },
+    {
+      "id": "evict_specific_tie_hoh_decides",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "tie"
+      ],
+      "conditions": {
+        "vote_kind": "hoh_tiebreak"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The house splits {vote_count_for} and {vote_count_against}, so it lands on {hoh_name}. {hoh_first} breaks the tie, and {evicted_name} is gone."
+    },
+    {
+      "id": "evict_specific_tie_dirty_work",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 1,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "tie"
+      ],
+      "conditions": {
+        "vote_kind": "hoh_tiebreak"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "A tie is just the house making the HoH do its dirty work. {hoh_name} casts the deciding vote, {evicted_name} leaves, and at least one person in here has to own what they did."
+    },
+    {
+      "id": "evict_specific_final_three_choice",
+      "tier": "specific",
+      "priority": 98,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "endgame"
+      ],
+      "conditions": {
+        "vote_kind": "sole_hoh_vote",
+        "house_size": 3
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "There's no house vote left to hide behind. {hoh_name} makes the call alone, {evicted_name} finishes third, and {survivor_name} is in the final two."
+    },
+    {
+      "id": "evict_specific_lone_voter",
+      "tier": "specific",
+      "priority": 97,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "endgame"
+      ],
+      "conditions": {
+        "vote_style": "lone_voter"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "One vote. That's all there was, and {only_voter_name} used it on {evicted_name}. No crowd, no cover, no confusion about who did it."
+    },
+    {
+      "id": "evict_specific_ally_voted_out",
+      "tier": "specific",
+      "priority": 96,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "alliance_drama"
+      ],
+      "conditions": {
+        "ally_voted_out": true,
+        "has_house_vote": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{ally_name} was in an alliance with {evicted_name}. {ally_first} also voted to evict them. {alliance_label}, everybody."
+    },
+    {
+      "id": "evict_specific_replacement_leaves",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "veto_fallout"
+      ],
+      "conditions": {
+        "evicted_is_replacement": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "When this week's nominations were made, {evicted_name} wasn't one of them. Now they're out of the house. That's what a veto can do."
+    },
+    {
+      "id": "evict_specific_previous_hoh_leaves",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "power_shift"
+      ],
+      "conditions": {
+        "evicted_was_previous_hoh": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "A week ago {evicted_name} was running this place. Tonight {evicted_first} is leaving it."
+    },
+    {
+      "id": "evict_specific_clear_margin",
+      "tier": "standard",
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "decisive"
+      ],
+      "conditions": {
+        "vote_style": "clear",
+        "has_house_vote": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{evicted_name} leaves on a vote of {vote_count_for} to {vote_count_against}. Not a landslide, not a thriller, just enough people with the same idea."
+    },
+    {
+      "id": "evict_specific_block_wins_in_the_end",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "block_history"
+      ],
+      "conditions": {
+        "times_nominated": {
+          "gte": 3
+        },
+        "round": "ordinary"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The block got {evicted_name} in the end. It took {times_nominated} tries."
+    },
+    {
+      "id": "evict_specific_first_out",
+      "tier": "specific",
+      "priority": 97,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "opening_week"
+      ],
+      "conditions": {
+        "is_first_eviction": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Somebody always has to leave first. This season it's {evicted_name}, and everybody else just found out the front door works."
+    },
+    {
+      "id": "evict_specific_off_to_jury",
+      "tier": "specific",
+      "priority": 91,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "eviction",
+        "jury"
+      ],
+      "conditions": {
+        "joins_jury": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{evicted_name} is out of the game but not out of the season. Next stop is the jury, where grudges come with a ballot."
     }
   ]
 }

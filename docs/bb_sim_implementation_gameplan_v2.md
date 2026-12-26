@@ -1,3 +1,5 @@
+> Historical plan: retained for rationale and earlier implementation detail. For current status and release obligations, use [current state](current-state.md), [release scope](release-scope.md) and the [completion checklist](product-completion-checklist.md). Old checkmarks and counts are not current acceptance evidence.
+
 **BIG BROTHER SIMULATION**
 
 Step-by-Step Implementation Game Plan

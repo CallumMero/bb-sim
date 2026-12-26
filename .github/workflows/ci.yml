@@ -1,52 +1,73 @@
 name: CI
-
 on:
   push:
-    branches: ["main"]
   pull_request:
-
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
-  backend-and-frontend:
-    runs-on: ubuntu-latest
-
+  quality:
+    name: Quality (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ubuntu is pinned: newer images have no build of the Python in .python-version.
+        os: [windows-latest, ubuntu-24.04]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-
-      - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
-
-      - name: Ruff
-        run: ruff check .
-
-      - name: Mypy
-        run: mypy backend --config-file pyproject.toml
-
-      - name: Pytest
-        run: pytest backend/tests/ -v --tb=short
-
-      - name: Set up Node
-        uses: actions/setup-node@v4
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: backend/requirements-*.txt
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version-file: .nvmrc
+          cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      - name: Install frontend dependencies
+      # Isolated so pip check sees only this project, not tools preinstalled on the runner.
+      - name: Create isolated development environment
+        shell: bash
+        run: |
+          python -m venv .venv
+          if [ "$RUNNER_OS" = "Windows" ]; then bin=Scripts; else bin=bin; fi
+          python -c "import os, sys; print(os.path.abspath(os.path.join('.venv', sys.argv[1])))" "$bin" >> "$GITHUB_PATH"
+      - name: Install locked development dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+      - name: Match npm toolchain
+        run: npm install --global npm@11.8.0
+      - name: Install locked frontend dependencies
         working-directory: frontend
-        run: npm ci
-
-      - name: Frontend lint
-        working-directory: frontend
-        run: npm run lint
-
-      - name: Frontend build
-        working-directory: frontend
-        run: npm run build
+        run: npm ci --no-audit --no-fund
+      - name: Required quality gate
+        run: python scripts/quality_gate.py --output .quality/ci
+      - name: Preserve check evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ matrix.os }}-${{ github.sha }}
+          path: |
+            .quality/ci/report.json
+            .quality/ci/*.log
+            .quality/ci/pytest.xml
+          if-no-files-found: warn
+      - name: Preserve verified frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-${{ matrix.os }}-${{ github.sha }}
+          path: frontend/dist
+  runtime:
+    name: Runtime only (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Create isolated player environment
+        run: python -m venv .venv
+      - name: Install player dependencies only
+        run: .\.venv\Scripts\python.exe -m pip install -r backend/requirements-runtime.txt
+      - name: Verify runtime without developer tools
+        run: .\.venv\Scripts\python.exe scripts/runtime_smoke.py

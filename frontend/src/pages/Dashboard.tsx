@@ -46,8 +46,9 @@ const RelationshipWeb = lazy(() =>
 export function DashboardPage() {
   const params = useParams();
   const seasonId = Number(params.seasonId ?? 0);
-  const setSeasonId = useSeasonStore((state) => state.setSeasonId);
   const season = useSeasonStore((state) => state.season);
+  const viewing = useSeasonStore((state) => state.viewing);
+  const beats = useSeasonStore((state) => state.beats);
   const houseguests = useSeasonStore((state) => state.houseguests);
   const relationships = useSeasonStore((state) => state.relationships);
   const alliances = useSeasonStore((state) => state.alliances);
@@ -60,8 +61,6 @@ export function DashboardPage() {
   const loadSeason = useSeasonStore((state) => state.loadSeason);
   const loading = useSeasonStore((state) => state.loading);
   const error = useSeasonStore((state) => state.error);
-  const currentPhase = useSimulationStore((state) => state.currentPhase);
-  const currentDay = useSimulationStore((state) => state.currentDay);
   const wheelAnimationEnabled = useSimulationStore((state) => state.wheelAnimationEnabled);
   const producerModeEnabled = useProducerStore((state) => state.producerModeEnabled);
   const setProducerModeEnabled = useProducerStore((state) => state.setProducerModeEnabled);
@@ -72,12 +71,6 @@ export function DashboardPage() {
   const handleWheelSpinComplete = useCallback((): void => {
     // Reserved for future UI hooks (e.g. celebratory animation chaining).
   }, []);
-
-  useEffect(() => {
-    if (Number.isFinite(seasonId) && seasonId > 0) {
-      setSeasonId(seasonId);
-    }
-  }, [seasonId, setSeasonId]);
 
   useEffect(() => {
     if (!producerModeEnabled && activePanel === "producer") {
@@ -96,6 +89,11 @@ export function DashboardPage() {
     () => houseguests.filter((houseguest) => houseguest.status === "active").length,
     [houseguests],
   );
+
+  // Only weeks watched to the end can be rewound to, and a finished season cannot be.
+  const rewindableWeek = viewing === null || viewing.season_revealed
+    ? 0
+    : viewing.week_number - (viewing.week_complete ? 0 : 1);
 
   const latestCompetition = useMemo(
     () =>
@@ -218,9 +216,10 @@ export function DashboardPage() {
         return (
           <WeeklyTimeline
             weeks={weeks}
-            currentWeek={season?.current_week ?? 0}
+            currentWeek={rewindableWeek}
             selectedWeek={selectedWeek}
             events={events}
+            beats={beats}
             onSelectWeek={setSelectedWeek}
             onRewindWeek={handleRewindWeek}
             rewindBusy={rewindBusy}
@@ -297,7 +296,7 @@ export function DashboardPage() {
                 />
               </label>
             </div>
-            <SimulationControls seasonId={seasonId > 0 ? seasonId : null} currentPhase={currentPhase} currentDay={currentDay} />
+            <SimulationControls seasonId={seasonId > 0 ? seasonId : null} />
             {rewindBusy && <p className="panel-subtle">Rewinding season...</p>}
             {rewindError !== null && (
               <p className="rounded border border-[var(--accent-rose)] bg-[rgba(242,95,92,0.1)] px-2 py-1 text-xs text-[var(--accent-rose)]">

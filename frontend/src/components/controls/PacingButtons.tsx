@@ -1,5 +1,6 @@
 interface PacingButtonsProps {
   disabled: boolean;
+  skipCount: number;
   onNextEvent: () => void;
   onNextCompetition: () => void;
   onNextCeremony: () => void;
@@ -38,7 +39,7 @@ export function PacingButtons(props: PacingButtonsProps) {
       <ControlButton label="Next Ceremony" onClick={props.onNextCeremony} disabled={props.disabled} />
       <ControlButton label="End Day" onClick={props.onEndDay} disabled={props.disabled} />
       <ControlButton label="End Week" onClick={props.onEndWeek} disabled={props.disabled} />
-      <ControlButton label="Skip N Weeks" onClick={props.onSkipWeeks} disabled={props.disabled} />
+      <ControlButton label={`Skip ${props.skipCount} ${props.skipCount === 1 ? "Week" : "Weeks"}`} onClick={props.onSkipWeeks} disabled={props.disabled} />
       <ControlButton label="End Season" onClick={props.onEndSeason} disabled={props.disabled} />
     </div>
   );

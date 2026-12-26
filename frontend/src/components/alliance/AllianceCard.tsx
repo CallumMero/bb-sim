@@ -19,6 +19,10 @@ export function AllianceCard({ alliance }: AllianceCardProps) {
         ? "chip-warn"
         : "chip-safe";
 
+  const isActive = alliance.status === "active";
+  // An ended alliance lists everyone who was ever in it, not just whoever left last.
+  const listedMembers = (alliance.members ?? []).filter((member) => !isActive || member.left_week === null);
+
   return (
     <article className="rounded-xl border border-[var(--line)] bg-[rgba(35,42,56,0.65)] p-3">
       <div className="mb-2 flex items-center justify-between">
@@ -26,7 +30,9 @@ export function AllianceCard({ alliance }: AllianceCardProps) {
         <span className={`chip ${alliance.status === "active" ? "chip-safe" : "chip-evicted"}`}>{alliance.status}</span>
       </div>
       <p className="panel-subtle">Formed Week {alliance.formation_week}</p>
-      <p className="panel-subtle">Members: {alliance.members?.length ?? 0}</p>
+      <p className="panel-subtle">
+        {isActive ? "Members" : "Everyone in it"}: {listedMembers.map((member) => member.name ?? `HG ${member.houseguest_id}`).join(", ") || "None left"}
+      </p>
       <div className="mt-2 flex items-center gap-2">
         <span className={`chip ${riskClass}`}>{riskLabel}</span>
         {alliance.last_fracture_outcome ? (

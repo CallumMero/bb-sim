@@ -2,36 +2,24 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, status
 
-from backend.app.database import get_connection
+from backend.app.api.season_access import season_view
 from backend.app.engine.attributes import get_visible_attributes
-from backend.app.engine.season_manager import get_season_state
 from backend.app.models.houseguest import Houseguest
+from backend.app.viewing.projection import SeasonView
 
 router = APIRouter(prefix="/api/seasons/{season_id}/houseguests", tags=["houseguests"])
 
 
-def _db_path() -> Path:
-    """Resolve configured DB path from shared database helper."""
-    from backend.app.database import get_db_path
-
-    return get_db_path()
-
-
-def _build_houseguest_lookup(season_id: int) -> dict[int, Houseguest]:
-    """Return season houseguest lookup keyed by id."""
-    try:
-        state = get_season_state(season_id, db_path=_db_path())
-    except ValueError as error:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    return {
-        int(houseguest_data["id"]): Houseguest.model_validate(houseguest_data)
-        for houseguest_data in state["houseguests"]
-    }
+def _find_houseguest(view: SeasonView, houseguest_id: int) -> Houseguest:
+    """Return one houseguest at the viewed moment, or raise 404."""
+    for houseguest in view.houseguests():
+        if houseguest.id == houseguest_id:
+            return houseguest
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Houseguest {houseguest_id} not found.")
 
 
 @router.get("", status_code=status.HTTP_200_OK)
@@ -40,9 +28,10 @@ def list_houseguests(
     mode: str = Query(default="tv_viewer", pattern="^(tv_viewer|feedster|production)$"),
 ) -> dict[str, Any]:
     """List all houseguests with visibility-filtered attributes."""
-    lookup = _build_houseguest_lookup(season_id)
+    with season_view(season_id) as view:
+        houseguests = view.houseguests()
     payload: list[dict[str, Any]] = []
-    for houseguest in lookup.values():
+    for houseguest in houseguests:
         visible_attributes = get_visible_attributes(houseguest, viewer_mode=mode)
         payload.append(
             {
@@ -74,52 +63,15 @@ def list_houseguests(
 @router.get("/{houseguest_id}", status_code=status.HTTP_200_OK)
 def get_houseguest_profile(season_id: int, houseguest_id: int) -> dict[str, Any]:
     """Return one houseguest profile with relationships, competition, and vote history."""
-    lookup = _build_houseguest_lookup(season_id)
-    houseguest = lookup.get(houseguest_id)
-    if houseguest is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Houseguest {houseguest_id} not found.")
-
-    connection = get_connection(db_path=_db_path())
-    try:
-        relationship_rows = connection.execute(
-            """
-            SELECT *
-            FROM relationships
-            WHERE season_id = ? AND houseguest_a_id = ?
-            ORDER BY houseguest_b_id ASC;
-            """,
-            (season_id, houseguest_id),
-        ).fetchall()
-        competition_rows = connection.execute(
-            """
-            SELECT c.*, w.week_number
-            FROM competitions c
-            INNER JOIN weeks w ON w.id = c.week_id
-            WHERE w.season_id = ? AND c.winner_id = ?
-            ORDER BY w.week_number ASC, c.id ASC;
-            """,
-            (season_id, houseguest_id),
-        ).fetchall()
-        vote_rows = connection.execute(
-            """
-            SELECT v.*, w.week_number
-            FROM votes v
-            INNER JOIN weeks w ON w.id = v.week_id
-            WHERE w.season_id = ? AND v.voter_id = ?
-            ORDER BY w.week_number ASC, v.id ASC;
-            """,
-            (season_id, houseguest_id),
-        ).fetchall()
-    finally:
-        connection.close()
-
-    return {
-        "season_id": season_id,
-        "houseguest": houseguest.model_dump(mode="json"),
-        "relationships": [dict(row) for row in relationship_rows],
-        "competition_record": [dict(row) for row in competition_rows],
-        "voting_history": [dict(row) for row in vote_rows],
-    }
+    with season_view(season_id) as view:
+        houseguest = _find_houseguest(view, houseguest_id)
+        return {
+            "season_id": season_id,
+            "houseguest": houseguest.model_dump(mode="json"),
+            "relationships": [row for row in view.relationships() if row["houseguest_a_id"] == houseguest_id],
+            "competition_record": [row for row in view.competitions() if row["winner_id"] == houseguest_id],
+            "voting_history": [row for row in view.votes() if row["voter_id"] == houseguest_id],
+        }
 
 
 @router.get("/{houseguest_id}/attributes", status_code=status.HTTP_200_OK)
@@ -129,10 +81,8 @@ def get_houseguest_attributes(
     mode: str = Query(default="production", pattern="^(tv_viewer|feedster|production)$"),
 ) -> dict[str, Any]:
     """Return visibility-filtered attributes for one houseguest."""
-    lookup = _build_houseguest_lookup(season_id)
-    houseguest = lookup.get(houseguest_id)
-    if houseguest is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Houseguest {houseguest_id} not found.")
+    with season_view(season_id) as view:
+        houseguest = _find_houseguest(view, houseguest_id)
     visible_attributes = get_visible_attributes(houseguest, viewer_mode=mode)
     return {
         "season_id": season_id,

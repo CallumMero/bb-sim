@@ -6,70 +6,89 @@
       "tier": "specific",
       "priority": 92,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
-      "tags": ["alliance", "formed"],
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "formed"
+      ],
       "conditions": {
-        "alliance_event": "formed"
+        "alliance_event": "formed",
+        "is_reunion": false
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "A new power bloc takes shape. {member1_name} and {member2_name} are the first names behind {alliance_name}, a {alliance_size}-person alliance now quietly operating inside the house."
+      "text": "{member_names} have found each other. They're calling it {alliance_label}, and nobody else is supposed to be calling it anything."
     },
     {
       "id": "alliance_specific_exposed",
       "tier": "specific",
       "priority": 91,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
-      "tags": ["alliance", "exposed"],
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "exposed"
+      ],
       "conditions": {
         "alliance_event": "exposed"
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The secret is out. {alliance_name} has been blown wide open, and the rest of the house now knows that {member1_name} and {member2_name} were working together. The power dynamic just shifted."
+      "text": "The secret is out. {alliance_name} has been blown wide open, and the rest of the house now knows that {member1_name} and {member2_name} were working together. The power dynamic just shifted.",
+      "unreachable": true
     },
     {
       "id": "alliance_specific_dissolved",
       "tier": "specific",
-      "priority": 90,
+      "priority": 91,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
-      "tags": ["alliance", "dissolved"],
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "dissolved"
+      ],
       "conditions": {
-        "alliance_event": "dissolved"
+        "alliance_event": "dissolved",
+        "dissolve_reason": "fracture"
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{alliance_name} is officially done. The {alliance_size}-person group that once included {member1_name} and {member2_name} has collapsed under its own weight."
+      "text": "{alliance_label} is finished. {member_names} are all free agents again, whether they wanted that or not."
     },
     {
       "id": "alliance_standard_formed_quiet",
-      "tier": "standard",
-      "priority": 70,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
-      "tags": ["alliance", "formed"],
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "formed"
+      ],
       "conditions": {
-        "alliance_event": "formed"
+        "alliance_event": "formed",
+        "is_reunion": false
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{member1_name} and {member2_name} have aligned. {alliance_name} is now in play with {alliance_size} members moving together."
+      "text": "Say hello to {alliance_label}: {member_names}. That's {alliance_size} people with a reason to compare notes."
     },
     {
       "id": "alliance_standard_dissolved_quiet",
-      "tier": "standard",
-      "priority": 68,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
-      "tags": ["alliance", "dissolved"],
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "dissolved"
+      ],
       "conditions": {
         "alliance_event": "dissolved"
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The numbers are not there anymore. {alliance_name} dissolves quietly, leaving {member1_name} and {member2_name} to navigate the game on their own terms."
+      "text": "That's the end of {alliance_label}. It had a plan and a name, and now it's just got the name."
     },
     {
       "id": "alliance_fallback_generic",
@@ -77,11 +96,143 @@
       "priority": 20,
       "cooldown_weeks": 0,
       "tag_cooldown_weeks": 0,
-      "tags": ["alliance", "fallback"],
+      "tags": [
+        "alliance",
+        "fallback"
+      ],
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "An alliance move has shifted the house. {member1_name} and {member2_name} are at the center of it."
+      "text": "Something has shifted around {alliance_label}."
+    },
+    {
+      "id": "alliance_specific_endgame_fracture",
+      "tier": "specific",
+      "priority": 91,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "dissolved",
+        "endgame",
+        "scramble"
+      ],
+      "conditions": {
+        "alliance_event": "dissolved",
+        "season_phase": {
+          "in": [
+            "jury",
+            "late"
+          ]
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "There are {house_size} people left, and {alliance_label} isn't a group anymore. Nobody promised this part would be friendly."
+    },
+    {
+      "id": "alliance_specific_endgame_exposed",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "exposed",
+        "endgame",
+        "scramble"
+      ],
+      "conditions": {
+        "alliance_event": "exposed",
+        "season_phase": {
+          "in": [
+            "late",
+            "finale"
+          ]
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "This late, secrets do not survive. {alliance_name} gets dragged into the open and the final-stretch scramble explodes — {member1_name} and {member2_name} suddenly have nowhere to hide as the last players left turn on each other.",
+      "unreachable": true
+    },
+    {
+      "id": "alliance_specific_endgame_self_dissolve",
+      "tier": "specific",
+      "priority": 93,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "dissolved",
+        "endgame"
+      ],
+      "conditions": {
+        "alliance_event": "dissolved",
+        "season_phase": "late"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{alliance_label} made it this deep and no deeper. With {house_size} left, everybody's officially playing for one."
+    },
+    {
+      "id": "alliance_specific_formed_with_hoh",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "formed",
+        "power_shift"
+      ],
+      "conditions": {
+        "alliance_event": "formed",
+        "includes_hoh": true,
+        "is_reunion": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "There's a new alliance in the house, and the HoH is in it. {member_names} are now {alliance_label}, which is very convenient for {alliance_size} people."
+    },
+    {
+      "id": "alliance_specific_dissolved_long_run",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "dissolved"
+      ],
+      "conditions": {
+        "alliance_event": "dissolved",
+        "weeks_together": {
+          "gte": 3
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{alliance_label} lasted {weeks_together} weeks, which in here counts as a long marriage. It's over now."
+    },
+    {
+      "id": "alliance_specific_formed_reunion",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "alliance",
+        "formed",
+        "reconciliation"
+      ],
+      "conditions": {
+        "alliance_event": "formed",
+        "is_reunion": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{member_names} are giving it another go. The last alliance with exactly these people in it didn't last, so this one has a new name: {alliance_label}."
     }
   ]
 }

@@ -292,6 +292,8 @@ CREATE TABLE IF NOT EXISTS narrative_log (
     narrative_type TEXT NOT NULL CHECK (narrative_type IN ('confessional', 'speech', 'dialogue', 'commentary')),
     content TEXT NOT NULL,
     source TEXT NOT NULL CHECK (source IN ('template', 'llm')),
+    template_id TEXT NULL,
+    template_category TEXT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE SET NULL,
     FOREIGN KEY (week_id) REFERENCES weeks (id) ON DELETE SET NULL,
@@ -361,9 +363,19 @@ CREATE TABLE IF NOT EXISTS snapshots (
     season_id INTEGER NOT NULL,
     week_number INTEGER NOT NULL CHECK (week_number >= 0),
     snapshot_blob BLOB NOT NULL,
+    format_version INTEGER NOT NULL DEFAULT 1,
+    last_event_id INTEGER NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (season_id) REFERENCES seasons (id) ON DELETE CASCADE,
     UNIQUE (season_id, week_number)
+);
+
+CREATE TABLE IF NOT EXISTS viewer_cursors (
+    season_id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL DEFAULT 0 CHECK (event_id >= 0),
+    revision INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (season_id) REFERENCES seasons (id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS schema_version (

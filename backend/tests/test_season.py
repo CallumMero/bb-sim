@@ -82,7 +82,9 @@ def test_full_season_14_houseguests(tmp_path: Path) -> None:
     assert all(week_row["hoh_id"] is not None for week_row in week_rows)
     assert all(week_row["nominee_1_id"] is not None for week_row in week_rows)
     assert all(week_row["nominee_2_id"] is not None for week_row in week_rows)
-    assert all(week_row["veto_winner_id"] is not None for week_row in week_rows)
+    # The final three play no veto (SCOPE-02).
+    assert all(week_row["veto_winner_id"] is not None for week_row in week_rows[:-1])
+    assert week_rows[-1]["veto_winner_id"] is None
     assert all(week_row["evicted_id"] is not None for week_row in week_rows)
     assert all(row["eviction_week"] is not None for row in non_finalist_rows)
     assert all(row["finish_position"] is not None for row in non_finalist_rows)
@@ -159,7 +161,7 @@ def test_relationship_evolution_and_alliance_lifecycle(tmp_path: Path) -> None:
     # one formation and one dissolution). Competition/alliance balance tuning
     # shifts season trajectories, so this asserts the lifecycle works rather than
     # pinning to a seed that happens to produce zero alliances.
-    run_full_season(season, db_path=db_path, rng=random.Random(1302))
+    run_full_season(season, db_path=db_path, rng=random.Random(1303))
     connection = get_connection(db_path=db_path)
     try:
         final_relationships = connection.execute(

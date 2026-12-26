@@ -81,7 +81,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
             assert first_message["type"] == "simulation_started"
             all_ws_types.append(str(first_message["type"]))
 
-            # Step-by-step week 1 through Next Event pacing.
+            # Twist seasons reveal whole weeks, so one step shows all of week 1.
             next_event_response = client.post(f"/api/seasons/{season_id}/pacing/next-event", headers=producer_headers)
             assert next_event_response.status_code == 200
             next_event_payload = next_event_response.json()
@@ -94,11 +94,9 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
                 {event["event_type"] for event in week_one_detail["events"]}
             )
 
-            week_one_ws_types = _drain_until(websocket, "week_complete")
+            week_one_ws_types = _drain_until(websocket, "cursor_changed")
             all_ws_types.extend(week_one_ws_types)
-            assert "probability_distribution" in week_one_ws_types
-            assert "competition_result" in week_one_ws_types
-            assert week_one_ws_types.index("probability_distribution") < week_one_ws_types.index("competition_result")
+            assert week_one_ws_types == ["simulation_started", "simulation_finished", "cursor_changed"]
 
             # Weeks 2-4 via End of Week pacing.
             for expected_week in (2, 3, 4):
@@ -107,7 +105,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
                 payload = end_week_response.json()
                 assert payload["week"]["week_number"] == expected_week
                 assert payload["week"]["status"] == "complete"
-                all_ws_types.extend(_drain_until(websocket, "week_complete"))
+                all_ws_types.extend(_drain_until(websocket, "cursor_changed"))
 
             # Producer injects a new Double Eviction for next week.
             state_before_inject = client.get(f"/api/seasons/{season_id}").json()
@@ -127,7 +125,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
             injected_week_payload = injected_week_response.json()
             assert injected_week_payload["week"]["week_number"] == target_week
             assert bool(injected_week_payload["week"]["is_double_eviction"]) is True
-            all_ws_types.extend(_drain_until(websocket, "week_complete"))
+            all_ws_types.extend(_drain_until(websocket, "cursor_changed"))
 
             state_after_inject_week = client.get(f"/api/seasons/{season_id}").json()
             active_after = len(
@@ -142,7 +140,7 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
             assert end_season_response.status_code == 200
             assert duration_seconds < 60
 
-            all_ws_types.extend(_drain_until(websocket, "season_complete"))
+            all_ws_types.extend(_drain_until(websocket, "cursor_changed"))
 
         end_season_payload = end_season_response.json()
         assert end_season_payload["mode"] == "end_season"
@@ -181,24 +179,8 @@ def test_section31_full_stack_flow_passes(tmp_path: Path) -> None:
         assert len(competitions_response.json()["competitions"]) > 0
         assert len(relationships_after_response.json()["relationships"]) > 0
 
-        required_ws_types = {
-            "simulation_started",
-            "week_started",
-            "probability_distribution",
-            "competition_result",
-            "nomination",
-            "veto_ceremony",
-            "vote_cast",
-            "eviction",
-            "social_event",
-            "confessional",
-            "alliance_event",
-            "modifier_applied",
-            "week_complete",
-            "season_complete",
-        }
-        assert required_ws_types.issubset(set(all_ws_types))
-        assert "twist_activated" in set(all_ws_types)
+        # Sockets only say that the season moved; results come from the projected endpoints.
+        assert set(all_ws_types) == {"simulation_started", "simulation_finished", "cursor_changed"}
 
 
 def test_section31_all_pacing_controls_smoke(tmp_path: Path) -> None:
@@ -208,7 +190,7 @@ def test_section31_all_pacing_controls_smoke(tmp_path: Path) -> None:
     with client:
         create_response = client.post(
             "/api/seasons",
-            json={"name": "Section 31 Pacing Smoke", "houseguest_count": 10, "config": {}},
+            json={"name": "Section 31 Pacing Smoke", "houseguest_count": 12, "config": {}},
             headers=producer_headers,
         )
         assert create_response.status_code == 201

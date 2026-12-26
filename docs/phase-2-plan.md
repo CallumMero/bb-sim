@@ -1,3 +1,5 @@
+> Historical plan: retained for rationale and earlier implementation detail. For current status and release obligations, use [current state](current-state.md), [release scope](release-scope.md) and the [completion checklist](product-completion-checklist.md). Old checkmarks and counts are not current acceptance evidence.
+
 # Phase 2 Plan: Widen the Engine's Vocabulary and Give the Big Moments a Voice
 
 *Senior plan, grounded in the current code. Date: 2026-06-13. Parent plan: docs/senior-review-and-event-library-plan.md.*

@@ -2,20 +2,25 @@
 
 from __future__ import annotations
 
-import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
 import json
 import logging
 from pathlib import Path
+import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from backend.app.api.season_access import season_lock, season_view
 from backend.app.api.security import verify_producer_key
-from backend.app.database import get_connection, transaction
+from backend.app.database import transaction
 from backend.app.engine.modifiers import apply_modifier
 from backend.app.models.attributes import AttributeName
 from backend.app.models.event import EventType
+from backend.app.viewing.pacing import NotCaughtUpError, require_caught_up, stay_at_end
+from backend.app.viewing.timeline import SeasonNotFoundError, decode_object
 from backend.db.queries import insert_event
 
 router = APIRouter(
@@ -24,6 +29,26 @@ router = APIRouter(
     dependencies=[Depends(verify_producer_key)],
 )
 logger = logging.getLogger(__name__)
+
+# Recorded results and their bookkeeping. A made-up one would corrupt the season's history.
+_ENGINE_EVENT_TYPES: frozenset[str] = frozenset(
+    {
+        EventType.COMPETITION.value,
+        EventType.NOMINATION.value,
+        EventType.VETO_CEREMONY.value,
+        EventType.EVICTION.value,
+        EventType.ALLIANCE_FORMED.value,
+        EventType.ALLIANCE_DISSOLVED.value,
+        EventType.BETRAYAL.value,
+        EventType.TWIST.value,
+        EventType.JURY_VOTE.value,
+        EventType.FINALE.value,
+        "alliance_exposed",
+        "relationship_change",
+        "producer_attribute_edit",
+        "producer_probability_adjustment",
+    }
+)
 
 
 class InjectTwistRequest(BaseModel):
@@ -78,81 +103,76 @@ def _db_path() -> Path:
     return get_db_path()
 
 
-def _season_lock(request: Request, season_id: int) -> asyncio.Lock:
-    """Return a per-season lock from app state."""
-    if not hasattr(request.app.state, "season_locks"):
-        request.app.state.season_locks = {}
-    season_locks: dict[int, asyncio.Lock] = request.app.state.season_locks
-    if season_id not in season_locks:
-        season_locks[season_id] = asyncio.Lock()
-    return season_locks[season_id]
-
-
-def _load_season_config(season_id: int) -> dict[str, Any]:
-    """Load season config JSON into a mutable dict."""
-    connection = get_connection(db_path=_db_path())
-    try:
-        row = connection.execute(
-            "SELECT config_json FROM seasons WHERE id = ?;",
-            (season_id,),
-        ).fetchone()
-    finally:
-        connection.close()
-    if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
-    if row["config_json"] is None or row["config_json"] == "":
-        return {}
-    try:
-        decoded = json.loads(row["config_json"])
-    except json.JSONDecodeError:
-        return {}
-    return decoded if isinstance(decoded, dict) else {}
-
-
-def _save_season_config(season_id: int, config: dict[str, Any]) -> None:
-    """Persist season config JSON."""
+@contextmanager
+def _producer_edit(season_id: int) -> Iterator[sqlite3.Connection]:
+    """Open a transaction for one edit, allowed only when nothing simulated is still unrevealed."""
     with transaction(db_path=_db_path()) as connection:
-        updated = connection.execute(
-            "UPDATE seasons SET config_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?;",
-            (json.dumps(config), season_id),
-        ).rowcount
-        if updated == 0:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
+        try:
+            require_caught_up(connection, season_id)
+        except SeasonNotFoundError as error:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(error)) from error
+        except NotCaughtUpError as error:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+        yield connection
+
+
+def _insert_shown_event(connection: sqlite3.Connection, **event: Any) -> int:
+    """Insert an event the producer just caused; the viewer has therefore already seen it."""
+    event_id = insert_event(connection=connection, **event)
+    stay_at_end(connection, int(event["season_id"]))
+    return event_id
+
+
+async def _announce(request: Request, season_id: int) -> None:
+    """Tell open views that the cursor stepped over the producer's event, so their revision stays current."""
+    with season_view(season_id) as view:
+        viewing = view.viewing()
+    await request.app.state.connection_manager.broadcast(season_id, "cursor_changed", {"viewing": viewing})
+
+
+def _load_season_config(connection: sqlite3.Connection, season_id: int) -> dict[str, Any]:
+    """Load season config JSON into a mutable dict."""
+    row = connection.execute("SELECT config_json FROM seasons WHERE id = ?;", (season_id,)).fetchone()
+    return decode_object(row["config_json"])
+
+
+def _save_season_config(connection: sqlite3.Connection, season_id: int, config: dict[str, Any]) -> None:
+    """Persist season config JSON."""
+    connection.execute(
+        "UPDATE seasons SET config_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?;",
+        (json.dumps(config), season_id),
+    )
 
 
 @router.post("/inject-twist", status_code=status.HTTP_200_OK)
 async def inject_twist(season_id: int, payload: InjectTwistRequest, request: Request) -> dict[str, Any]:
     """Schedule a twist for a target week."""
-    lock = _season_lock(request, season_id)
-    if lock.locked():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Simulation is already advancing for this season. Please wait.",
-        )
-    async with lock:
-        config = _load_season_config(season_id)
-        schedule = list(config.get("twist_schedule", []))
-        schedule.append(
-            {
-                "type": payload.twist_type.strip().lower(),
-                "week": payload.target_week,
-                "params": payload.params,
-            }
-        )
-        config["twist_schedule"] = schedule
-        _save_season_config(season_id, config)
-
-        with transaction(db_path=_db_path()) as connection:
-            insert_event(
-                connection=connection,
+    async with season_lock(request, season_id):
+        with _producer_edit(season_id) as connection:
+            config = _load_season_config(connection, season_id)
+            schedule = list(config.get("twist_schedule", []))
+            schedule.append(
+                {
+                    "type": payload.twist_type.strip().lower(),
+                    "week": payload.target_week,
+                    "params": payload.params,
+                }
+            )
+            config["twist_schedule"] = schedule
+            _save_season_config(connection, season_id, config)
+            _insert_shown_event(
+                connection,
                 season_id=season_id,
                 week_id=None,
                 day_number=1,
                 event_type=EventType.TWIST.value,
                 description=f"Producer injected twist '{payload.twist_type}' for week {payload.target_week}.",
                 involved_houseguests_json="[]",
-                data_json=json.dumps({"twist_type": payload.twist_type, "target_week": payload.target_week, **payload.params}),
+                data_json=json.dumps(
+                    {"twist_type": payload.twist_type, "target_week": payload.target_week, **payload.params}
+                ),
             )
+        await _announce(request, season_id)
         logger.info(
             "producer_injected_twist",
             extra={
@@ -175,14 +195,8 @@ async def modify_attribute(season_id: int, payload: ModifyAttributeRequest, requ
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)) from error
 
-    lock = _season_lock(request, season_id)
-    if lock.locked():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Simulation is already advancing for this season. Please wait.",
-        )
-    async with lock:
-        with transaction(db_path=_db_path()) as connection:
+    async with season_lock(request, season_id):
+        with _producer_edit(season_id) as connection:
             houseguest_row = connection.execute(
                 "SELECT id FROM houseguests WHERE id = ? AND season_id = ?;",
                 (payload.houseguest_id, season_id),
@@ -217,8 +231,8 @@ async def modify_attribute(season_id: int, payload: ModifyAttributeRequest, requ
                     detail=f"Attribute {attribute_name.value} not found for houseguest {payload.houseguest_id}.",
                 )
 
-            insert_event(
-                connection=connection,
+            _insert_shown_event(
+                connection,
                 season_id=season_id,
                 week_id=None,
                 day_number=1,
@@ -236,6 +250,7 @@ async def modify_attribute(season_id: int, payload: ModifyAttributeRequest, requ
                     }
                 ),
             )
+        await _announce(request, season_id)
         logger.info(
             "producer_modified_attribute",
             extra={
@@ -269,22 +284,12 @@ async def force_nomination(season_id: int, payload: ForceNominationRequest, requ
             detail="HoH cannot also be a nominee.",
         )
 
-    lock = _season_lock(request, season_id)
-    if lock.locked():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Simulation is already advancing for this season. Please wait.",
-        )
-    async with lock:
-        connection = get_connection(db_path=_db_path())
-        try:
+    async with season_lock(request, season_id):
+        with _producer_edit(season_id) as connection:
             season_row = connection.execute(
-                "SELECT current_week, config_json FROM seasons WHERE id = ?;",
+                "SELECT current_week FROM seasons WHERE id = ?;",
                 (season_id,),
             ).fetchone()
-            if season_row is None:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Season {season_id} not found.")
-
             current_week = int(season_row["current_week"])
             target_week = int(payload.week_number) if payload.week_number is not None else (current_week + 1)
             if target_week <= current_week:
@@ -323,28 +328,15 @@ async def force_nomination(season_id: int, payload: ForceNominationRequest, requ
                     detail=f"Forced nomination requires active houseguests. Inactive ids: {inactive_ids}",
                 )
 
-            config: dict[str, Any]
-            if season_row["config_json"] is None or season_row["config_json"] == "":
-                config = {}
-            else:
-                try:
-                    decoded_config = json.loads(season_row["config_json"])
-                except json.JSONDecodeError:
-                    config = {}
-                else:
-                    config = decoded_config if isinstance(decoded_config, dict) else {}
-        finally:
-            connection.close()
-
-        forced = dict(config.get("forced_nominations", {}))
-
-        forced[str(target_week)] = {
-            "hoh_id": payload.hoh_id,
-            "nominee_1_id": payload.nominee_1_id,
-            "nominee_2_id": payload.nominee_2_id,
-        }
-        config["forced_nominations"] = forced
-        _save_season_config(season_id, config)
+            config = _load_season_config(connection, season_id)
+            forced = dict(config.get("forced_nominations", {}))
+            forced[str(target_week)] = {
+                "hoh_id": payload.hoh_id,
+                "nominee_1_id": payload.nominee_1_id,
+                "nominee_2_id": payload.nominee_2_id,
+            }
+            config["forced_nominations"] = forced
+            _save_season_config(connection, season_id, config)
         logger.info(
             "producer_forced_nomination",
             extra={
@@ -364,22 +356,21 @@ async def force_nomination(season_id: int, payload: ForceNominationRequest, requ
 async def trigger_event(season_id: int, payload: TriggerEventRequest, request: Request) -> dict[str, Any]:
     """Force-create a custom event and apply optional effects."""
     normalized_event_type = payload.event_type.strip().lower()
-
-    lock = _season_lock(request, season_id)
-    if lock.locked():
+    if normalized_event_type in _ENGINE_EVENT_TYPES:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Simulation is already advancing for this season. Please wait.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"'{normalized_event_type}' events are recorded by the simulation and cannot be triggered.",
         )
-    async with lock:
-        with transaction(db_path=_db_path()) as connection:
+
+    async with season_lock(request, season_id):
+        with _producer_edit(season_id) as connection:
             week_row = connection.execute(
                 "SELECT id, week_number FROM weeks WHERE season_id = ? ORDER BY week_number DESC LIMIT 1;",
                 (season_id,),
             ).fetchone()
             week_id = int(week_row["id"]) if week_row is not None else None
-            event_id = insert_event(
-                connection=connection,
+            event_id = _insert_shown_event(
+                connection,
                 season_id=season_id,
                 week_id=week_id,
                 day_number=payload.day_number,
@@ -409,6 +400,7 @@ async def trigger_event(season_id: int, payload: TriggerEventRequest, request: R
                         source_event_id=event_id,
                         connection=connection,
                     )
+        await _announce(request, season_id)
         logger.info(
             "producer_triggered_event",
             extra={
@@ -447,14 +439,8 @@ async def adjust_probability(season_id: int, payload: AdjustProbabilityRequest, 
     """Apply hidden temporary stat adjustment to influence competition probabilities."""
     stat_name = _adjustment_stat_for_category(payload.competition_category)
 
-    lock = _season_lock(request, season_id)
-    if lock.locked():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Simulation is already advancing for this season. Please wait.",
-        )
-    async with lock:
-        with transaction(db_path=_db_path()) as connection:
+    async with season_lock(request, season_id):
+        with _producer_edit(season_id) as connection:
             houseguest_row = connection.execute(
                 "SELECT id FROM houseguests WHERE id = ? AND season_id = ?;",
                 (payload.houseguest_id, season_id),
@@ -473,8 +459,8 @@ async def adjust_probability(season_id: int, payload: AdjustProbabilityRequest, 
                 source_event_id=None,
                 connection=connection,
             )
-            insert_event(
-                connection=connection,
+            _insert_shown_event(
+                connection,
                 season_id=season_id,
                 week_id=None,
                 day_number=1,
@@ -493,6 +479,7 @@ async def adjust_probability(season_id: int, payload: AdjustProbabilityRequest, 
                     }
                 ),
             )
+        await _announce(request, season_id)
         logger.info(
             "producer_adjusted_probability",
             extra={

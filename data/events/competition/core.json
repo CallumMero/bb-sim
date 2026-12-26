@@ -6,14 +6,16 @@
       "tier": "specific",
       "priority": 95,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "competition",
         "upset"
       ],
       "conditions": {
         "is_upset": true,
-        "continuity_current_week_number": { "gte": 2 }
+        "continuity_current_week_number": {
+          "gte": 2
+        }
       },
       "continuity_refs": [
         "last_evicted_name"
@@ -25,21 +27,23 @@
           "magnitude": 4.0
         }
       ],
-      "text": "Upset alert: {winner_name} stole the {comp_type} {category} comp at just {winner_prob}% odds, while {runner_up_name} sat at {runner_up_prob}%. Last week, {continuity_last_evicted_name} left; this week, the power map flips."
+      "text": "The smart money was nowhere near {winner_name}. {runner_up_name} had far better odds, and a week after {continuity_last_evicted_name} walked out the door, the house has a brand new surprise to pretend it saw coming."
     },
     {
       "id": "comp_specific_upset_week1",
       "tier": "specific",
       "priority": 95,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "competition",
         "upset"
       ],
       "conditions": {
         "is_upset": true,
-        "continuity_current_week_number": { "lte": 1 }
+        "continuity_current_week_number": {
+          "lte": 1
+        }
       },
       "continuity_refs": [],
       "state_changes": [
@@ -49,14 +53,14 @@
           "magnitude": 4.0
         }
       ],
-      "text": "Upset alert: {winner_name} stole the {comp_type} {category} comp at just {winner_prob}% odds, while {runner_up_name} sat at {runner_up_prob}%. The power map flips before the house even settles in."
+      "text": "One week in and the predictions are already in the trash. {winner_name} wins the {comp_label} competition from the wrong end of the odds, and {runner_up_name}, the better bet on paper, has to live with it."
     },
     {
       "id": "comp_specific_dominant",
       "tier": "specific",
       "priority": 92,
       "cooldown_weeks": 2,
-      "tag_cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "competition",
         "dominant"
@@ -72,14 +76,14 @@
           "magnitude": 2.5
         }
       ],
-      "text": "{winner_name} controls the {comp_type} {category} comp from start to finish, converting a {winner_prob}% edge into a statement win over {runner_up_name}."
+      "text": "{winner_name} went into the {comp_label} competition as the heavy favorite and came out with the win. No twist, no miracle, just the most likely thing happening to everybody else."
     },
     {
       "id": "comp_specific_feared_player_flexes",
       "tier": "specific",
       "priority": 94,
       "cooldown_weeks": 3,
-      "tag_cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "competition",
         "dominant",
@@ -87,35 +91,37 @@
       ],
       "conditions": {
         "is_dominant": true,
-        "winner_threat_level": {"eq": "high"}
+        "winner_is_biggest_threat": true
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Nobody wanted to see it, but here it is: {winner_name} — already the house's biggest target — dominates the {comp_type} {category} comp at {winner_prob}% odds and leaves {runner_up_name} powerless. The {winner_archetype} just made the case for evicting them even stronger."
+      "text": "{winner_name} already had the biggest target in the house. Now add a {comp_label} win that everybody could see coming, and good luck making that target any smaller."
     },
     {
       "id": "comp_specific_finale_endgame",
       "tier": "specific",
       "priority": 88,
-      "cooldown_weeks": 0,
+      "cooldown_weeks": 1,
       "tag_cooldown_weeks": 0,
       "tags": [
         "competition",
         "finale"
       ],
       "conditions": {
-        "season_phase": {"eq": "finale"}
+        "season_phase": {
+          "eq": "finale"
+        }
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "With only {house_size} players remaining, every point is a lifeline. {winner_name} outcompetes {runner_up_name} in the {comp_type} {category} competition — and in a house this small, that win could decide everything."
+      "text": "{house_size} people left, one {comp_label} competition, and {winner_name} is the one who won it. There's nobody left to hide behind now."
     },
     {
       "id": "comp_standard_close_finish",
       "tier": "standard",
       "priority": 70,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "competition",
         "close_finish"
@@ -125,24 +131,25 @@
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "Photo finish in the {category} arena: {winner_name} ({winner_prob}%) narrowly edges {runner_up_name} ({runner_up_prob}%)."
+      "text": "On paper there was almost nothing between {winner_name} and {runner_up_name}. {winner_name} takes the {comp_label} competition, so paper can sit down."
     },
     {
       "id": "comp_standard_steady",
-      "tier": "standard",
-      "priority": 68,
-      "cooldown_weeks": 1,
-      "tag_cooldown_weeks": 1,
+      "tier": "specific",
+      "priority": 91,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
       "tags": [
         "competition",
         "steady"
       ],
       "conditions": {
-        "is_moderate": true
+        "is_moderate": true,
+        "is_favorite": true
       },
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{winner_name} plays it clean and efficient, closing out the {category} contest with {winner_prob}% win odds over {runner_up_name}."
+      "text": "The odds liked {winner_name} at {winner_prob}%, ahead of {runner_up_name} and everybody else, and for once the odds weren't lying. That's the {comp_label} competition done."
     },
     {
       "id": "comp_fallback_generic",
@@ -157,7 +164,7 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "{winner_name} wins the {comp_type} {category} competition over {runner_up_name} at {winner_prob}% odds and takes control of the week."
+      "text": "{winner_name} wins the {comp_label} competition. Everybody else gets to do some quick recalculating."
     },
     {
       "id": "comp_fallback_house_shift",
@@ -172,7 +179,195 @@
       "conditions": {},
       "continuity_refs": [],
       "state_changes": [],
-      "text": "The {comp_type} comp is in the books: {winner_name} beats {runner_up_name}, and the strategic board resets."
+      "text": "That's the {comp_label} competition settled, and {winner_name} is the one who walked away with it."
+    },
+    {
+      "id": "comp_specific_hoh_new_regime",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "power_shift"
+      ],
+      "conditions": {
+        "comp_kind": "hoh",
+        "round": "ordinary",
+        "continuity_current_week_number": {
+          "gte": 2
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The {continuity_last_hoh_name} era is over. {winner_name} wins HoH, and suddenly the whole house remembers how much it's always liked {winner_first}."
+    },
+    {
+      "id": "comp_specific_hoh_first_of_season",
+      "tier": "specific",
+      "priority": 90,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "power_shift"
+      ],
+      "conditions": {
+        "comp_kind": "hoh",
+        "continuity_current_week_number": 1
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Somebody has to be in charge first, and it's {winner_name}. The first HoH of the season has a key, a target, and a lot of brand new best friends."
+    },
+    {
+      "id": "comp_specific_final_hoh",
+      "tier": "specific",
+      "priority": 97,
+      "cooldown_weeks": 0,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "endgame"
+      ],
+      "conditions": {
+        "comp_kind": "hoh",
+        "round": "final_three"
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "One last HoH competition, three people in it, and {winner_name} has the win. There are two seats at the end, and {winner_first} gets to decide who's in the other one."
+    },
+    {
+      "id": "comp_specific_veto_from_the_block",
+      "tier": "specific",
+      "priority": 93,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "veto_win"
+      ],
+      "conditions": {
+        "comp_kind": "veto",
+        "winner_on_block": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{winner_name} was on the block, needed the veto, and got the veto. Not everything in here has to be complicated."
+    },
+    {
+      "id": "comp_specific_veto_won_by_hoh",
+      "tier": "specific",
+      "priority": 94,
+      "cooldown_weeks": 2,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "veto_win"
+      ],
+      "conditions": {
+        "comp_kind": "veto",
+        "winner_is_hoh": true
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "As if the HoH key weren't enough, {winner_name} has the veto too. This week now has exactly one author."
+    },
+    {
+      "id": "comp_specific_veto_outsider",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "veto_win"
+      ],
+      "conditions": {
+        "comp_kind": "veto",
+        "winner_on_block": false,
+        "winner_is_hoh": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "The veto goes to {winner_name}, who isn't on the block. {hoh_name}'s nominations now depend on what somebody else had for breakfast."
+    },
+    {
+      "id": "comp_specific_back_to_back",
+      "tier": "specific",
+      "priority": 95,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "streak"
+      ],
+      "conditions": {
+        "won_previous_comp": true,
+        "winner_is_hoh": false
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{winner_name} won the last competition and has now won this one as well. If the plan was to keep a low profile, it's going badly."
+    },
+    {
+      "id": "comp_specific_win_collector",
+      "tier": "specific",
+      "priority": 92,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "streak"
+      ],
+      "conditions": {
+        "winner_season_wins": {
+          "gte": 4
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "That's {winner_season_wins} competition wins for {winner_name} this season. At some point the house has to stop calling it luck and start calling a meeting."
+    },
+    {
+      "id": "comp_specific_beat_the_better_odds",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "odds"
+      ],
+      "conditions": {
+        "is_favorite": false,
+        "is_long_shot": false,
+        "odds_rank": {
+          "gte": 2
+        }
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "{runner_up_name} had the better odds. {winner_name} has the win. Only one of those gets you anything around here."
+    },
+    {
+      "id": "comp_specific_favorite_delivers",
+      "tier": "specific",
+      "priority": 88,
+      "cooldown_weeks": 3,
+      "tag_cooldown_weeks": 0,
+      "tags": [
+        "competition",
+        "odds"
+      ],
+      "conditions": {
+        "is_favorite": true,
+        "odds_rank": 1
+      },
+      "continuity_refs": [],
+      "state_changes": [],
+      "text": "Ask the odds who'd win the {comp_label} competition and they'd have said {winner_name}. The odds are going to be unbearable about this one."
     }
   ]
 }

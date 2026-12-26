@@ -50,7 +50,16 @@ def _clamp_attribute_value(value: float) -> int:
     return int(round(bounded))
 
 
-def _load_event_signals_for_week(connection: sqlite3.Connection, week_id: int) -> dict[int, float]:
+# These events used to be saved without a week, so they never influenced drift.
+_ALLIANCE_EVENT_TYPES: frozenset[str] = frozenset({"alliance_formed", "alliance_dissolved", "betrayal"})
+
+
+def _load_event_signals_for_week(
+    connection: sqlite3.Connection,
+    week_id: int,
+    *,
+    include_alliance_events: bool = True,
+) -> dict[int, float]:
     """Load per-houseguest event signal for one week from existing event logs."""
     rows = connection.execute(
         """
@@ -63,6 +72,8 @@ def _load_event_signals_for_week(connection: sqlite3.Connection, week_id: int) -
     signals: dict[int, float] = defaultdict(float)
     for row in rows:
         event_type = str(row["event_type"]).strip().lower()
+        if event_type in _ALLIANCE_EVENT_TYPES and not include_alliance_events:
+            continue
         if event_type in POSITIVE_EVENT_SIGNAL:
             signal = POSITIVE_EVENT_SIGNAL[event_type]
         elif event_type in NEGATIVE_EVENT_SIGNAL:
@@ -239,10 +250,13 @@ def apply_weekly_personality_drift(
     evicted_id: int | None,
     connection: sqlite3.Connection,
     rng: Random,
+    include_alliance_events: bool = True,
 ) -> dict[int, dict[str, float | int]]:
     """Apply weekly drift with per-week and per-season caps, and persist log rows."""
     drift_totals = _load_season_drift_totals(connection, season_id=season_id)
-    event_signals = _load_event_signals_for_week(connection, week_id)
+    event_signals = _load_event_signals_for_week(
+        connection, week_id, include_alliance_events=include_alliance_events
+    )
     nominee_id_set = {houseguest_id for houseguest_id in nominee_ids if houseguest_id is not None}
 
     summary: dict[int, dict[str, float | int]] = {}

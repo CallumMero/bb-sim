@@ -310,7 +310,7 @@ class TestStats:
 
     def test_stats_has_target_and_progress(self) -> None:
         result = cmd_stats(echo=False)
-        assert result["target"] == 350
+        assert result["target"] == 330
         assert 0.0 <= result["progress_pct"] <= 100.0
 
     def test_stats_per_tag_is_nonempty(self) -> None:

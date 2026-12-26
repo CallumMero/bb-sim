@@ -1,5 +1,6 @@
 import { AttributeBar } from "./AttributeBar";
 import type { Houseguest } from "../../types/simulation";
+import { archetypeLabel } from "../../utils/format";
 
 interface HouseguestCardProps {
   houseguest: Houseguest;
@@ -16,6 +17,17 @@ function statusClass(status: Houseguest["status"]): string {
   return "chip chip-evicted";
 }
 
+/** The two finalists stay "active" in the data, so name how they finished once that is known. */
+function statusLabel(houseguest: Houseguest): string {
+  if (houseguest.finish_position === 1) {
+    return "winner";
+  }
+  if (houseguest.finish_position === 2) {
+    return "runner up";
+  }
+  return houseguest.status;
+}
+
 export function HouseguestCard({ houseguest, onClick }: HouseguestCardProps) {
   const visible = houseguest.attributes;
   const statEntries = Object.entries(visible).slice(0, 3);
@@ -28,9 +40,9 @@ export function HouseguestCard({ houseguest, onClick }: HouseguestCardProps) {
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[var(--text-main)]">{houseguest.name}</h3>
-          <p className="text-xs text-[var(--text-muted)]">{houseguest.archetype}</p>
+          <p className="text-xs text-[var(--text-muted)]">{archetypeLabel(houseguest.archetype)}</p>
         </div>
-        <span className={statusClass(houseguest.status)}>{houseguest.status}</span>
+        <span className={statusClass(houseguest.status)}>{statusLabel(houseguest)}</span>
       </div>
       <div className="space-y-2">
         {statEntries.map(([name, value]) => (

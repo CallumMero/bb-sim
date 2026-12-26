@@ -24,6 +24,7 @@ class EventType(str, Enum):
     DIARY_ROOM = "diary_room"
     TWIST = "twist"
     HAVE_NOT_SELECTION = "have_not_selection"
+    JURY_VOTE = "jury_vote"
     FINALE = "finale"
 
 

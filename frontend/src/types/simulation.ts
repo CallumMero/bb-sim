@@ -134,6 +134,59 @@ export interface NarrativeEntry {
   created_at: string;
 }
 
+export type ViewingPhase =
+  | "preseason"
+  | "hoh"
+  | "nominations"
+  | "veto_competition"
+  | "veto_ceremony"
+  | "eviction"
+  | "finale"
+  | "complete";
+
+/** What the viewer has been shown so far. It never says how much is left. */
+export interface ViewingState {
+  season_id: number;
+  revision: number;
+  week_number: number;
+  day_number: number;
+  phase: ViewingPhase;
+  phase_label: string;
+  week_complete: boolean;
+  season_revealed: boolean;
+  next_step: "reveal" | "simulate_week" | "finale" | "none";
+}
+
+export interface StoryParticipant {
+  id: number;
+  name: string;
+  role: string;
+}
+
+export interface StoryDetail {
+  label: string;
+  value: string;
+}
+
+export interface StoryNarration {
+  type: NarrativeEntry["narrative_type"];
+  speaker_id: number | null;
+  speaker: string | null;
+  text: string;
+}
+
+export interface StoryBeat {
+  event_id: number;
+  week_number: number | null;
+  day_number: number;
+  kind: string;
+  title: string;
+  summary: string;
+  participants: StoryParticipant[];
+  details: StoryDetail[];
+  narration: StoryNarration[];
+}
+
 export interface SeasonMeta {
   id: number;
   name: string;
@@ -151,6 +204,13 @@ export interface SeasonStateResponse {
   alliances: Alliance[];
   weeks: WeekSummary[];
   events: EventLog[];
+  viewing: ViewingState;
+}
+
+/** Every pacing control answers with the new position; the rest depends on the control. */
+export interface PacingResponse {
+  mode: string;
+  viewing: ViewingState;
 }
 
 export interface WeekDetailResponse {

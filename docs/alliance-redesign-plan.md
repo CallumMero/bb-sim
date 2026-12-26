@@ -1,3 +1,5 @@
+> Historical plan: retained for rationale and earlier implementation detail. For current status and release obligations, use [current state](current-state.md), [release scope](release-scope.md) and the [completion checklist](product-completion-checklist.md). Old checkmarks and counts are not current acceptance evidence.
+
 # Alliance Redesign Plan: Real Alliances with Stability
 
 *Senior plan. Date: 2026-06-13. Driven by Cal's direction. Status: awaiting design sign-off before build.*

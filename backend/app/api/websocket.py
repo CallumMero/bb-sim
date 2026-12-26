@@ -92,12 +92,14 @@ class ConnectionManager:
             },
         )
 
-    async def send_test_message(self, season_id: int) -> None:
-        """Send a heartbeat-style test event for UI connectivity checks."""
-        await self.broadcast(
-            season_id=season_id,
-            event_type="simulation_started",
-            data={"message": "WebSocket connected"},
+    async def send_connected(self, websocket: WebSocket) -> None:
+        """Confirm the connection to the client that just joined."""
+        await websocket.send_json(
+            {
+                "type": "simulation_started",
+                "data": {"message": "WebSocket connected"},
+                "timestamp": datetime.now(tz=timezone.utc).isoformat(),
+            }
         )
 
 
@@ -106,7 +108,7 @@ async def season_events_socket(websocket: WebSocket, season_id: int) -> None:
     """Stream simulation events for a season to connected clients."""
     manager: ConnectionManager = websocket.app.state.connection_manager
     await manager.connect(websocket, season_id)
-    await manager.send_test_message(season_id)
+    await manager.send_connected(websocket)
     last_client_message_at = 0.0
     try:
         while True:

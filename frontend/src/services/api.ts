@@ -7,12 +7,15 @@ import type {
   Competition,
   Houseguest,
   NarrativeEntry,
+  PacingResponse,
   Relationship,
   RosterListResponse,
   RosterProfile,
   SeasonMeta,
   SeasonStateResponse,
+  StoryBeat,
   ViewerMode,
+  ViewingState,
   WeekDetailResponse,
   WeekSummary,
 } from "../types/simulation";
@@ -165,27 +168,21 @@ export async function getWeekDetail(seasonId: number, weekNumber: number): Promi
   return response.data;
 }
 
-export async function advanceWeek(seasonId: number): Promise<WeekDetailResponse> {
-  const response = await api.post<WeekDetailResponse>(
-    `/seasons/${seasonId}/advance`,
-    undefined,
-    producerRequestConfig(),
-  );
-  return response.data;
-}
-
-export async function runFullSeason(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(
-    `/seasons/${seasonId}/run-full`,
-    undefined,
-    producerRequestConfig(),
-  );
-  return response.data;
-}
-
 export async function getNarrative(seasonId: number): Promise<NarrativeEntry[]> {
   const response = await api.get<{ narrative: NarrativeEntry[] }>(`/seasons/${seasonId}/narrative`);
   return response.data.narrative;
+}
+
+export async function getViewing(seasonId: number): Promise<ViewingState> {
+  const response = await api.get<ViewingState>(`/seasons/${seasonId}/viewing`);
+  return response.data;
+}
+
+export async function getStory(seasonId: number, weekNumber?: number): Promise<StoryBeat[]> {
+  const response = await api.get<{ beats: StoryBeat[] }>(`/seasons/${seasonId}/story`, {
+    params: weekNumber === undefined ? undefined : { week: weekNumber },
+  });
+  return response.data.beats;
 }
 
 export async function getHouseguests(seasonId: number, mode: ViewerMode = "tv_viewer"): Promise<Houseguest[]> {
@@ -336,65 +333,45 @@ export async function getArchiveSeason(seasonId: number): Promise<ArchiveSeasonD
   return response.data;
 }
 
-export async function pacingNextEvent(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(
-    `/seasons/${seasonId}/pacing/next-event`,
-    undefined,
+async function pace(
+  seasonId: number,
+  control: string,
+  expectedRevision: number | undefined,
+  body: Record<string, unknown> = {},
+): Promise<PacingResponse> {
+  const response = await api.post<PacingResponse>(
+    `/seasons/${seasonId}/pacing/${control}`,
+    // Left out when unknown; otherwise a second click or tab cannot advance twice.
+    { ...body, expected_revision: expectedRevision },
     producerRequestConfig(),
   );
   return response.data;
 }
 
-export async function pacingNextCompetition(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(
-    `/seasons/${seasonId}/pacing/next-competition`,
-    undefined,
-    producerRequestConfig(),
-  );
-  return response.data;
+export function pacingNextEvent(seasonId: number, expectedRevision?: number): Promise<PacingResponse> {
+  return pace(seasonId, "next-event", expectedRevision);
 }
 
-export async function pacingNextCeremony(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(
-    `/seasons/${seasonId}/pacing/next-ceremony`,
-    undefined,
-    producerRequestConfig(),
-  );
-  return response.data;
+export function pacingNextCompetition(seasonId: number, expectedRevision?: number): Promise<PacingResponse> {
+  return pace(seasonId, "next-competition", expectedRevision);
 }
 
-export async function pacingEndDay(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(
-    `/seasons/${seasonId}/pacing/end-day`,
-    undefined,
-    producerRequestConfig(),
-  );
-  return response.data;
+export function pacingNextCeremony(seasonId: number, expectedRevision?: number): Promise<PacingResponse> {
+  return pace(seasonId, "next-ceremony", expectedRevision);
 }
 
-export async function pacingEndWeek(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(
-    `/seasons/${seasonId}/pacing/end-week`,
-    undefined,
-    producerRequestConfig(),
-  );
-  return response.data;
+export function pacingEndDay(seasonId: number, expectedRevision?: number): Promise<PacingResponse> {
+  return pace(seasonId, "end-day", expectedRevision);
 }
 
-export async function pacingSkipWeeks(seasonId: number, count: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(
-    `/seasons/${seasonId}/pacing/skip-weeks`,
-    { count },
-    producerRequestConfig(),
-  );
-  return response.data;
+export function pacingEndWeek(seasonId: number, expectedRevision?: number): Promise<PacingResponse> {
+  return pace(seasonId, "end-week", expectedRevision);
 }
 
-export async function pacingEndSeason(seasonId: number): Promise<Record<string, unknown>> {
-  const response = await api.post<Record<string, unknown>>(
-    `/seasons/${seasonId}/pacing/end-season`,
-    undefined,
-    producerRequestConfig(),
-  );
-  return response.data;
+export function pacingSkipWeeks(seasonId: number, count: number, expectedRevision?: number): Promise<PacingResponse> {
+  return pace(seasonId, "skip-weeks", expectedRevision, { count });
+}
+
+export function pacingEndSeason(seasonId: number, expectedRevision?: number): Promise<PacingResponse> {
+  return pace(seasonId, "end-season", expectedRevision);
 }
