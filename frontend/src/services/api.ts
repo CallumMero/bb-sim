@@ -16,6 +16,7 @@ import type {
   StoryBeat,
   ViewerMode,
   ViewingState,
+  VotingHistory,
   WeekDetailResponse,
   WeekSummary,
 } from "../types/simulation";
@@ -175,6 +176,11 @@ export async function getNarrative(seasonId: number): Promise<NarrativeEntry[]> 
 
 export async function getViewing(seasonId: number): Promise<ViewingState> {
   const response = await api.get<ViewingState>(`/seasons/${seasonId}/viewing`);
+  return response.data;
+}
+
+export async function getVotingHistory(seasonId: number): Promise<VotingHistory> {
+  const response = await api.get<VotingHistory>(`/seasons/${seasonId}/voting-history`);
   return response.data;
 }
 

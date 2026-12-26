@@ -31,6 +31,7 @@ _PARSED_TYPES: tuple[str, ...] = (
     EventType.VETO_CEREMONY.value,
     EventType.EVICTION.value,
     EventType.TWIST.value,
+    EventType.JURY_VOTE.value,
 )
 _PHASE_LABELS: dict[str, str] = {
     "preseason": "Pre-season",

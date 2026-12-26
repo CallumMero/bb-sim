@@ -45,7 +45,7 @@ def every_get(client: TestClient, db_path: Path, season_id: int) -> dict[str, An
     """
     base = f"/api/seasons/{season_id}"
     paths = ["/api/seasons", "/api/roster?page_size=500", "/api/roster?best_finish_max=1", base]
-    paths += [f"{base}/{name}" for name in ("viewing", "story", "weeks", "narrative", "competitions")]
+    paths += [f"{base}/{name}" for name in ("viewing", "story", "voting-history", "weeks", "narrative", "competitions")]
     paths += [f"{base}/{name}" for name in ("relationships", "alliances", "houseguests?mode=production")]
     weeks = len(rows(db_path, "SELECT id FROM weeks WHERE season_id = ?;", season_id))
     for week in {1, max(1, weeks // 2), max(1, weeks)}:
@@ -98,6 +98,7 @@ class Oracle:
         self.votes = rows(
             db_path, "SELECT v.* FROM votes v JOIN weeks w ON w.id = v.week_id WHERE w.season_id = ?;", season_id
         )
+        self.weeks = rows(db_path, "SELECT id, week_number FROM weeks WHERE season_id = ?;", season_id)
         self.lines = rows(db_path, "SELECT * FROM narrative_log WHERE event_id IS NOT NULL;")
         self.final_relationships = {
             (row["houseguest_a_id"], row["houseguest_b_id"]): row
@@ -118,6 +119,31 @@ class Oracle:
                 values.setdefault(key, data["old_value"])
         return values
 
+    def check_voting_history(self, payload: dict[str, Any], position: int) -> None:
+        """The grid has its own shape, so compare every cell with the raw events."""
+        week_ids = {week["week_number"]: week["id"] for week in self.weeks}
+        for week in payload["weeks"]:
+            where = (position, week)
+            week_id = week_ids[week["week_number"]]
+            seen: dict[str, list[dict[str, Any]]] = {}
+            for event in self.events:
+                if event["week_id"] == week_id and event["id"] <= position:
+                    seen.setdefault(event["event_type"], []).append(event["data"])
+            assert seen, where
+            if not any(data["comp_type"] == "hoh" for data in seen.get("competition", [])):
+                assert week["hoh_id"] is None, where
+            if "nomination" not in seen:
+                assert week["nominee_ids"] == [], where
+            elif "veto_ceremony" not in seen:
+                assert week["nominee_ids"] == seen["nomination"][0]["nominee_ids"], where
+            if "eviction" not in seen:
+                assert week["evicted_id"] is None and week["tiebreak_vote_id"] is None and week["votes"] == [], where
+        read_out = {event["data"]["juror_id"] for event in self.by_type.get("jury_vote", []) if event["id"] <= position}
+        jury = payload["jury"]
+        assert {vote["juror_id"] for vote in (jury or {"votes": []})["votes"]} == read_out
+        if self.later("finale", position):
+            assert jury is None or jury["winner_id"] is None
+
     def check(self, responses: dict[str, Any], position: int) -> None:
         late_evictions = self.later("eviction", position)
         still_in = {event["data"]["evicted_id"] for event in late_evictions}
@@ -132,6 +158,8 @@ class Oracle:
         relationships = self.relationship_values(position)
 
         for path, payload in responses.items():
+            if path.endswith("/voting-history"):
+                self.check_voting_history(payload, position)
             text = json.dumps(payload)
             for line in late_text:
                 assert json.dumps(line)[1:-1] not in text, (path, position, line)
@@ -142,7 +170,7 @@ class Oracle:
                     assert item["id"] not in late_event_ids, where
                 if "probability_distribution" in item and "comp_type" in item:
                     assert item["id"] not in late_competitions, where
-                if "voted_to_evict_id" in item:
+                if "voted_to_evict_id" in item and not path.endswith("/voting-history"):
                     assert item["week_id"] not in late_vote_weeks, where
                 if "archetype" in item and "season_id" in item:
                     if item["id"] in still_in:
@@ -159,7 +187,7 @@ class Oracle:
                     for scale in ("personal_affinity", "strategic_assessment", "trust"):
                         known = relationships.get((*pair, scale), self.final_relationships[pair][scale])
                         assert item[scale] == pytest.approx(known), where
-                if "hoh_id" in item and "week_number" in item:
+                if "nominee_1_id" in item and "week_number" in item:
                     late = {event["event_type"] for event in self.events
                             if event["id"] > position and event["week_id"] == item["id"]}
                     assert "eviction" not in late or item["evicted_id"] is None, where

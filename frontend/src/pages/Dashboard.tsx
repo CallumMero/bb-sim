@@ -11,6 +11,7 @@ import { AppShell } from "../components/layout/AppShell";
 import { DiaryRoom } from "../components/narrative/DiaryRoom";
 import { ProducerPanel } from "../components/producer/ProducerPanel";
 import { LoadingState } from "../components/system/LoadingState";
+import { VotingHistoryGrid } from "../components/voting/VotingHistoryGrid";
 import { WeeklyTimeline } from "../components/timeline/WeeklyTimeline";
 import { useSeasonData } from "../hooks/useSeasonData";
 import { rewindSeason } from "../services/api";
@@ -24,6 +25,7 @@ const PANEL_LOADING_LABELS: Record<DashboardPanel, string> = {
   house: "Loading house overview...",
   competition: "Loading competition center...",
   timeline: "Loading weekly timeline...",
+  votes: "Loading voting history...",
   diary: "Loading diary room...",
   alliances: "Loading alliance tracker...",
   stats: "Loading season stats...",
@@ -49,6 +51,7 @@ export function DashboardPage() {
   const season = useSeasonStore((state) => state.season);
   const viewing = useSeasonStore((state) => state.viewing);
   const beats = useSeasonStore((state) => state.beats);
+  const votingHistory = useSeasonStore((state) => state.votingHistory);
   const houseguests = useSeasonStore((state) => state.houseguests);
   const relationships = useSeasonStore((state) => state.relationships);
   const alliances = useSeasonStore((state) => state.alliances);
@@ -225,6 +228,8 @@ export function DashboardPage() {
             rewindBusy={rewindBusy}
           />
         );
+      case "votes":
+        return <VotingHistoryGrid history={votingHistory} houseguests={houseguests} />;
       case "diary":
         return <DiaryRoom entries={narrative} houseguests={houseguests} />;
       case "alliances":

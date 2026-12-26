@@ -9,6 +9,7 @@ import {
   getSeasonWeeks,
   getStory,
   getViewing,
+  getVotingHistory,
 } from "../services/api";
 import type {
   Alliance,
@@ -20,6 +21,7 @@ import type {
   SeasonMeta,
   StoryBeat,
   ViewingState,
+  VotingHistory,
   WeekSummary,
 } from "../types/simulation";
 
@@ -83,7 +85,7 @@ function normalizeHouseguest(rawHouseguest: Record<string, unknown>): Houseguest
 /** Fetches everything the dashboard shows, all from the same revision. */
 async function fetchSeason(seasonId: number) {
   for (let attempt = 0; attempt < MAX_CONSISTENT_READS; attempt += 1) {
-    const [state, weeks, competitions, relationships, alliances, narrative, beats] = await Promise.all([
+    const [state, weeks, competitions, relationships, alliances, narrative, beats, votingHistory] = await Promise.all([
       getSeasonState(seasonId),
       getSeasonWeeks(seasonId),
       getCompetitions(seasonId),
@@ -91,10 +93,11 @@ async function fetchSeason(seasonId: number) {
       getAlliances(seasonId),
       getNarrative(seasonId),
       getStory(seasonId),
+      getVotingHistory(seasonId),
     ]);
     const after = await getViewing(seasonId);
     if (after.revision === state.viewing.revision) {
-      return { state, weeks, competitions, relationships, alliances, narrative, beats };
+      return { state, weeks, competitions, relationships, alliances, narrative, beats, votingHistory };
     }
   }
   throw new Error("This season is moving in another window. Try again in a moment.");
@@ -111,6 +114,7 @@ const EMPTY_SEASON = {
   events: [],
   narrative: [],
   beats: [],
+  votingHistory: null,
   selectedWeek: null,
 };
 
@@ -127,6 +131,7 @@ interface SeasonStoreState {
   events: EventLog[];
   narrative: NarrativeEntry[];
   beats: StoryBeat[];
+  votingHistory: VotingHistory | null;
   selectedWeek: number | null;
   /** True only while there is nothing to show yet; a refresh keeps the current view. */
   loading: boolean;
@@ -150,7 +155,8 @@ export const useSeasonStore = create<SeasonStoreState>((set, get) => ({
     }
     set({ loading: get().season === null, error: null });
     try {
-      const { state, weeks, competitions, relationships, alliances, narrative, beats } = await fetchSeason(seasonId);
+      const { state, weeks, competitions, relationships, alliances, narrative, beats, votingHistory } =
+        await fetchSeason(seasonId);
       if (requestId !== latestLoadRequestId) {
         return;
       }
@@ -172,6 +178,7 @@ export const useSeasonStore = create<SeasonStoreState>((set, get) => ({
           events: state.events,
           narrative,
           beats,
+          votingHistory,
           selectedWeek: readingHistory ? current.selectedWeek : viewedWeek,
           loading: false,
         };

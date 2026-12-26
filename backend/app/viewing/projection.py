@@ -298,6 +298,55 @@ class SeasonView:
             if int(row["week_number"]) in counted or self._week_is_complete(int(row["week_number"]))
         ]
 
+    def voting_history(self) -> Row:
+        """Return who voted for whom each week, and the jury's ballots, as far as revealed.
+
+        Odds and dice rolls stay out: they are producer information.
+        """
+        ballots: dict[int, list[Row]] = {}
+        for row in self.votes():
+            ballots.setdefault(int(row["week_id"]), []).append(
+                {"voter_id": int(row["voter_id"]), "voted_to_evict_id": int(row["voted_to_evict_id"])}
+            )
+        evictions: dict[int, Row] = {}
+        for event in self.timeline.revealed:
+            # Special evictions carry no house vote, so keep the week's first ordinary one.
+            if event.type == EventType.EVICTION.value and "vote_tally" in event.data:
+                evictions.setdefault(event.week, event.data)
+        weeks: list[Row] = []
+        for week in self.weeks():
+            facts = evictions.get(int(week["week_number"]), {})
+            nominees = [week[key] for key in ("nominee_1_id", "nominee_2_id") if week[key] is not None]
+            weeks.append(
+                {
+                    "week_number": week["week_number"],
+                    "hoh_id": week["hoh_id"],
+                    "nominee_ids": nominees,
+                    "evicted_id": week["evicted_id"],
+                    "votes": ballots.get(int(week["id"]), []),
+                    "tiebreak_vote_id": facts.get("hoh_tiebreak_vote"),
+                }
+            )
+        return {"weeks": weeks, "jury": self._jury_ballots()}
+
+    def _jury_ballots(self) -> Row | None:
+        """Return jury ballots read out so far, or None before the first one."""
+        result = self.finale()
+        votes = [
+            {"juror_id": int(event.data["juror_id"]), "voted_for_id": int(event.data["voted_for_id"])}
+            for event in self.timeline.revealed
+            if event.type == EventType.JURY_VOTE.value
+        ]
+        if not votes and result is not None:
+            # Seasons finished before ballots had their own events.
+            votes = [
+                {"juror_id": int(row["juror_id"]), "voted_for_id": int(row["voted_for_id"])}
+                for row in result["jury_votes"]
+            ]
+        if not votes and result is None:
+            return None
+        return {"votes": votes, "winner_id": None if result is None else result.get("winner_id")}
+
     # -- Events, narration, story ---------------------------------------------------
 
     def events(self) -> list[Row]:
