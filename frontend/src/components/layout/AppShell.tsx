@@ -38,7 +38,7 @@ export function AppShell({
         />
         <main className="grid gap-4 p-4 lg:grid-cols-[240px_minmax(0,1fr)]">
           <Sidebar activePanel={activePanel} onChangePanel={onChangePanel} showProducerPanel={showProducerPanel} />
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <section className="card-shell p-3">{controls}</section>
             <section className="card-shell min-h-[600px] p-4">{children}</section>
           </div>

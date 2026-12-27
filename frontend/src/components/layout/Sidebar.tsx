@@ -10,6 +10,7 @@ const PANELS: Array<{ id: DashboardPanel; label: string }> = [
   { id: "house", label: "House Overview" },
   { id: "competition", label: "Competition Center" },
   { id: "timeline", label: "Weekly Timeline" },
+  { id: "votes", label: "Voting History" },
   { id: "diary", label: "Diary Room" },
   { id: "alliances", label: "Alliance Tracker" },
   { id: "stats", label: "Season Stats" },

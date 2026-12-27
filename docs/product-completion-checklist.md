@@ -1,10 +1,40 @@
 # BB-Sim: Product Completion Plan and Release Checklist
 
-**Prepared:** 6 September 2026  
+**Originally prepared:** 6 September 2026<br>
 **Perspective:** Lead developer and game-design lead  
-**Status:** All SCOPE items and BASE-01/02/03/06/07/08 complete. BASE-04/05 are implemented and locally verified; clean-machine/hosted-CI acceptance remains open. Completion evidence is recorded in section 22.  
-**Baseline:** Commit `2eb14db`, plus the six pre-existing modified files described below.  
+**Checklist status:** All SCOPE items and BASE-01/02/03/06/07/08 complete. BASE-04/05 are implemented and locally verified; clean-machine/hosted-CI acceptance remains open. Completion evidence is recorded in section 22.<br>
+**September baseline:** Commit `2eb14db`, plus the six pre-existing modified files described below.<br>
 **Purpose:** Turn the existing simulator into a coherent, reliable, enjoyable product with a finish line that can be checked off.
+
+## Implementation roadmap
+
+**Planning update · 26 December 2026 · [Reviewed revision](https://github.com/CallumMero/bb-sim/commit/c8f608133a0731529c81985ea017ffb8adccf97d)**
+
+**Start with RULE-07.** Can a more perceptive HoH distinguish a threat from a neutral candidate? Measure the final nomination odds before changing any constants. Then verify that a season still plays, saves and rewinds correctly. Balance experiments depend on that foundation.
+
+The [December status report](current-state.md) records Classic v2, unified viewing, rewind and story improvements, including 630 backend tests. Compare that evidence with each open criterion before scheduling new code. Sections 1–3 retain the September assessment. [Release scope](release-scope.md) governs the product, section 19 defines milestone exits and section 22 records acceptance.
+
+| Order | Work and dependencies | Evidence needed to move on |
+|---|---|---|
+| 1 · Reproduce | RULE-07/08 and BAL-01/02. Capture nomination probabilities on the current build. In parallel, verify BASE-04/05 on a clean machine and hosted CI. | A repeatable comparison for each suspected defect, plus an explicit record of any environment gaps. |
+| 2 · Protect the season | RULE, SAVE, REL and PROD. Test eligible players, veto replacements, tie handling, final three, seven jurors and one winner. Check transaction failures, retries and old saves. | For 12–18 guests, account for every eviction. Compare uninterrupted and restored runs from the same cast and seed. Pass the M1 criteria before relying on batch results. |
+| 3 · Prove a playable season | PLAY, UI and PROD. Exercise every viewing pace, hidden attributes, resume and Legacy. Queue interventions only at legal future boundaries. Reject twists via API and UI in Classic. | A browser walkthrough from cast to finale, including reload and rewind. Check API and live messages for spoilers. Record the M2 result. |
+| 4 · Measure and tune | BAL-03–12 can start after M1. Run the paired experiments below. In parallel, validate NAR and TOOL before expanding CONTENT from the reported 155 to 330 release templates. | A reproducible balance comparison, reviewed seasons and evidence that the story accurately describes the game. Complete M3 after the viewing contract settles. |
+| 5 · Ship locally | After M2 and M3, complete ACCESS, REL, SHIP and QA. Exercise large saves, recovery and the offline Windows 11 ZIP in Edge and Chrome. | M4 beta feedback resolved. Repeat regression on the exact frozen package, record its hash and recovery results, then apply M5 and section 21. Publication needs separate approval. |
+
+**First implementation details** are in [the first fix and balance plan](#first-fix-and-balance-plan). [Future simulation research](#future-simulation-research) stays outside the first release.
+
+### How to deliver a fix
+
+Use one [local issue](issues/TEMPLATE.md) per observable problem under an existing ID. Follow the [tracker](agents/issue-tracker.md) and [branch workflow](development-workflow.md). The implementer owns the reproduction and patch. The reviewer reruns the scenario. Cal decides changes to game design.
+
+1. **Triage.** Record who is affected, severity, owner and status. Include revision, environment, rules version, seed, exact cast, starting state and frequency. Keep private saves outside Git. State expected and observed results side by side.
+2. **Specify the test.** Give one failing case, one unaffected control and a measurable pass condition. Link the rule or decision that establishes intent. Use `ready-for-human` if the intended outcome is unclear. Use `ready-for-agent` when the case is actionable.
+3. **Isolate the cause.** Trace inputs through modifiers, floors, normalisation, selection and persistence. Record the earliest divergence. List affected files, save compatibility, dependencies and how to undo the change.
+4. **Implement one change.** Start from current main on a dedicated branch. Include the regression test with the fix. Keep tuning and unrelated refactors separate. Identify the parent ID in the commit and PR.
+5. **Verify and close.** Rerun the original case and controls, then the [quality gate](development.md). Record commands, revision, results and residual risks. Wait for all three GitHub checks and Cal’s approval before squash merge. Verify the merged result before closing the issue. If it fails, keep it open and correct or revert the patch. Check the parent only when all its criteria have evidence in section 22.
+
+This workflow adapts [GitLab’s reproducible bug reports](https://docs.gitlab.com/user/project/description_templates/), [Google’s guidance on small changes](https://google.github.io/eng-practices/review/developer/small-cls.html) and [Microsoft’s verification and closure process](https://learn.microsoft.com/en-us/azure/devops/boards/backlogs/manage-bugs?view=azure-devops).
 
 ## 1. Executive assessment
 
@@ -128,7 +158,7 @@ The complete experience should be: start the game, create or draft a memorable c
 
 **Design intent:** early groups should create social structure; the late game should create pressure without forcing every loyal alliance to collapse. Comp strength should matter while preserving viable social and strategic paths.
 
-- [ ] **BAL-01 [R/P0] Review the uncommitted tuning as one bounded change.** Document the house-size ramps, campaign weighting, alliance multiplier decay, threat bonus and fracture pressure, including when each is zero or maximal. Done when the intended before/after behaviour is clear and no narrative claim is used as proof of a gameplay mechanic.
+- [ ] **BAL-01 [R/P0] Review the tuning included in `c8f6081` as one bounded change.** Document the house-size ramps, campaign weighting, alliance multiplier decay, threat bonus and fracture pressure, including when each is zero or maximal. Done when the intended before/after behaviour is clear and no narrative claim is used as proof of a gameplay mechanic.
 - [ ] **BAL-02 [R/P0] Add focused endgame behaviour tests.** Hold other inputs constant and compare early versus late votes, loyal versus disloyal voters, stable versus fragile alliances, high versus low threat, and strong versus weak campaigns. Done when tests prove direction, bounds and early-game compatibility without requiring a particular random outcome.
 - [ ] **BAL-03 [R/P1] Replace fragile lifecycle proof with controlled scenarios.** Keep seeded integration seasons, but add fixtures that intentionally exercise alliance formation and dissolution. Done when changing a seed is not the only evidence that a changed alliance rule works.
 - [ ] **BAL-04 [R/P1] Verify alliance formation across sizes two through six.** Measure actual formation by size, recruitment gates, duplicate membership sets, evicted members and the three-alliance-per-person cap. Done when large alliances occur under plausible conditions and caps hold across formation, departure and splitting.
@@ -359,15 +389,24 @@ This is a dependency order, not a calendar estimate. The largest uncertainty is 
 - [ ] **GATE-04 [R/P1] Accept M4.** The installation and core game pass external beta, accessibility and recovery review.
 - [ ] **GATE-05 [R/P0] Accept M5 and authorise release separately.** Confirm the final artifact and checklist evidence; publication is a distinct action after this review.
 
-### Recommended first implementation batch
+### First fix and balance plan
 
-1. Complete SCOPE-01/02/03/04/05/06/07 and BASE-01 through BASE-05.
-2. Add BAL-02's focused tests around the existing diff before adjusting its constants again.
-3. Produce SAVE-01's state matrix and resolve SAVE-06/08 and PLAY-01. These determine the largest integration work.
-4. Reproduce the narration timing/reachability issues and implement NAR-02/03/04 before adding more endgame text.
-5. Build one full playable slice: create cast, reveal one week without spoilers, close/reopen, continue and rewind safely. Use it to validate the architecture before expanding across every screen.
+#### RULE-07 · Nomination odds
 
-**Work that can overlap after contracts settle:** cast/profile polish and accessibility; rule fixtures and save inventory; voice guide and tooling scenarios. Bulk writing should wait for accurate signals and selection diagnostics. Public-hosting work should wait for an explicit scope choice. Estimates should be made per milestone after its unknowns are reduced, with separate engineering, content and verification effort.
+**Question.** Does the intended personality effect survive normalisation? In [nominations.py](../backend/app/engine/nominations.py), high awareness scales the threat term across candidates. Composure can likewise scale all grudge terms, including a neutral value of one. For tickets of 60 and 40, multiplying both by 1.4 gives 84 and 56, still 60% and 40%. Floors or later selection logic may change the result. This is a source finding awaiting reproduction.
+
+1. **Capture the baseline.** Fix the cast, relationships, other attributes, alliances and RNG. Use two eligible targets with equal heat and visible skills. Give only A a negative strategic assessment. Compare HoH game awareness 65 and 85. Record each intermediate score and final first-nominee probabilities before any draw.
+2. **Isolate composure.** Reset strategic assessments to equal. Give only A negative affinity. Compare composure 30, 55 and 85. Repeat both tests with identical targets, then swap target labels. Keep inputs away from floors for the primary comparison.
+3. **Set pass conditions.** Under the [ticket design](specs/correlation-ticket-system-spec-v2.md), higher awareness should increase the threat’s relative odds and low composure should increase the disliked target’s relative odds versus neutral composure. Identical candidates should stay equal under symmetric inputs. The effect must follow the target on swap. Confirm the high-composure expectation separately. If baseline passes, preserve it and document why.
+4. **Fix only a reproduced discrepancy.** Test scaling the relevant excess above neutral instead of every candidate’s entire score. Keep each personality change independently reviewable. Cover cutoffs, floors, exclusions, one legal option, second-nominee pawn logic and replacements. Verify finite nonnegative probabilities totalling one within test tolerance and agreement with the actual draw distribution.
+
+**RULE-08 · Shared heat.** [Threat heat helpers](../backend/app/engine/threat_heat.py) discard observer attributes. The ticket spec’s “How Threat Heat Feeds Into Tickets” defines shared factors of `1 + heat/80` for nominations and `1 + heat/150` for votes. Test heat 0, 40 and 100 with different observers. At 40 expect 1.5 and approximately 1.2667 respectively, before other factors. Preserve these values. Document or remove unused parameters after checking callers. Individual perception is a separate design decision.
+
+#### BAL-07–12 · Measure before tuning
+
+- **Baseline.** Run 100 exploratory seasons per principal configuration in isolated databases. Include small, middle and large casts, rookies, mixed casts and returning players. Save build identity, exact inputs, initial universe, seeds, failures and run time. Replay a sample to verify repeatability.
+- **Compare.** Freeze the acceptable ranges and practical effect sizes with Cal before tuning. Pair baseline and candidate on identical inputs. Vary one attribute at a time and compare nomination, eviction and win rates. Track competition concentration, alliance survival, betrayals, vote margins, pawn evictions where identifiable and jury outcomes. Separate observational correlations from controlled changes.
+- **Decide.** Report sample sizes, paired differences and 95% uncertainty intervals by configuration. Expand toward 10,000 seasons across configurations when estimates are too imprecise. Reserve fresh seeds for confirmation. Compare the current exponent of 3.0 with category-specific alternatives while holding floors and fatigue fixed. Review outliers and typical seasons with a human. Retain the baseline if gains fail the agreed criteria or break a protected scenario.
 
 ## 20. Explicit future backlog
 
@@ -382,6 +421,18 @@ These items do not block the recommended release. If promoted into scope, give t
 - [ ] **FUTURE-07 [F/P2] Localisation and additional platforms.** Prepare string extraction, pluralisation, locale formatting and layout testing when supported languages/platforms are selected.
 
 LLM narration is not an active backlog requirement. The existing decision to run through an authored event library remains authoritative unless the user explicitly revisits it.
+
+### Future simulation research
+
+These are proposals for separate design review after the baseline is reliable. Promotion requires a release-scope decision. Each prototype should preserve seeded replay, rewind and viewer permissions.
+
+| Sequence | Prototype | Demonstration |
+|---|---|---|
+| 1 | Individual beliefs and event memory | Two guests observe different evidence about one promise. Only the informed guest changes their belief. A rewind restores both perspectives. |
+| 2 | Persistent goals and perceived threats | Distinguish competitive, social, strategic, jury, alliance and unpredictability risks. Show how two personalities rank the same targets differently and update a plan after a veto. |
+| 3 | Multi-step strategy and vote coordination | Trace a proposed backdoor, deliberate competition loss, jury-management choice or split vote through commitments, misinformation and a possible late flip. Preserve legal actions when plans fail. |
+| 4 | Producer explanations, stories and analytics | Explain a decision from recorded evidence. Compare relationship, threat and vote histories. Show only facts available to the selected viewer at that moment. |
+| 5 | Returning-player intelligence | Build on existing reputation and history. Compare a returning pair with and without a remembered betrayal while holding current relationships fixed. |
 
 ## 21. Final product acceptance checklist
 

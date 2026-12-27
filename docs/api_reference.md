@@ -16,6 +16,7 @@ All endpoints are served by the FastAPI backend.
 - `POST /api/seasons` -> create season
 - `GET /api/seasons/{season_id}` -> full season state
 - `GET /api/seasons/{season_id}/weeks` -> week list
+- `GET /api/seasons/{season_id}/voting-history` -> revealed eviction and jury ballots by week
 - `GET /api/seasons/{season_id}/weeks/{week_num}` -> week detail
 - `POST /api/seasons/{season_id}/advance` -> advance one full week
 - `POST /api/seasons/{season_id}/run-full` -> run remaining season

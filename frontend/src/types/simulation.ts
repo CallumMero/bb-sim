@@ -227,10 +227,28 @@ export interface WebSocketEnvelope {
   timestamp: string;
 }
 
+export interface VotingWeek {
+  week_number: number;
+  hoh_id: number | null;
+  /** The two people on the block at the vote, after any veto. */
+  nominee_ids: number[];
+  evicted_id: number | null;
+  votes: Array<{ voter_id: number; voted_to_evict_id: number }>;
+  /** Who the HoH chose when the house tied. */
+  tiebreak_vote_id: number | null;
+}
+
+/** Only what has been watched so far; `jury` is null until its first ballot. */
+export interface VotingHistory {
+  weeks: VotingWeek[];
+  jury: { votes: Array<{ juror_id: number; voted_for_id: number }>; winner_id: number | null } | null;
+}
+
 export type DashboardPanel =
   | "house"
   | "competition"
   | "timeline"
+  | "votes"
   | "diary"
   | "alliances"
   | "stats"

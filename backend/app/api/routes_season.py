@@ -153,6 +153,13 @@ def get_story(season_id: int, week: int | None = Query(default=None, ge=1)) -> d
         return {"season_id": season_id, "week_number": week, "beats": view.story(week)}
 
 
+@router.get("/{season_id}/voting-history", status_code=status.HTTP_200_OK)
+def get_voting_history(season_id: int) -> dict[str, Any]:
+    """Return every revealed eviction and jury ballot."""
+    with season_view(season_id) as view:
+        return {"season_id": season_id, **view.voting_history()}
+
+
 @router.get("/{season_id}/weeks", status_code=status.HTTP_200_OK)
 def get_season_weeks(season_id: int) -> dict[str, Any]:
     """Return every week reached so far."""
