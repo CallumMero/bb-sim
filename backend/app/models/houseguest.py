@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from backend.app.models.attributes import AttributeSet
 
@@ -38,6 +38,15 @@ class Houseguest(BaseModel):
     drift_last_week_magnitude: float = Field(default=0.0, ge=0.0)
     drift_last_week: int | None = Field(default=None, ge=1)
     attributes: AttributeSet
+
+    @computed_field
+    @property
+    def secondary_archetype(self) -> str:
+        """Derive flavour from base scores, preserving the stored primary on older saves."""
+        from backend.app.generation.archetypes import rank_labels
+
+        scores = {name: attr.base_value for name, attr in self.attributes.attributes.items()}
+        return next(label for label in rank_labels(scores) if label != self.archetype.upper())
 
     @property
     def is_active(self) -> bool:

@@ -302,3 +302,23 @@ def get_random_archetype(
     definitions = [get_archetype(name) for name in names]
     weights = [definition.selection_weight for definition in definitions]
     return random_generator.choices(definitions, weights=weights, k=1)[0]
+
+
+# Compare the pattern of deviations from 50. Normalising each template
+# avoids favouring profiles whose midpoints happen to be close to average.
+def _label_weights(profile: ArchetypeDefinition) -> dict[AttributeName, float]:
+    direction = {stat: (low + high) / 2 - 50 for stat, (low, high) in profile.attribute_ranges.items()}
+    length = sum(value**2 for value in direction.values()) ** 0.5
+    return {stat: value / length for stat, value in direction.items()}
+
+
+_LABEL_WEIGHTS = {name: _label_weights(profile) for name, profile in ARCHETYPES.items()}
+
+
+def rank_labels(scores: dict[AttributeName, int]) -> list[str]:
+    """Rank by projection onto each profile direction, then alphabetically."""
+    def alignment(name: str) -> tuple[float, str]:
+        total = sum(weight * (scores[stat] - 50) for stat, weight in _LABEL_WEIGHTS[name].items())
+        return -total, name
+
+    return sorted(_LABEL_WEIGHTS, key=alignment)

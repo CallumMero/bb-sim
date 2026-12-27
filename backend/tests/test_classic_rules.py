@@ -215,7 +215,8 @@ def test_eviction_event_separates_ballots_from_the_tiebreak(tmp_path: Path) -> N
 def test_alliance_events_have_true_times_and_only_players_in_the_house(tmp_path: Path) -> None:
     checked = 0
     formed_days: set[int] = set()
-    for seed in range(4):
+    # Cover enough alliance events without relying on archetype compatibility bonuses.
+    for seed in range(12):
         db_path = tmp_path / f"{seed}.db"
         create_season({"houseguest_count": 14, "seed": seed}, db_path=db_path)
         play_out(db_path)
