@@ -6,7 +6,7 @@ import random
 
 import pytest
 
-from backend.app.engine.correlation_matrix import ARCHETYPE_ANCHORS, CORRELATION_RULES
+from backend.app.engine.correlation_matrix import CORRELATION_RULES
 from backend.app.engine.correlations import (
     BellCurveCorrelation,
     CoinFlipCorrelation,
@@ -180,71 +180,6 @@ def test_different_seeds_produce_different_results() -> None:
     assert len(signatures) > 1
 
 
-def test_comp_beast_physical_correlation_directionality() -> None:
-    """COMP_BEAST: high Strength samples should on average have above-midpoint Endurance."""
-    archetype = get_archetype("COMP_BEAST")
-    strength_min, strength_max = archetype.attribute_ranges[AttributeName.STRENGTH]
-    strength_mid = (strength_min + strength_max) / 2.0
-    endurance_min, endurance_max = archetype.attribute_ranges[AttributeName.ENDURANCE]
-    endurance_mid = (endurance_min + endurance_max) / 2.0
-
-    high_strength_endurance: list[int] = []
-    for seed in range(200):
-        attr_set = generate_attributes(archetype=archetype, houseguest_id=1, rng=random.Random(seed))
-        if attr_set.get(AttributeName.STRENGTH).base_value > strength_mid:
-            high_strength_endurance.append(attr_set.get(AttributeName.ENDURANCE).base_value)
-
-    assert len(high_strength_endurance) > 50, "Not enough high-strength samples."
-    avg_endurance = sum(high_strength_endurance) / len(high_strength_endurance)
-    assert avg_endurance > endurance_mid, (
-        f"Expected above-midpoint endurance for high-strength COMP_BEASTs, got avg={avg_endurance:.1f}"
-    )
-
-
-def test_deceptiveness_empathy_negative_correlation() -> None:
-    """High Deceptiveness should on average correlate with below-midpoint Empathy."""
-    archetype = get_archetype("MANIPULATOR")
-    dec_min, dec_max = archetype.attribute_ranges[AttributeName.DECEPTIVENESS]
-    dec_mid = (dec_min + dec_max) / 2.0
-    emp_min, emp_max = archetype.attribute_ranges[AttributeName.EMPATHY]
-    emp_mid = (emp_min + emp_max) / 2.0
-
-    high_dec_empathy: list[int] = []
-    for seed in range(200):
-        attr_set = generate_attributes(archetype=archetype, houseguest_id=1, rng=random.Random(seed))
-        if attr_set.get(AttributeName.DECEPTIVENESS).base_value > dec_mid:
-            high_dec_empathy.append(attr_set.get(AttributeName.EMPATHY).base_value)
-
-    assert len(high_dec_empathy) > 50
-    avg_empathy = sum(high_dec_empathy) / len(high_dec_empathy)
-    assert avg_empathy < emp_mid, (
-        f"Expected below-midpoint empathy for high-deceptiveness MANIPULATORs, got avg={avg_empathy:.1f}"
-    )
-
-
-def test_wildcard_has_higher_variance_than_strategist() -> None:
-    """WILDCARD (low correlation scale) should show higher stat variance than STRATEGIST."""
-    def variance(archetype_name: str, attr: AttributeName, seeds: int = 150) -> float:
-        archetype = get_archetype(archetype_name)
-        values = [
-            generate_attributes(archetype=archetype, houseguest_id=1, rng=random.Random(s)).get(attr).base_value
-            for s in range(seeds)
-        ]
-        mean = sum(values) / len(values)
-        return sum((v - mean) ** 2 for v in values) / len(values)
-
-    wildcard_var = variance("WILDCARD", AttributeName.INTELLIGENCE)
-    strategist_var = variance("STRATEGIST", AttributeName.INTELLIGENCE)
-    assert wildcard_var > strategist_var, (
-        f"WILDCARD variance ({wildcard_var:.1f}) should exceed STRATEGIST ({strategist_var:.1f})"
-    )
-
-
-# ---------------------------------------------------------------------------
-# Correlation matrix sanity checks
-# ---------------------------------------------------------------------------
-
-
 def test_all_rule_attributes_exist_in_attribute_name() -> None:
     """Every attribute referenced in CORRELATION_RULES must be a valid AttributeName."""
     valid = set(AttributeName)
@@ -253,13 +188,50 @@ def test_all_rule_attributes_exist_in_attribute_name() -> None:
         assert rule.target in valid, f"Unknown target attribute: {rule.target}"
 
 
-def test_all_archetype_anchors_have_positive_scale() -> None:
-    """Every defined anchor must have a positive correlation_scale."""
-    for name, anchor in ARCHETYPE_ANCHORS.items():
-        assert anchor.correlation_scale > 0, f"Anchor for {name} has non-positive scale."
+def test_every_rule_can_change_a_score() -> None:
+    from backend.app.generation.generator import apply_correlations, draw_base
+    reached = set()
+    for seed in range(100):
+        rng = random.Random(seed)
+        trace = {}
+        apply_correlations(draw_base(rng), rng, 30, trace=trace)
+        assert set(trace) == set(range(1, 21))
+        reached.update(i for i, delta in trace.items() if delta != 0)
+    assert len(reached) == 20
 
 
-def test_all_anchor_archetypes_exist() -> None:
-    """Every key in ARCHETYPE_ANCHORS must be a known archetype."""
-    for name in ARCHETYPE_ANCHORS:
-        assert name in ARCHETYPES, f"Anchor references unknown archetype: {name}"
+def test_cycle_is_frozen_and_downstream_memory_cascades(monkeypatch) -> None:
+    from backend.app.generation import generator as g
+    a = AttributeName
+    base = dict.fromkeys(a, 50.0)
+    base.update({a.INTELLIGENCE: 90, a.STRENGTH: 80, a.EMPATHY: 65, a.DECEPTIVENESS: 80, a.LOYALTY: 75})
+    changes = {}
+    scores = g.apply_correlations(base, random.Random(42), 30, trace=changes)
+    assert scores[a.INTELLIGENCE] == pytest.approx(90 + changes[15])
+    assert scores[a.STRENGTH] == pytest.approx(80 + changes[17])
+    assert scores[a.FOCUS] == pytest.approx(50 + g.combine([(4, changes[4]), (5, changes[5])]))
+    assert changes[5] > 0
+    assert changes[8] == pytest.approx(scores[a.LOYALTY] - 75)
+    monkeypatch.setattr(g, "GROUPS", tuple(tuple(reversed(group)) for group in g.GROUPS))
+    assert scores == g.apply_correlations(base, random.Random(42), 30)
+
+
+def test_weights_bounds_and_label_independence() -> None:
+    from backend.app.generation.generator import combine, final_scores
+    assert combine([(2, -12), (3, 8), (1, 20)]) == 16
+    assert combine([(2, -10), (1, 10)]) == 5
+    assert list(final_scores({AttributeName.STRENGTH: -5, AttributeName.FOCUS: 113}).values()) == [1, 100]
+    assert generate_attributes(ARCHETYPES["VILLAIN"], 1, random.Random(8)) == generate_attributes(
+        ARCHETYPES["UNDERDOG"], 1, random.Random(8)
+    )
+
+
+def test_physical_draw_preserves_age_only() -> None:
+    for rule in CORRELATION_RULES[16:]:
+        assert isinstance(rule, CoinFlipCorrelation)
+        assert (rule.negative_intensity_min, rule.negative_intensity_max) == (-0.30, -0.10)
+        assert rule.probability_adjuster is not None
+        for label in ARCHETYPES:
+            assert rule.probability_adjuster({}, label, 27) == 0.1
+            assert rule.probability_adjuster({}, label, 28) == 0.0
+            assert rule.probability_adjuster({}, label, 40) == 0.0

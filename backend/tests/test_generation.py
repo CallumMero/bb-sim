@@ -66,8 +66,8 @@ def test_generate_cast_persists_and_respects_constraints(tmp_path: Path) -> None
                 assert float(persisted_row["current_value"]) == expected_attribute.current_value
 
 
-def test_generate_houseguest_comp_beast_strength_range(tmp_path: Path) -> None:
-    """A COMP_BEAST should generate Strength within its configured range."""
+def test_generate_houseguest_labels_follow_scores(tmp_path: Path) -> None:
+    """Legacy label hints cannot control scores or classification."""
     db_path = tmp_path / "comp_beast.db"
     init_database(str(db_path))
     season_id = _create_season(db_path, "Comp Beast Validation")
@@ -80,8 +80,13 @@ def test_generate_houseguest_comp_beast_strength_range(tmp_path: Path) -> None:
         db_path=db_path,
     )
 
-    strength_value = houseguest.attributes.get(AttributeName.STRENGTH).base_value
-    assert 75 <= strength_value <= 95
+    from backend.app.generation.archetypes import rank_labels
+
+    scores = {n: a.base_value for n, a in houseguest.attributes.attributes.items()}
+    assert [houseguest.archetype, houseguest.secondary_archetype] == rank_labels(scores)[:2]
+    other = generate_houseguest(season_id, "VILLAIN", random.Random(77), db_path=db_path)
+    assert other.archetype == houseguest.archetype
+    assert scores == {n: a.base_value for n, a in other.attributes.attributes.items()}
 
 
 def test_generate_cast_seed_determinism(tmp_path: Path) -> None:
@@ -142,3 +147,21 @@ def test_generation_varies_across_multiple_runs(tmp_path: Path) -> None:
         signatures.add(signature)
 
     assert len(signatures) > 1
+
+
+def test_swapping_cast_labels_preserves_gameplay(tmp_path: Path) -> None:
+    from backend.app.engine.season_manager import create_season
+    from backend.tests.season_helpers import copy_save, play_out, rows
+
+    baseline = tmp_path / "original.db"
+    create_season({"houseguest_count": 12, "seed": 84}, db_path=baseline)
+    changed = copy_save(baseline, tmp_path / "relabeled.db")
+    with transaction(db_path=changed) as connection:
+        connection.execute("UPDATE houseguests SET archetype = 'VILLAIN'")
+    assert play_out(baseline)["winner_id"] == play_out(changed)["winner_id"]
+    for query in (
+        "SELECT id, eviction_week, finish_position FROM houseguests ORDER BY id",
+        "SELECT * FROM votes ORDER BY id",
+        "SELECT houseguest_a_id, houseguest_b_id, personal_affinity, strategic_assessment, trust FROM relationships ORDER BY id",
+    ):
+        assert [tuple(r) for r in rows(baseline, query)] == [tuple(r) for r in rows(changed, query)]

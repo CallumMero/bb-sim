@@ -10,7 +10,6 @@ import pytest
 from backend.app.database import transaction
 from backend.app.engine.relationships import (
     apply_event_to_relationships,
-    get_archetype_compatibility,
     initialize_relationships,
     update_relationship,
 )
@@ -268,16 +267,16 @@ def test_apply_event_to_relationships_nomination_reduces_nominee_trust_in_hoh() 
     assert (after - before) <= -20.0
 
 
-def test_archetype_compatibility_matrix_varies_by_pairing() -> None:
-    """Different archetype pairings should produce different compatibility values."""
-    social_manipulator = get_archetype_compatibility("SOCIAL_BUTTERFLY", "MANIPULATOR")
-    comp_comp = get_archetype_compatibility("COMP_BEAST", "COMP_BEAST")
-    strategist_wildcard = get_archetype_compatibility("STRATEGIST", "WILDCARD")
+def test_labels_cannot_influence_relationships_or_interactions() -> None:
+    from backend.app.engine.social import resolve_interaction
 
-    assert social_manipulator == pytest.approx(0.30, abs=1e-10)
-    assert comp_comp == pytest.approx(-0.20, abs=1e-10)
-    assert strategist_wildcard == pytest.approx(-0.40, abs=1e-10)
-    assert len({social_manipulator, comp_comp, strategist_wildcard}) == 3
+    def scenario(first: str, second: str):
+        a, b = _build_houseguest(1, first), _build_houseguest(2, second)
+        network = initialize_relationships([a, b], random.Random(7))
+        result = resolve_interaction(a, b, network, 0.0, rng=random.Random(42))
+        return network, result
+
+    assert scenario("SOCIAL_BUTTERFLY", "MANIPULATOR") == scenario("STRATEGIST", "WILDCARD")
 
 
 def test_relationship_changes_are_logged_to_events_table(tmp_path: Path) -> None:

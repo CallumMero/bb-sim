@@ -18,7 +18,7 @@ class StandardCorrelation:
     """
     Linear correlation using a randomized pull intensity.
 
-    `source_value` should be in the 1..100 stat range.
+    `source_value` may include unrounded upstream adjustments.
     """
 
     source: AttributeName
@@ -151,15 +151,7 @@ class CoinFlipCorrelation:
 CorrelationRule = Union[StandardCorrelation, BellCurveCorrelation, CoinFlipCorrelation]
 
 
-@dataclass(frozen=True)
-class ArchetypeAnchor:
-    """Per-archetype multiplier applied to correlation nudge magnitudes."""
-
-    correlation_scale: float = 1.0
-
-
 __all__ = [
-    "ArchetypeAnchor",
     "BellCurveCorrelation",
     "CoinFlipCorrelation",
     "CorrelationRule",

@@ -1,11 +1,10 @@
-"""Attribute correlation rules, passes, and archetype anchor metadata."""
+"""Attribute correlation rules in stable ID order."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 
 from backend.app.engine.correlations import (
-    ArchetypeAnchor,
     BellCurveCorrelation,
     CoinFlipCorrelation,
     CorrelationRule,
@@ -37,89 +36,8 @@ def _intelligence_physical_adjuster(
     age: int | None,
 ) -> float:
     """Weighted coin shifts for smart-athlete vs bookworm outcomes."""
-    del generated_values
-    delta = 0.0
-    if (archetype_name or "").upper() == "COMP_BEAST":
-        delta += 0.25
-    if age is not None and age < 28:
-        delta += 0.10
-    if (archetype_name or "").upper() == "STRATEGIST" and age is not None and age > 35:
-        delta -= 0.20
-    return delta
-
-
-SPEC_CORRELATION_CLUSTERS: dict[AttributeName, str] = {
-    AttributeName.STRENGTH: "physical",
-    AttributeName.ENDURANCE: "physical",
-    AttributeName.AGILITY: "physical",
-    AttributeName.STAMINA: "physical",
-    AttributeName.INTELLIGENCE: "mental",
-    AttributeName.MEMORY: "mental",
-    AttributeName.CREATIVITY: "mental",
-    AttributeName.FOCUS: "mental",
-    AttributeName.CHARISMA: "social",
-    AttributeName.PERSUASION: "social",
-    AttributeName.DECEPTIVENESS: "social",
-    AttributeName.EMPATHY: "social",
-    AttributeName.LOYALTY: "social",
-    AttributeName.GAME_AWARENESS: "strategic",
-    AttributeName.PERCEPTIVENESS: "strategic",
-    AttributeName.ADAPTABILITY: "strategic",
-    AttributeName.RISK_TOLERANCE: "strategic",
-    AttributeName.COMPOSURE: "strategic",
-}
-
-
-ARCHETYPE_PRIMARY_ANCHORS: dict[str, tuple[AttributeName, ...]] = {
-    "COMP_BEAST": (
-        AttributeName.STRENGTH,
-        AttributeName.ENDURANCE,
-        AttributeName.STAMINA,
-        AttributeName.AGILITY,
-    ),
-    "MANIPULATOR": (
-        AttributeName.DECEPTIVENESS,
-        AttributeName.PERSUASION,
-        AttributeName.GAME_AWARENESS,
-    ),
-    "FLOATER": (
-        AttributeName.ADAPTABILITY,
-        AttributeName.COMPOSURE,
-        AttributeName.CHARISMA,
-    ),
-    "STRATEGIST": (
-        AttributeName.INTELLIGENCE,
-        AttributeName.GAME_AWARENESS,
-        AttributeName.PERCEPTIVENESS,
-        AttributeName.FOCUS,
-    ),
-    "SOCIAL_BUTTERFLY": (
-        AttributeName.CHARISMA,
-        AttributeName.EMPATHY,
-        AttributeName.PERSUASION,
-    ),
-    "WILDCARD": (
-        AttributeName.ADAPTABILITY,
-        AttributeName.RISK_TOLERANCE,
-        AttributeName.CREATIVITY,
-    ),
-    "SHOWMANCE": (
-        AttributeName.CHARISMA,
-        AttributeName.EMPATHY,
-        AttributeName.LOYALTY,
-    ),
-    "UNDERDOG": (
-        AttributeName.ADAPTABILITY,
-        AttributeName.COMPOSURE,
-        AttributeName.LOYALTY,
-    ),
-    "VILLAIN": (
-        AttributeName.DECEPTIVENESS,
-        AttributeName.RISK_TOLERANCE,
-        AttributeName.GAME_AWARENESS,
-        AttributeName.CHARISMA,
-    ),
-}
+    del generated_values, archetype_name
+    return 0.10 if age is not None and age < 28 else 0.0
 
 
 CORRELATION_FIRST_PASS_RULES: list[CorrelationRule] = [
@@ -248,8 +166,8 @@ CORRELATION_THIRD_PASS_RULES: list[CorrelationRule] = [
         base_positive_probability=0.50,
         positive_intensity_min=None,
         positive_intensity_max=None,
-        negative_intensity_min=-0.55,
-        negative_intensity_max=-0.25,
+        negative_intensity_min=-0.30,
+        negative_intensity_max=-0.10,
         min_probability=0.20,
         max_probability=0.80,
         probability_adjuster=_intelligence_physical_adjuster,
@@ -260,8 +178,8 @@ CORRELATION_THIRD_PASS_RULES: list[CorrelationRule] = [
         base_positive_probability=0.50,
         positive_intensity_min=None,
         positive_intensity_max=None,
-        negative_intensity_min=-0.55,
-        negative_intensity_max=-0.25,
+        negative_intensity_min=-0.30,
+        negative_intensity_max=-0.10,
         min_probability=0.20,
         max_probability=0.80,
         probability_adjuster=_intelligence_physical_adjuster,
@@ -272,8 +190,8 @@ CORRELATION_THIRD_PASS_RULES: list[CorrelationRule] = [
         base_positive_probability=0.50,
         positive_intensity_min=None,
         positive_intensity_max=None,
-        negative_intensity_min=-0.55,
-        negative_intensity_max=-0.25,
+        negative_intensity_min=-0.30,
+        negative_intensity_max=-0.10,
         min_probability=0.20,
         max_probability=0.80,
         probability_adjuster=_intelligence_physical_adjuster,
@@ -284,8 +202,8 @@ CORRELATION_THIRD_PASS_RULES: list[CorrelationRule] = [
         base_positive_probability=0.50,
         positive_intensity_min=None,
         positive_intensity_max=None,
-        negative_intensity_min=-0.55,
-        negative_intensity_max=-0.25,
+        negative_intensity_min=-0.30,
+        negative_intensity_max=-0.10,
         min_probability=0.20,
         max_probability=0.80,
         probability_adjuster=_intelligence_physical_adjuster,
@@ -298,27 +216,3 @@ CORRELATION_RULES: list[CorrelationRule] = (
     + CORRELATION_SECOND_PASS_RULES
     + CORRELATION_THIRD_PASS_RULES
 )
-
-
-ARCHETYPE_ANCHORS: dict[str, ArchetypeAnchor] = {
-    "COMP_BEAST": ArchetypeAnchor(correlation_scale=1.45),
-    "MANIPULATOR": ArchetypeAnchor(correlation_scale=1.35),
-    "STRATEGIST": ArchetypeAnchor(correlation_scale=1.35),
-    "SOCIAL_BUTTERFLY": ArchetypeAnchor(correlation_scale=1.25),
-    "VILLAIN": ArchetypeAnchor(correlation_scale=1.30),
-    "SHOWMANCE": ArchetypeAnchor(correlation_scale=1.10),
-    "UNDERDOG": ArchetypeAnchor(correlation_scale=1.10),
-    "FLOATER": ArchetypeAnchor(correlation_scale=0.80),
-    "WILDCARD": ArchetypeAnchor(correlation_scale=0.25),
-}
-
-
-__all__ = [
-    "ARCHETYPE_ANCHORS",
-    "ARCHETYPE_PRIMARY_ANCHORS",
-    "CORRELATION_FIRST_PASS_RULES",
-    "CORRELATION_RULES",
-    "CORRELATION_SECOND_PASS_RULES",
-    "CORRELATION_THIRD_PASS_RULES",
-    "SPEC_CORRELATION_CLUSTERS",
-]
