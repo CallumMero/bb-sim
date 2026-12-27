@@ -39,7 +39,11 @@ export function ProfileModal({
           <div>
             <h3 className="text-2xl font-semibold">{houseguest.name}</h3>
             <p className="panel-subtle">
-              {archetypeLabel(houseguest.archetype)} | {houseguest.age} | {houseguest.hometown} | {houseguest.occupation}
+              {archetypeLabel(houseguest.archetype)}
+              {houseguest.secondary_archetype && (
+                <span> / {archetypeLabel(houseguest.secondary_archetype)}</span>
+              )}
+              {" | "}{houseguest.age} | {houseguest.hometown} | {houseguest.occupation}
             </p>
           </div>
           <button

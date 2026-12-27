@@ -40,6 +40,13 @@ def test_season_endpoints_create_and_advance_three_weeks(tmp_path: Path) -> None
         assert houseguests_response.status_code == 200
         houseguests_payload = houseguests_response.json()
         assert len(houseguests_payload["houseguests"]) == 14
+        for guest in created_payload["houseguests"]:
+            assert guest["secondary_archetype"] and guest["secondary_archetype"] != guest["archetype"]
+        labels = {g["id"]: g["secondary_archetype"] for g in created_payload["houseguests"]}
+        assert labels == {g["id"]: g["secondary_archetype"] for g in houseguests_payload["houseguests"]}
+        first = created_payload["houseguests"][0]["id"]
+        profile = client.get(f"/api/seasons/{season_id}/houseguests/{first}").json()
+        assert profile["houseguest"]["secondary_archetype"] == labels[first]
 
         for _ in range(3):
             advance_response = client.post(f"/api/seasons/{season_id}/advance", headers=producer_headers)

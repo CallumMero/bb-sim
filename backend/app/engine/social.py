@@ -17,7 +17,7 @@ from backend.app.engine.alliances import (
     persist_alliance_integrity_state,
 )
 from backend.app.engine.modifiers import apply_modifier, tick_modifiers
-from backend.app.engine.relationships import get_archetype_compatibility, update_relationship
+from backend.app.engine.relationships import update_relationship
 from backend.app.engine.similarity import get_similarity_bonus
 from backend.app.engine.probability import weighted_random_select
 from backend.app.models.alliance import Alliance
@@ -137,11 +137,8 @@ def resolve_interaction(
     avg_affinity = (affinity_a + affinity_b) / 2.0
     affinity_adjustment = (avg_affinity / 100.0) * 0.20
 
-    archetype_compatibility = get_archetype_compatibility(hg_a.archetype, hg_b.archetype)
-    compatibility_adjustment = archetype_compatibility * 0.08
-
-    positive_probability = 0.40 + affinity_adjustment + similarity_bonus + compatibility_adjustment
-    negative_probability = 0.30 - (affinity_adjustment * 0.70) - (compatibility_adjustment * 0.60)
+    positive_probability = 0.40 + affinity_adjustment + similarity_bonus
+    negative_probability = 0.30 - (affinity_adjustment * 0.70)
     positive_probability = max(0.05, min(0.90, positive_probability))
     negative_probability = max(0.05, min(0.90, negative_probability))
     neutral_probability = max(0.05, 1.0 - positive_probability - negative_probability)

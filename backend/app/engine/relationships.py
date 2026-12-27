@@ -23,62 +23,10 @@ from backend.db.queries import (
 
 RelationshipScale = Literal["personal_affinity", "strategic_assessment", "trust"]
 
-_DEFAULT_COMPATIBILITY: float = 0.0
-_RAW_ARCHETYPE_COMPATIBILITY_MATRIX: dict[tuple[str, str], float] = {
-    ("SOCIAL_BUTTERFLY", "MANIPULATOR"): 0.30,
-    ("COMP_BEAST", "COMP_BEAST"): -0.20,
-    ("STRATEGIST", "WILDCARD"): -0.40,
-    ("STRATEGIST", "MANIPULATOR"): 0.25,
-    ("STRATEGIST", "FLOATER"): 0.20,
-    ("SOCIAL_BUTTERFLY", "SHOWMANCE"): 0.35,
-    ("FLOATER", "SHOWMANCE"): 0.15,
-    ("UNDERDOG", "SOCIAL_BUTTERFLY"): 0.18,
-    ("UNDERDOG", "COMP_BEAST"): -0.10,
-    ("VILLAIN", "MANIPULATOR"): 0.10,
-    ("VILLAIN", "SOCIAL_BUTTERFLY"): -0.25,
-    ("VILLAIN", "UNDERDOG"): -0.30,
-    ("SHOWMANCE", "MANIPULATOR"): -0.15,
-    ("WILDCARD", "COMP_BEAST"): -0.15,
-    ("FLOATER", "FLOATER"): 0.10,
-    ("STRATEGIST", "STRATEGIST"): -0.05,
-}
-_ARCHETYPE_COMPATIBILITY_MATRIX: dict[tuple[str, str], float] = {
-    tuple(sorted((pair[0].strip().upper(), pair[1].strip().upper()))): value
-    for pair, value in _RAW_ARCHETYPE_COMPATIBILITY_MATRIX.items()
-}
-
 
 def _clamp_relationship_value(value: float) -> float:
     """Clamp one relationship scale value to allowed bounds."""
     return max(RELATIONSHIP_MIN_VALUE, min(RELATIONSHIP_MAX_VALUE, value))
-
-
-def _pair_key(archetype_a: str, archetype_b: str) -> tuple[str, str]:
-    """Return a canonical pair key for symmetric compatibility lookup."""
-    normalized_a = archetype_a.strip().upper()
-    normalized_b = archetype_b.strip().upper()
-    return tuple(sorted((normalized_a, normalized_b)))
-
-
-def get_archetype_compatibility(archetype_a: str, archetype_b: str) -> float:
-    """Return a compatibility score in the range -1.0 to +1.0."""
-    key = _pair_key(archetype_a, archetype_b)
-    if key in _ARCHETYPE_COMPATIBILITY_MATRIX:
-        return _ARCHETYPE_COMPATIBILITY_MATRIX[key]
-
-    # Mild defaults for unknown pairings keep initialization stable.
-    if key[0] == key[1]:
-        return 0.05
-    return _DEFAULT_COMPATIBILITY
-
-
-def _initial_personal_affinity(compatibility: float, rng: Random) -> float:
-    """Generate initial personal affinity from compatibility sign."""
-    if compatibility > 0:
-        return rng.uniform(5.0, 15.0)
-    if compatibility < 0:
-        return rng.uniform(-15.0, -5.0)
-    return rng.uniform(-3.0, 3.0)
 
 
 def initialize_relationships(
@@ -104,11 +52,10 @@ def initialize_relationships(
             if source.id == target.id:
                 continue
 
-            compatibility = get_archetype_compatibility(source.archetype, target.archetype)
             relationship = Relationship(
                 houseguest_a_id=source.id,
                 houseguest_b_id=target.id,
-                personal_affinity=_initial_personal_affinity(compatibility, random_generator),
+                personal_affinity=random_generator.uniform(-3.0, 3.0),
                 strategic_assessment=random_generator.uniform(-5.0, 5.0),
                 trust=random_generator.uniform(-5.0, 5.0),
             )
@@ -512,7 +459,6 @@ def apply_event_to_relationships(
 __all__ = [
     "RelationshipScale",
     "apply_event_to_relationships",
-    "get_archetype_compatibility",
     "initialize_relationships",
     "update_relationship",
 ]

@@ -39,6 +39,7 @@ def list_houseguests(
                 "season_id": houseguest.season_id,
                 "name": houseguest.name,
                 "archetype": houseguest.archetype,
+                "secondary_archetype": houseguest.secondary_archetype,
                 "status": houseguest.status.value,
                 "age": houseguest.age,
                 "hometown": houseguest.hometown,
