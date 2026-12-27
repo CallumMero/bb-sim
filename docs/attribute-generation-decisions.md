@@ -1,6 +1,6 @@
 # BB-Sim attribute generation redesign
 
-**Design approved · 27 December 2026 · Implementation and validation pending**
+**Design approved · 27 December 2026 · [Implementation evidence and balance follow-up](baselines/2026-12-27-attribute-generation.md) · Awaiting review**
 
 **Attributes come first. Archetypes come last.** A houseguest’s primary and secondary labels describe the finished profile. They never decide how it is generated or how that guest plays.
 

@@ -122,6 +122,21 @@ def test_generate_daily_interactions_limits_pair_count_and_frequency() -> None:
     assert all(count <= 2 for count in interaction_counts.values())
 
 
+def test_interaction_probabilities_and_outcomes_ignore_archetypes() -> None:
+    """Hold affinity, trust, similarity and the random draw fixed across different labels."""
+    first = _build_houseguest(1, "A")
+    second = _build_houseguest(2, "B")
+    first.archetype, second.archetype = "STRATEGIST", "WILDCARD"
+    control = _network_for_pair(first, second, affinity=0.0, trust=20.0)
+    relabelled = control.model_copy(deep=True)
+    # The first roll is ~0.381, between the former labels' positive-outcome cutoffs.
+    original = resolve_interaction(first, second, control, similarity_bonus=0.0, rng=random.Random(41))
+    first.archetype, second.archetype = "SOCIAL_BUTTERFLY", "MANIPULATOR"
+    changed = resolve_interaction(first, second, relabelled, similarity_bonus=0.0, rng=random.Random(41))
+    assert changed == original
+    assert relabelled.relationships == control.relationships
+
+
 def test_high_affinity_increases_positive_interaction_probability() -> None:
     """Higher personal affinity should raise positive interaction probability."""
     hg_a = _build_houseguest(1, "A")

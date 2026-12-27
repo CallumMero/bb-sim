@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 import random
 import sqlite3
 from typing import Sequence
 
 from backend.app.database import transaction
-from backend.app.generation.archetypes import ArchetypeDefinition, get_archetype, get_random_archetype
+from backend.app.engine.correlation_matrix import CORRELATION_RULES, FORMER_PHYSICAL_RULES
+from backend.app.engine.correlations import CoinFlipCorrelation
+from backend.app.generation.archetypes import classify
 from backend.app.generation.demographics import (
     NamePools,
     OccupationRecord,
@@ -22,21 +26,6 @@ from backend.app.generation.demographics import (
     load_name_pools,
     load_occupations,
 )
-from backend.app.engine.correlation_matrix import (
-    ARCHETYPE_ANCHORS,
-    ARCHETYPE_PRIMARY_ANCHORS,
-    CORRELATION_FIRST_PASS_RULES,
-    CORRELATION_SECOND_PASS_RULES,
-    CORRELATION_THIRD_PASS_RULES,
-    SPEC_CORRELATION_CLUSTERS,
-)
-from backend.app.engine.correlations import (
-    ArchetypeAnchor,
-    BellCurveCorrelation,
-    CoinFlipCorrelation,
-    CorrelationRule,
-    StandardCorrelation,
-)
 from backend.app.models.attributes import (
     MAX_ATTRIBUTE_VALUE,
     MIN_ATTRIBUTE_VALUE,
@@ -47,191 +36,101 @@ from backend.app.models.attributes import (
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
 from backend.db.queries import insert_attribute, insert_houseguest
 
-ATTRIBUTE_STDDEV_FACTOR = 0.50
-MULTIPLE_CORRELATION_RULE = "strongest"
+@dataclass(frozen=True)
+class ScoreResult:
+    """Intermediate values for auditing one profile. Only final scores are persisted."""
+
+    raw: dict[AttributeName, float]
+    rounded: dict[AttributeName, int]
+    final: dict[AttributeName, int]
+    effects: dict[int, float]
+    applied: dict[int, float]
 
 
-def _clamp_attribute_value(value: int, minimum_value: int, maximum_value: int) -> int:
-    """Clamp a value to an archetype range and global attribute bounds."""
-    bounded_to_range = max(minimum_value, min(maximum_value, value))
-    return max(
-        int(MIN_ATTRIBUTE_VALUE),
-        min(int(MAX_ATTRIBUTE_VALUE), bounded_to_range),
-    )
+def draw_base(rng: random.Random) -> dict[AttributeName, float]:
+    return {name: rng.normalvariate(50.0, 20.0) for name in AttributeName}
 
 
-def _sample_archetype_value(
-    minimum_value: int,
-    maximum_value: int,
-    *,
+# Publish a stage only after all its effects have been computed. Cycles therefore
+# read original values within the stage and adjusted values from earlier stages.
+_STAGES = (
+    (AttributeName.STRENGTH, AttributeName.INTELLIGENCE, AttributeName.PERSUASION),
+    (AttributeName.MEMORY, AttributeName.GAME_AWARENESS, AttributeName.ENDURANCE,
+     AttributeName.AGILITY, AttributeName.STAMINA),
+    # Rule 16 reads adjusted Intelligence and Game Awareness, but original Loyalty.
+    (AttributeName.EMPATHY, AttributeName.LOYALTY, AttributeName.DECEPTIVENESS, AttributeName.FOCUS),
+    (AttributeName.COMPOSURE,),
+)
+_INCOMING = {
+    name: tuple(i for i, rule in enumerate(CORRELATION_RULES, 1) if rule.target == name)
+    for name in AttributeName
+}
+_COIN_RULES = tuple(i for i, rule in enumerate(CORRELATION_RULES, 1) if isinstance(rule, CoinFlipCorrelation))
+
+
+def _diminish(effects: Mapping[int, float]) -> dict[int, float]:
+    """Rank both signs together. Earlier matrix entries win exact ties."""
+    ranked = sorted(effects, key=lambda i: (-abs(effects[i]), i))
+    return {i: effects[i] / (2 ** rank) for rank, i in enumerate(ranked)}
+
+
+def resolve_scores(
+    base: Mapping[AttributeName, float],
     rng: random.Random,
-) -> float:
-    """Sample one independent archetype value using spec SD scaling."""
-    range_width = maximum_value - minimum_value
-    midpoint = (minimum_value + maximum_value) / 2.0
-    stddev = max(1.0, range_width * ATTRIBUTE_STDDEV_FACTOR)
-    return rng.normalvariate(midpoint, stddev)
-
-
-def _pick_nudge_to_apply(nudges: list[float]) -> float:
-    """Apply strongest pull by absolute magnitude (spec rule)."""
-    if not nudges:
-        return 0.0
-    if MULTIPLE_CORRELATION_RULE == "strongest":
-        return max(nudges, key=abs)
-    return sum(nudges) / len(nudges)
-
-
-def _compute_rule_nudge(
-    rule: CorrelationRule,
     *,
-    source_value: float,
-    rng: random.Random,
-    generated_values: dict[AttributeName, float],
-    archetype_name: str,
     age: int | None,
-) -> float:
-    """Compute nudge for any rule type with shared context."""
-    if isinstance(rule, (StandardCorrelation, BellCurveCorrelation, CoinFlipCorrelation)):
-        return rule.compute_nudge(
-            source_value=source_value,
-            rng=rng,
-            generated_values=generated_values,
-            archetype_name=archetype_name,
-            age=age,
-        )
-    raise TypeError(f"Unsupported correlation rule type: {type(rule)!r}")
+    former_physical: bool = False,
+) -> ScoreResult:
+    """Resolve a complete base draw. The former physical range is for matched diagnostics only."""
+    rules = FORMER_PHYSICAL_RULES if former_physical else CORRELATION_RULES
+    # Bind draws by rule number before traversal, including no-effect branches.
+    intensities = [rng.random() for _ in rules]
+    coins = {i: rng.random() for i in _COIN_RULES}
+    raw = dict(base)
+    effects: dict[int, float] = {}
+    applied: dict[int, float] = {}
+    for stage in _STAGES:
+        updates: dict[AttributeName, float] = {}
+        for target in stage:
+            incoming: dict[int, float] = {}
+            for i in _INCOMING[target]:
+                rule = rules[i - 1]
+                roll = intensities[i - 1]
+                if isinstance(rule, CoinFlipCorrelation):
+                    incoming[i] = rule.effect(raw, roll, coins[i], age)
+                else:
+                    incoming[i] = rule.effect(raw, roll)
+            weighted = _diminish(incoming)
+            effects.update(incoming)
+            applied.update(weighted)
+            updates[target] = base[target] + sum(weighted.values())
+        raw.update(updates)
+
+    rounded = {name: round(value) for name, value in raw.items()}
+    final = {
+        name: max(int(MIN_ATTRIBUTE_VALUE), min(int(MAX_ATTRIBUTE_VALUE), value))
+        for name, value in rounded.items()
+    }
+    return ScoreResult(raw, rounded, final, effects, applied)
+
+
+def _attribute_set(houseguest_id: int, scores: Mapping[AttributeName, int]) -> AttributeSet:
+    return AttributeSet(attributes={
+        name: Attribute(houseguest_id=houseguest_id, stat_name=name, base_value=value, current_value=float(value))
+        for name, value in scores.items()
+    })
 
 
 def generate_attributes(
-    archetype: ArchetypeDefinition,
-    houseguest_id: int,
-    rng: random.Random,
-    *,
-    age: int | None = None,
+    houseguest_id: int, rng: random.Random, *, age: int | None = None
 ) -> AttributeSet:
-    """Generate a correlated AttributeSet using anchor-first, ordered pass logic."""
-    anchor: ArchetypeAnchor = ARCHETYPE_ANCHORS.get(archetype.name, ArchetypeAnchor())
-    available_attributes = [attribute_name for attribute_name in AttributeName if attribute_name in archetype.attribute_ranges]
-    primary_anchors = [
-        attribute_name
-        for attribute_name in ARCHETYPE_PRIMARY_ANCHORS.get(archetype.name, ())
-        if attribute_name in archetype.attribute_ranges
-    ]
-    if not primary_anchors:
-        primary_anchors = available_attributes[:3]
-    anchor_set = set(primary_anchors)
-
-    # Step 1: Generate anchor stats first.
-    generated_values: dict[AttributeName, float] = {}
-    for attribute_name in primary_anchors:
-        minimum_value, maximum_value = archetype.attribute_ranges[attribute_name]
-        generated_values[attribute_name] = _sample_archetype_value(
-            minimum_value,
-            maximum_value,
-            rng=rng,
-        )
-
-    # Step 2: Generate all remaining stats independently.
-    remaining_attributes = [attribute_name for attribute_name in available_attributes if attribute_name not in anchor_set]
-    for attribute_name in remaining_attributes:
-        minimum_value, maximum_value = archetype.attribute_ranges[attribute_name]
-        generated_values[attribute_name] = _sample_archetype_value(
-            minimum_value,
-            maximum_value,
-            rng=rng,
-        )
-
-    adjusted_values: dict[AttributeName, float] = dict(generated_values)
-
-    # Step 3: First pass (anchor-driven same-cluster standard + bell-curve).
-    for target in remaining_attributes:
-        nudges: list[float] = []
-        for rule in CORRELATION_FIRST_PASS_RULES:
-            if rule.target != target:
-                continue
-            if rule.source not in adjusted_values:
-                continue
-            if rule.source not in anchor_set:
-                continue
-            if SPEC_CORRELATION_CLUSTERS.get(rule.source) != SPEC_CORRELATION_CLUSTERS.get(rule.target):
-                continue
-            nudges.append(
-                _compute_rule_nudge(
-                    rule,
-                    source_value=adjusted_values[rule.source],
-                    rng=rng,
-                    generated_values=adjusted_values,
-                    archetype_name=archetype.name,
-                    age=age,
-                )
-                * anchor.correlation_scale
-            )
-        adjusted_values[target] += _pick_nudge_to_apply(nudges)
-
-    # Step 4: Second pass (cross-cluster standard correlations).
-    for target in remaining_attributes:
-        nudges = []
-        for rule in CORRELATION_SECOND_PASS_RULES:
-            if rule.target != target:
-                continue
-            if rule.source not in adjusted_values:
-                continue
-            if SPEC_CORRELATION_CLUSTERS.get(rule.source) == SPEC_CORRELATION_CLUSTERS.get(rule.target):
-                continue
-            nudges.append(
-                _compute_rule_nudge(
-                    rule,
-                    source_value=adjusted_values[rule.source],
-                    rng=rng,
-                    generated_values=adjusted_values,
-                    archetype_name=archetype.name,
-                    age=age,
-                )
-                * anchor.correlation_scale
-            )
-        adjusted_values[target] += _pick_nudge_to_apply(nudges)
-
-    # Step 5: Third pass (character-driven coin-flips).
-    for target in remaining_attributes:
-        nudges = []
-        for rule in CORRELATION_THIRD_PASS_RULES:
-            if rule.target != target:
-                continue
-            if rule.source not in adjusted_values:
-                continue
-            nudges.append(
-                _compute_rule_nudge(
-                    rule,
-                    source_value=adjusted_values[rule.source],
-                    rng=rng,
-                    generated_values=adjusted_values,
-                    archetype_name=archetype.name,
-                    age=age,
-                )
-                * anchor.correlation_scale
-            )
-        adjusted_values[target] += _pick_nudge_to_apply(nudges)
-
-    # Step 6: Clamp and build AttributeSet.
-    attributes: dict[AttributeName, Attribute] = {}
-    for attribute_name, (minimum_value, maximum_value) in archetype.attribute_ranges.items():
-        clamped_value = _clamp_attribute_value(
-            int(round(adjusted_values[attribute_name])), minimum_value, maximum_value
-        )
-        attributes[attribute_name] = Attribute(
-            houseguest_id=houseguest_id,
-            stat_name=attribute_name,
-            base_value=clamped_value,
-            current_value=float(clamped_value),
-        )
-    return AttributeSet(attributes=attributes)
+    """Generate a complete attribute set for a known houseguest ID."""
+    return _attribute_set(houseguest_id, resolve_scores(draw_base(rng), rng, age=age).final)
 
 
 def _generate_houseguest_with_connection(
     connection: sqlite3.Connection,
     season_id: int,
-    archetype_definition: ArchetypeDefinition,
     rng: random.Random,
     used_names: set[str],
     name_pools: NamePools,
@@ -254,6 +153,8 @@ def _generate_houseguest_with_connection(
     hometown_label = f"{hometown_record['city']}, {hometown_record['state']}"
     occupation_title = occupation_record["title"]
 
+    scores = resolve_scores(draw_base(rng), rng, age=age).final
+    primary, _ = classify(scores)
     houseguest_id = insert_houseguest(
         connection=connection,
         season_id=season_id,
@@ -261,18 +162,13 @@ def _generate_houseguest_with_connection(
         age=age,
         hometown=hometown_label,
         occupation=occupation_title,
-        archetype=archetype_definition.name,
+        archetype=primary,
         status=HouseguestStatus.ACTIVE.value,
         eviction_week=None,
         finish_position=None,
     )
 
-    attribute_set = generate_attributes(
-        archetype=archetype_definition,
-        houseguest_id=houseguest_id,
-        rng=rng,
-        age=age,
-    )
+    attribute_set = _attribute_set(houseguest_id, scores)
 
     for attribute in attribute_set.attributes.values():
         insert_attribute(
@@ -290,7 +186,7 @@ def _generate_houseguest_with_connection(
         age=age,
         hometown=hometown_label,
         occupation=occupation_title,
-        archetype=archetype_definition.name,
+        archetype=primary,
         status=HouseguestStatus.ACTIVE,
         eviction_week=None,
         finish_position=None,
@@ -307,22 +203,18 @@ def generate_houseguest(
     connection: sqlite3.Connection | None = None,
     preferred_name: str | None = None,
 ) -> Houseguest:
-    """Generate one houseguest and persist it to SQLite."""
+    """Generate a rookie. The legacy archetype argument cannot constrain a profile."""
+    del archetype
     random_generator = rng or random.Random()
     used_name_pool = used_names if used_names is not None else set()
     name_pools = load_name_pools()
     hometown_records = load_hometowns()
     occupation_records = load_occupations()
 
-    archetype_definition = (
-        get_archetype(archetype) if archetype is not None else get_random_archetype(rng=random_generator)
-    )
-
     if connection is not None:
         return _generate_houseguest_with_connection(
             connection=connection,
             season_id=season_id,
-            archetype_definition=archetype_definition,
             rng=random_generator,
             used_names=used_name_pool,
             name_pools=name_pools,
@@ -335,7 +227,6 @@ def generate_houseguest(
         return _generate_houseguest_with_connection(
             connection=managed_connection,
             season_id=season_id,
-            archetype_definition=archetype_definition,
             rng=random_generator,
             used_names=used_name_pool,
             name_pools=name_pools,
@@ -352,7 +243,7 @@ def generate_cast(
     db_path: str | Path | None = None,
     preferred_names: Sequence[str] | None = None,
 ) -> list[Houseguest]:
-    """Generate and persist a full season cast via weighted archetype sampling."""
+    """Generate and persist a full season cast without label quotas."""
     if count <= 0:
         raise ValueError("Cast count must be positive.")
 
@@ -366,12 +257,10 @@ def generate_cast(
     with transaction(db_path=db_path) as connection:
         preferred_name_list = list(preferred_names) if preferred_names is not None else []
         for index in range(count):
-            selected_archetype = get_random_archetype(rng=random_generator)
             preferred_name = preferred_name_list[index] if index < len(preferred_name_list) else None
             houseguest = _generate_houseguest_with_connection(
                 connection=connection,
                 season_id=season_id,
-                archetype_definition=selected_archetype,
                 rng=random_generator,
                 used_names=used_names,
                 name_pools=name_pools,

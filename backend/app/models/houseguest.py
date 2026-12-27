@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from backend.app.models.attributes import AttributeSet
 
@@ -38,6 +38,16 @@ class Houseguest(BaseModel):
     drift_last_week_magnitude: float = Field(default=0.0, ge=0.0)
     drift_last_week: int | None = Field(default=None, ge=1)
     attributes: AttributeSet
+
+    @computed_field
+    @property
+    def secondary_archetype(self) -> str:
+        """Describe the viewed base scores without changing the saved casting label."""
+        # Import lazily because the generation package also constructs Houseguests.
+        from backend.app.generation.archetypes import secondary_label
+
+        scores = {key: stat.base_value for key, stat in self.attributes.attributes.items()}
+        return secondary_label(scores, self.archetype)
 
     @property
     def is_active(self) -> bool:

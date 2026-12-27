@@ -133,6 +133,15 @@ def _register_houseguest_with_connection(
     payload = _normalize_houseguest_payload(houseguest)
     season_houseguest_id = int(payload["id"])
     linked_global_id = payload["global_houseguest_id"]
+    if linked_global_id is None:
+        # A drafted veteran is already linked in SQLite. The season model
+        # carries only its local ID, so recover that link before registering.
+        saved = connection.execute(
+            "SELECT global_houseguest_id FROM houseguests WHERE id = ? AND season_id = ?",
+            (season_houseguest_id, season_id),
+        ).fetchone()
+        if saved is not None:
+            linked_global_id = saved["global_houseguest_id"]
 
     if linked_global_id is not None:
         existing_global_row = connection.execute(

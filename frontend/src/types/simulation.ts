@@ -14,6 +14,7 @@ export interface Houseguest {
   hometown: string;
   occupation: string;
   archetype: string;
+  secondary_archetype?: string;
   status: "active" | "evicted" | "jury";
   eviction_week: number | null;
   finish_position: number | null;

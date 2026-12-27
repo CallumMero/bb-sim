@@ -6,7 +6,11 @@ from collections import Counter
 from pathlib import Path
 import random
 
+import pytest
+
+from backend.app.generation import generator
 from backend.app.database import get_connection, transaction
+from backend.app.generation.archetypes import classify, secondary_label
 from backend.app.generation.generator import generate_cast, generate_houseguest
 from backend.app.models.attributes import AttributeName
 from backend.db.migrations import init_database
@@ -59,6 +63,10 @@ def test_generate_cast_persists_and_respects_constraints(tmp_path: Path) -> None
 
             attribute_by_name = {row["stat_name"]: row for row in stored_attributes}
             expected_houseguest = cast_by_id[stored_houseguest["id"]]
+            scores = {name: expected_houseguest.attributes.get(name).base_value for name in AttributeName}
+            primary, secondary = classify(scores)
+            assert stored_houseguest["archetype"] == expected_houseguest.archetype == primary
+            assert secondary_label(scores, primary) == secondary != primary
             for attribute_name in AttributeName:
                 persisted_row = attribute_by_name[attribute_name.value]
                 expected_attribute = expected_houseguest.attributes.get(attribute_name)
@@ -66,22 +74,43 @@ def test_generate_cast_persists_and_respects_constraints(tmp_path: Path) -> None
                 assert float(persisted_row["current_value"]) == expected_attribute.current_value
 
 
-def test_generate_houseguest_comp_beast_strength_range(tmp_path: Path) -> None:
-    """A COMP_BEAST should generate Strength within its configured range."""
-    db_path = tmp_path / "comp_beast.db"
+def test_single_and_cast_classify_after_capping(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db_path = tmp_path / "order.db"
     init_database(str(db_path))
-    season_id = _create_season(db_path, "Comp Beast Validation")
+    season_id = _create_season(db_path, "Order")
+    base = dict.fromkeys(AttributeName, 50.0)
+    base.update({AttributeName.CREATIVITY: -8.25, AttributeName.ADAPTABILITY: 120.5})
+    expected = dict.fromkeys(AttributeName, 50)
+    expected.update({AttributeName.CREATIVITY: 1, AttributeName.ADAPTABILITY: 100})
+    labels = []
 
-    houseguest = generate_houseguest(
-        season_id=season_id,
-        archetype="COMP_BEAST",
-        rng=random.Random(77),
-        used_names=set(),
-        db_path=db_path,
-    )
+    def inspect_scores(scores):
+        assert scores == expected
+        assert all(isinstance(value, int) for value in scores.values())
+        labels.append(classify(scores))
+        return labels[-1]
 
-    strength_value = houseguest.attributes.get(AttributeName.STRENGTH).base_value
-    assert 75 <= strength_value <= 95
+    monkeypatch.setattr(generator, "draw_base", lambda rng: base)
+    monkeypatch.setattr(generator, "classify", inspect_scores)
+    guest = generate_houseguest(season_id, rng=random.Random(5), db_path=db_path)
+    cast = generate_cast(season_id, 3, rng=random.Random(10), db_path=db_path)
+    assert labels == [classify(expected)] * 4
+    assert all(item.archetype == labels[0][0] for item in [guest, *cast])
+
+
+def test_legacy_label_cannot_constrain_rookie_or_shift_rng(tmp_path: Path) -> None:
+    db_path = tmp_path / "description.db"
+    init_database(str(db_path))
+    signatures = set()
+    for label in (None, "COMP_BEAST", "STRATEGIST"):
+        season_id = _create_season(db_path, str(label))
+        rng = random.Random(77)
+        guest = generate_houseguest(season_id, archetype=label, rng=rng, db_path=db_path)
+        scores = {name: guest.attributes.get(name).base_value for name in AttributeName}
+        assert guest.archetype == classify(scores)[0]
+        signatures.add((guest.name, guest.age, guest.hometown, guest.occupation, guest.archetype,
+                        tuple(scores.values()), rng.random()))
+    assert len(signatures) == 1
 
 
 def test_generate_cast_seed_determinism(tmp_path: Path) -> None:
@@ -131,7 +160,6 @@ def test_generation_varies_across_multiple_runs(tmp_path: Path) -> None:
         season_id = _create_season(db_path, f"Variation {run_index}")
         houseguest = generate_houseguest(
             season_id=season_id,
-            archetype="STRATEGIST",
             rng=random.Random(seed),
             used_names=set(),
             db_path=db_path,

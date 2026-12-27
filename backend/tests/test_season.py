@@ -138,6 +138,15 @@ def test_relationship_evolution_and_alliance_lifecycle(tmp_path: Path) -> None:
 
     connection = get_connection(db_path=db_path)
     try:
+        # Exercise formation and dissolution without depending on a lucky cast.
+        # Only the starting trust is arranged. The engine still has to form,
+        # persist and end an alliance through ordinary season play.
+        first, second = (guest.id for guest in season.houseguests[:2])
+        connection.executemany(
+            "UPDATE relationships SET trust = 60 WHERE houseguest_a_id = ? AND houseguest_b_id = ?",
+            [(first, second), (second, first)],
+        )
+        connection.commit()
         initial_relationships = connection.execute(
             """
             SELECT houseguest_a_id, houseguest_b_id, personal_affinity, strategic_assessment, trust
@@ -157,10 +166,6 @@ def test_relationship_evolution_and_alliance_lifecycle(tmp_path: Path) -> None:
         for row in initial_relationships
     }
 
-    # Seed chosen so the season exercises the full alliance lifecycle (at least
-    # one formation and one dissolution). Competition/alliance balance tuning
-    # shifts season trajectories, so this asserts the lifecycle works rather than
-    # pinning to a seed that happens to produce zero alliances.
     run_full_season(season, db_path=db_path, rng=random.Random(1303))
     connection = get_connection(db_path=db_path)
     try:
