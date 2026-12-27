@@ -1,10 +1,14 @@
 """BAL-08: descriptive labels must survive saves without driving simulations."""
 
+from contextlib import closing
 from pathlib import Path
 
-from backend.app.database import transaction
+from backend.app.database import get_connection, transaction
 from backend.app.engine.aging import get_effective_attributes
 from backend.app.engine.season_manager import create_season, restore_snapshot
+from backend.app.engine.snapshots import last_event_id
+from backend.app.viewing.cursor import set_cursor
+from backend.app.viewing.projection import SeasonView
 from backend.tests.season_helpers import copy_save, create_legacy_season, dump_state, play, play_out, rows, value
 
 
@@ -66,3 +70,30 @@ def test_legacy_label_and_scores_survive_reload_draft_and_rewind(tmp_path: Path)
     play(db_path, 1, season.id)
     restore_snapshot(season.id, 0, db_path=db_path)
     check_appearances()
+
+
+def test_secondary_match_tracks_viewed_base_scores_and_rewinds(tmp_path: Path) -> None:
+    db_path = tmp_path / "drift.db"
+    create_season({"houseguest_count": 12, "seed": 1}, db_path=db_path)
+
+    def labels() -> dict[int, tuple[str, str]]:
+        with closing(get_connection(db_path)) as conn:
+            guests = SeasonView(conn, 1).houseguests()
+            return {g.id: (g.archetype, g.secondary_archetype) for g in guests}
+
+    def reveal_six_weeks() -> None:
+        play(db_path, 6)
+        # Simulating ahead must not update a label before the viewer catches up.
+        assert labels() == original
+        with transaction(db_path=db_path) as conn:
+            set_cursor(conn, 1, last_event_id(conn, 1))
+
+    original = labels()
+    reveal_six_weeks()
+    later = labels()
+    assert all(later[i][0] == original[i][0] for i in original)
+    assert any(later[i][1] != original[i][1] for i in original)
+    restore_snapshot(1, 0, db_path=db_path)
+    assert labels() == original
+    reveal_six_weeks()
+    assert labels() == later
