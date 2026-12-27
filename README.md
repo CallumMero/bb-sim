@@ -86,6 +86,8 @@ The story of each season is told by a rule-based event engine, not an LLM. Autho
 
 ## How houseguest attributes work
 
+[All 18 traits](#a-field-guide-to-all-18-attributes) | [Rule matrix](#2-apply-the-20-directed-rules) | [Archetype weights](#4-assign-the-two-archetypes) | [Study results](#5-what-100000-generated-rookies-looked-like) | [Statistical theory and heatmap](#why-the-distributions-change)
+
 **A rookie can be brilliant, athletic and terrible at reading the room.** Each trait starts with its own random draw. Related traits then influence one another by a few points or, occasionally, by a lot. The resulting profile determines which archetypes fit. Changing the label alone leaves relationships, decisions and the winner unchanged.
 
 ### 1. Draw the starting scores
@@ -136,6 +138,8 @@ At intensity 0.50, Strength 78 adds 14 Endurance points, 88 adds zero and 98 sub
 **Empathy and Deceptiveness (16).** The chance of drawing the positive coefficient starts at 50%. Add 15 percentage points for Intelligence above 70, subtract 20 for Loyalty above 70 and add 10 for Game Awareness above 65. Bound the result to 20–80%. With Intelligence 75, Loyalty 80 and Game Awareness 70, the chance is 55%. At Empathy 80 that gives a 55% chance of +9 to +18 points and a 45% chance of −24 to −12. The expected change is **−0.675 points** before stacking, despite the positive branch being more frequent.
 
 **Intelligence and physical traits (17–20).** Each target gets a separate draw. The chance of zero effect is 60% under age 28 and 50% from age 28 onward. For a source Intelligence of 90, an active rule subtracts 4 to 12 points. Including zero draws, the expected change per target is −3.2 or −4.0 points respectively. At 10, those become boosts. The probability that all four rules draw the zero branch is 0.60⁴ = 12.96% or 0.50⁴ = 6.25%.
+
+![Expected point changes and coefficient ranges for Strength, Intelligence and Empathy. The Strength curves reverse at 88 and 83.](docs/baselines/attribute-effects.png)
 
 ### 3. Resolve dependencies and combine effects
 
@@ -198,13 +202,90 @@ The [paired study](docs/baselines/2026-12-27-attribute-generation.md) used seed 
 | Loyalty | 49.94 | 21.46 | 14 | 50 | 86 | 1.413% | 1.208% | 4.231% |
 | Composure | 49.93 | 21.40 | 14 | 50 | 86 | 1.323% | 1.166% | 4.170% |
 
-Deceptiveness had the widest spread (SD 23.77). Its middle 90% ran from 9 to 91, and 4.639% of rookies hit an endpoint. Charisma, which only sends effects, stayed close to the starting spread (SD 19.76). A score of 90 is therefore less unusual for Deceptiveness than for Charisma.
+Deceptiveness had the widest spread (SD 23.77). Its middle 90% ran from 9 to 91, and 4.639% of rookies hit an endpoint. Charisma, which only sends effects, stayed close to the starting spread (SD 19.76). A score of 90 or higher is therefore less unusual for Deceptiveness than for Charisma.
 
 Across 1.8 million scores per variant, the share at 1 or 100 rose from **1.417% to 2.240%**, a paired increase of **0.823 percentage points** (approximate 95% confidence interval 0.805 to 0.840). The study treats each rookie as one observation when estimating uncertainty. Compared with stronger physical coefficients of −0.55 to −0.25, the selected range reduced physical endpoints from 2.333% to 1.963%.
 
 **Season balance remains under review.** In separate samples of 100 Classic seasons with 14 rookies, 27 seasons had no alliances compared with five on the previous build. The casts differed, so the comparison cannot isolate the cause. See [alliance frequency evidence](docs/issues/BAL-04-alliance-frequency.md).
 
 Download the [offline distribution plots and 18 × 18 heatmap](docs/baselines/profiles-237e93d.html) or inspect the [generator](backend/app/generation/generator.py), [rule matrix](backend/app/engine/correlation_matrix.py) and [label weights](backend/app/generation/archetypes.py). Replay uses a saved seed within a build. The same seed can produce a different cast across generator versions.
+
+### A field guide to all 18 attributes
+
+The four groups organise the profile. A rule can cross group boundaries. Each **80+** figure gives the percentage of the 100,000 simulated rookies who finished with at least 80 in that trait. It measures rarity in the generated population, independent of any particular competition or cast.
+
+![Distributions for all 18 attributes comparing the same rookies before and after the rules. Persuasion and Deceptiveness spread out most visibly.](docs/baselines/attribute-distributions.png)
+
+#### Physical
+
+**Strength** measures raw force. Starting Intelligence can move Strength in either direction (17). In the same stage, starting Strength influences Intelligence (15). Once both are settled, Strength shapes Endurance and Agility through two different curves. **80+ 7.162%**.
+
+**Endurance** measures the ability to sustain an effort through discomfort. Strength helps up to 78, gives no benefit at 88 and becomes a penalty above 88 (1). Intelligence can add a second effect (18). Because the curve is asymmetric, the average settles at 48.81 even though the starting mean is 50. **80+ 7.623%**.
+
+**Agility** covers speed, coordination and reflexes. Its Strength benefit peaks earlier, at 75, and turns negative above 83 (2). A Strength of 85 therefore helps Endurance while hurting Agility. The Intelligence draw is separate (19). **80+ 7.232%**.
+
+**Stamina** represents energy reserves and recovery between efforts. Only the age-dependent Intelligence rule moves it (20). A high Strength draw gives no direct advantage here. Its measured correlation with Strength is just +0.021. **80+ 7.286%**.
+
+#### Mental
+
+**Intelligence** represents reasoning and problem-solving. A starting Strength of 80 contributes −5.4 to −1.5 points (15). Starting Intelligence feeds Strength, while adjusted Intelligence feeds Memory, Focus, Game Awareness, the other three physical traits and the probability in rule 16. **80+ 7.045%**.
+
+**Memory** measures recall and attention to detail. With adjusted Intelligence at 80, rule 3 adds 9 to 18 points to the independent Memory draw. The resulting Memory then contributes to Focus (5). Two equally intelligent rookies can still have very different recall. **80+ 9.126%**.
+
+**Creativity** captures lateral thinking and improvisation. It keeps its independent draw, which lets an unconventional thinker land anywhere on the Intelligence scale. Each point above 50 contributes three points to Wildcard compatibility. **80+ 6.852%**.
+
+**Focus** measures concentration under pressure. Intelligence reaches it directly (4) and indirectly through Memory (3 and 5). Those paths share a source. Ranking the contributions by size and halving the smaller one limits how much the same advantage compounds. **80+ 9.359%**.
+
+#### Social
+
+**Charisma** represents natural appeal and first impressions. Its own score stays independent of incoming adjustments. The same Charisma draw feeds Persuasion (6) and Empathy (7), with a larger average coefficient for Persuasion. **80+ 6.950%**.
+
+**Persuasion** measures the ability to change someone's mind. A charismatic rookie gets a head start, but the independent Persuasion draw still matters. Adjusted Persuasion also feeds Deceptiveness (9), so Charisma can influence it indirectly. **80+ 10.388%**.
+
+**Deceptiveness** measures how convincingly someone can hide their intentions. Persuasion, starting Loyalty and starting Empathy compete for weight (9, 14, 16). Starting Deceptiveness feeds Empathy (10), while the finished adjustment feeds Composure (11). These competing inputs produce the widest spread in the study. **80+ 11.795%**.
+
+**Perceptiveness** captures reading other people and spotting inconsistencies. It keeps its own draw. A score of 80 contributes 3 to 9 points to Empathy before stacking (13). The modest measured relationship of +0.114 leaves room for someone who reads the room accurately but feels little sympathy. **80+ 6.979%**.
+
+#### Strategic
+
+**Empathy** represents emotional connection and concern for others. Charisma, Perceptiveness and starting Deceptiveness shape it (7, 13, 10). Its starting value feeds Loyalty (8) and either branch of Deceptiveness (16). The branch choice allows two equally empathetic rookies to differ in how convincingly they deceive. **80+ 9.266%**.
+
+**Game Awareness** measures how well someone understands power and timing. Intelligence 80 adds 6 to 15 points (12). If the adjusted result exceeds 65, it also raises the chance of the positive Empathy-to-Deceptiveness coefficient by ten percentage points (16). **80+ 8.347%**.
+
+**Adaptability** represents the ability to change plans after a setback. Its independent draw allows a rookie to recognise a shift in power yet struggle to respond. It carries the largest positive weight for Floater and shares the largest weight for Underdog. **80+ 6.935%**.
+
+**Risk Tolerance** measures willingness to gamble on an uncertain move. No generation rule links it to Intelligence or Composure. A high score increases Wildcard and Villain compatibility and reduces Floater compatibility. **80+ 6.962%**.
+
+**Loyalty** represents willingness to honour commitments. Starting Empathy of 80 adds 9 to 18 points (8). Starting Loyalty independently influences the size of the Deceptiveness adjustment (14) and, above 70, reduces the chance of rule 16's positive branch by 20 percentage points. **80+ 8.845%**.
+
+**Composure** covers emotional control and keeping a poker face. It resolves last. An adjusted Deceptiveness of 80 adds 6 to 15 points (11). This is how a social trait can carry earlier influences into a strategic score without feeding them back through the cycle. **80+ 8.792%**.
+
+### Why the distributions change
+
+![Pearson correlations for all 153 distinct attribute pairs. Charisma and Persuasion have the strongest positive relationship.](docs/baselines/attribute-correlations.png)
+
+**A coefficient, a correlation and a percentile answer different questions.** The coefficient tells us how many points a rule adds for a particular rookie. Pearson's *r* measures the linear association across rookies. A percentile locates one score in the finished distribution. Curved effects can be strong over part of the range even when their overall *r* is small.
+
+#### Predicting the Charisma–Persuasion relationship
+
+Let *C* and *P* be the independent starting Charisma and Persuasion scores. Let *B* be the independent uniform coefficient between 0.40 and 0.80. Before rounding or capping, the engine produces **Y = P + B(C − 50)**.
+
+- **Conditional mean.** At a fixed Charisma *c*, expected Persuasion is **50 + 0.60(c − 50)**. At Charisma 80, that is 68. The original Persuasion draw still has SD 20.
+- **Population mean.** Positive and negative deviations of Charisma balance in expectation, so the mean of *Y* remains 50.
+- **Population variance.** The mean squared coefficient is **E[B²] = (0.40² + 0.40 × 0.80 + 0.80²) / 3 ≈ 0.3733**. Independence gives **Var(Y) = 400 + 400 × 0.3733 ≈ 549.33**, or an SD of **23.44**. The finished sample has SD **22.67** after rounding and capping.
+- **Correlation.** The shared variation is **Cov(C, Y) = 0.60 × 400 = 240**. Dividing by the two standard deviations predicts **r ≈ 240 / (20 × 23.44) ≈ 0.512**. The finished scores give **0.507**.
+
+That calculation works because Persuasion has one independent input besides its own draw. For Focus, Intelligence and Memory already covary. For Empathy, the rule with the largest absolute change gets the greatest weight. The paired simulation measures those more complicated cases directly.
+
+#### Why the endpoints matter
+
+For an independent normal draw, rounding puts a value below 1.5 at the lower endpoint after capping and a value above 99.5 at the upper endpoint. Exact half-point ties have probability zero under a continuous draw. With Φ denoting the standard normal cumulative distribution, the expected combined share is **Φ(−2.425) + 1 − Φ(2.475) ≈ 1.43%**. The lower endpoint sits slightly closer to 50, so the two tails differ even before rules apply.
+
+In the finished sample, **5.505%** scored at least 90 in Deceptiveness versus **2.380%** in Charisma. For 14 independently generated rookies, the expected counts are about **0.77** and **0.33** respectively. The chance of seeing at least one is **1 − (1 − p)¹⁴**, about **54.7%** and **28.6%**. These estimates describe random rookie casts. Returning guests and hand-picked casts have different selection processes.
+
+### From attributes to a competition
+
+Generation sets the starting profile. A competition then weights the relevant attributes for that event. For example, the [competition weights](backend/app/engine/ticket_contexts.py) give a mental competition 55% Intelligence and 45% Memory. At Intelligence 80 and Memory 60 the weighted value is **0.55 × 80 + 0.45 × 60 = 71**. A skill competition uses 40% Focus, 35% Agility and 25% Composure instead. A weighted value of 71 does not imply a 71% win chance. The other competitors and the event's probability calculation also matter.
 
 ## Architecture
 
