@@ -11,6 +11,7 @@ from backend.app.engine.relationships import initialize_relationships
 from backend.app.engine.similarity import initialize_similarity_bonuses
 from backend.app.engine.weekly_loop import run_week
 from backend.app.engine.event_engine import (
+    _select_template,
     clear_template_cooldowns,
     generate_event_narrative,
     load_event_template_library,
@@ -332,3 +333,13 @@ def test_weekly_loop_narrative_has_no_unresolved_placeholders(tmp_path: Path) ->
         ).fetchall()
         assert len(rows) >= 4
         assert all("{" not in str(row["content"]) and "}" not in str(row["content"]) for row in rows)
+
+
+def test_tied_fallback_templates_do_not_repeat_across_usage_ties() -> None:
+    templates = [{"id": name, "tier": "fallback", "text": name} for name in ("A", "B")]
+    rng = random.Random(4)
+    picks = [
+        _select_template(season_id=1, current_week=1, templates=templates, context={}, rng=rng)["id"]
+        for _ in range(12)
+    ]
+    assert all(a != b for a, b in zip(picks, picks[1:]))
