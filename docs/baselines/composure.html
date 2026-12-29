@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BB-Sim | Composure</title>
+<style>body{margin:auto;max-width:820px;padding:4vw;background:#f2f6f6;color:#16354a;font:17px/1.55 system-ui;font-variant-numeric:tabular-nums}section{background:white;padding:4%;border-radius:16px;margin:20px 0}h1{line-height:1.1;margin:.4em 0}small{color:#476076}label{display:block;font-weight:bold}output{float:right}select{display:block;font:inherit;margin:5px 0 16px;width:100%;padding:6px}input{width:100%;accent-color:teal}svg{width:100%}text{font:15px system-ui;fill:#38546a}b{color:#00796f}strong{color:#ac4518}</style>
+<small>BB-SIM &nbsp; / &nbsp; RULE-07 &nbsp; / &nbsp; COMPOSURE</small><h1>When does a grudge beat strategy?</h1>
+A is a personal rival. B is a strategic threat. Each starts with 50 tickets. Game Awareness is 100. All other factors are neutral.
+<section><label>Recent event involving A<select id="event"><option value="0">No active setback</option><option value="0.5">A betrayed the HoH</option><option value="0.35">A nominated the HoH in two or more weeks</option></select></label>
+<label>Weeks since event <output id="ageOut"></output><input id="age" type="range" min="0" max="3" value="0"></label><label>HoH Composure <output id="co"></output><input id="c" type="range" min="1" max="100" value="75"></label>
+<label>Affinity towards A <output id="ao"></output><input id="a" type="range" min="-100" max="0" value="-80"></label>
+<label>Strategic assessment of B <output id="bo"></output><input id="b" type="range" min="-100" max="0" value="-80"></label></section>
+<section><small>PROBABILITY OF NOMINATING A FIRST</small><p aria-live="polite"><strong id="old"></strong> &nbsp; · &nbsp; <b id="trial"></b></p>
+<svg viewBox="0 0 660 306" role="img" aria-label="Current and proposed chance of nominating the rival as Composure increases" id="plot"></svg>
+<div id="desc"></div></section>
+<small>Previous relative weight for A when disliked = (1 + dislike / 125) × (1.2 + dislike / 125). At zero dislike it is 1. New weight = 1 + (dislike / 40) × (1.8 − 0.016 × Composure × (1 − pressure)). Pressure halves weekly and expires after two subsequent weeks. B has weight 1 + threat / 80. The ticket floors do not bind here. This calculator runs offline and makes no game changes.</small>
+<script>
+const el=id=>document.getElementById(id),pct=x=>(100*x).toFixed(2)+'%';
+function update(){
+const c=+el('c').value,d=-el('a').value,t=-el('b').value;
+for(const i of ['c','a','b'])el(i+'o').textContent=el(i).value;
+const age=+el('age').value,pressure=age>=3?0:+el('event').value/2**age;el('ageOut').textContent=age===3?'3+ (recovered)':age;
+const prob=w=>w/(w+1+t/80),old=prob(d?(1+d/125)*(1.2+d/125):1),p=v=>prob(1+d/40*(1.8-.016*v*(1-pressure)));
+el('old').textContent='Previous '+pct(old);el('trial').textContent='New '+pct(p(c));
+let svg='',x=v=>58+568*(v-1)/99,y=q=>245-220*q;
+for(let n of [0,25,50,75,100])svg+='<path stroke="#dae3e6" d="M58 '+y(n/100)+'h568"/><text x="5" y="'+(y(n/100)+5)+'">'+n+'%</text>';
+for(let n of [1,25,50,75,100])svg+='<text text-anchor="middle" x="'+x(n)+'" y="269">'+n+'</text>';
+svg+='<text x="342" text-anchor="middle" y="299">HoH Composure</text><path stroke="#ac4518" stroke-width="3" stroke-dasharray="7 5" d="M58 '+y(old)+'h568"/><polyline fill="none" stroke="#00796f" stroke-width="4" points="'+Array.from({length:100},(_,i)=>x(i+1)+','+y(p(i+1))).join(' ')+'"/><path stroke="#16354a" d="M'+x(c)+' 25V245"/><circle fill="#00796f" r="6" cx="'+x(c)+'" cy="'+y(p(c))+'"/>';
+el('plot').innerHTML=svg;el('desc').textContent='At '+(pressure*100).toFixed(2)+'% loss of control towards A, '+(Math.abs(p(c)-.5)<1e-10?'both candidates are equally likely.':(p(c)>.5?'the personal rival':'the strategic threat')+' is more likely to go up first.');
+}document.querySelectorAll('input,select').forEach(i=>i.oninput=update);update()
+</script></html>
