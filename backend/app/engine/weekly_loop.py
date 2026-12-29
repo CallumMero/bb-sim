@@ -16,6 +16,7 @@ from backend.app.engine.competitions import (
     select_competition_category,
 )
 from backend.app.engine.modifiers import apply_modifier, get_active_modifiers
+from backend.app.engine.nomination_emotions import nomination_emotions
 from backend.app.engine.nominations import (
     calculate_veto_decision_probability,
     select_nominees,
@@ -981,6 +982,7 @@ def run_week(
             relationships=relationships,
             alliances=alliances,
             rng=rng,
+            emotions=nomination_emotions(connection, hoh_houseguest, week_number),
             current_week=week_number,
         )
     week.nominee_1_id = nominee_1_id
@@ -1140,6 +1142,7 @@ def run_week(
                 alliances=alliances,
                 veto_winner_id=veto_winner.id,
                 rng=rng,
+                emotions=nomination_emotions(connection, hoh_houseguest, week_number),
                 current_week=week_number,
             )
             week.veto_used = True

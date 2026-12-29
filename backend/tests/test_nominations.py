@@ -284,3 +284,33 @@ def test_multiple_threats_gain_evidence_without_guaranteeing_higher_shares() -> 
         # Both threats gain 9.9 points. The weaker one gains proportionally more.
         assert abs(odds[2] - (80 + strong) / (160 + strong + weak)) < 1e-12
         assert odds[2] > odds[3]
+
+
+def test_composure_regulates_only_the_disliked_candidates_pressure() -> None:
+    for target in (2, 3):
+        for affinity in (0, 20, -1, -80):
+            chances = []
+            for composure in (1, 39, 40, 50, 70, 71, 100):
+                cast, network = _recognition_case(100, 0, target)
+                hoh = cast[0]
+                hoh.attributes.get(AttributeName.COMPOSURE).current_value = composure
+                rel = network.get_relationship(1, target)
+                assert rel is not None
+                rel.personal_affinity = affinity
+                rng = random.Random(29)
+                state = rng.getstate()
+                odds = dict(calculate_nomination_probabilities(hoh, cast, network, rng=rng))
+                assert rel.personal_affinity == affinity
+                assert rng.getstate() == state
+                assert abs(sum(odds.values()) - 1) < 1e-12
+                chances.append(odds[target])
+            if affinity >= 0:
+                assert chances == [0.5] * len(chances)
+            else:
+                assert all(a > b for a, b in zip(chances, chances[1:]))
+                assert chances[-1] > 0.5
+                if affinity == -1:
+                    assert chances[3] < 0.51
+                else:
+                    assert abs(chances[3] - 0.75) < 1e-12
+                    assert abs(chances[-1] - 1.4 / 2.4) < 1e-12
