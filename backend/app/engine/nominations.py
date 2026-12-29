@@ -19,8 +19,6 @@ from backend.app.engine.ticket_contexts import (
     HIGH_COMPOSURE_FRUSTRATION_THRESHOLD,
     HIGH_COMPOSURE_GRUDGE_DAMPENER_MAX,
     HIGH_COMPOSURE_GRUDGE_DAMPENER_MIN,
-    HIGH_GA_THREAT_AMPLIFIER_MAX,
-    HIGH_GA_THREAT_AMPLIFIER_MIN,
     LOBBYING_BACKFIRE_MULTIPLIER_MAX,
     LOBBYING_BACKFIRE_MULTIPLIER_MIN,
     LOBBYING_MAX_COORDINATED_SUCCESSES,
@@ -30,8 +28,8 @@ from backend.app.engine.ticket_contexts import (
     LOW_COMPOSURE_FRUSTRATION_THRESHOLD,
     LOW_COMPOSURE_GRUDGE_AMPLIFIER_MAX,
     LOW_COMPOSURE_GRUDGE_AMPLIFIER_MIN,
-    LOW_GA_THREAT_NOISE,
     LOW_LOYALTY_HOH_PROTECTION_SHIFT,
+    MAX_MISSED_STRATEGIC_POINTS,
     NOMINATION_ABSOLUTE_MIN_TICKETS,
     NOMINATION_BASE_TICKETS,
     NOMINATION_FLOOR_PERCENTAGE,
@@ -266,6 +264,21 @@ def _offensive_lobby_multiplier(
     return effective
 
 
+def recognized_strategic_threat(strategic_assessment: float, game_awareness: float) -> float:
+    """Expected evidence recognised by this HoH, in strategic assessment points.
+
+    Model missed evidence as uniform from zero to a shrinking uncertainty limit.
+    Integrating max(0, evidence - missed) keeps repeated reads consistent and
+    leaves randomness to the actual selection. A neutral signal stays neutral.
+    """
+    evidence = max(0.0, -strategic_assessment)
+    awareness = min(100.0, max(1.0, game_awareness))
+    limit = MAX_MISSED_STRATEGIC_POINTS * (100.0 - awareness) / 100.0
+    if evidence >= limit:
+        return evidence - limit / 2.0
+    return evidence * evidence / (2.0 * limit)
+
+
 def _nomination_ticket_value(
     hoh: Houseguest,
     target: Houseguest,
@@ -274,7 +287,6 @@ def _nomination_ticket_value(
     alliances: Sequence[Alliance] | None,
     *,
     current_week: int | None,
-    rng: Random,
     frustration_multiplier: float = 1.0,
 ) -> float:
     """Return one target's nomination ticket count."""
@@ -283,9 +295,9 @@ def _nomination_ticket_value(
     trust_raw = float(relationship.trust) if relationship else 0.0
     affinity_raw = float(relationship.personal_affinity) if relationship else 0.0
 
-    threat_multiplier = 1.0
-    if strategic_raw < 0.0:
-        threat_multiplier *= 1.0 + (abs(strategic_raw) / 80.0)
+    hoh_game_awareness = _attribute_value(hoh, AttributeName.GAME_AWARENESS)
+    recognized = recognized_strategic_threat(strategic_raw, hoh_game_awareness)
+    threat_multiplier = 1.0 + recognized / 80.0
     if affinity_raw < 0.0:
         threat_multiplier *= 1.0 + (abs(affinity_raw) / 125.0)
     if trust_raw < 0.0:
@@ -305,15 +317,6 @@ def _nomination_ticket_value(
     grudge_multiplier = 1.0
     if affinity_raw < 0.0:
         grudge_multiplier = 1.2 + min(0.8, abs(affinity_raw) / 125.0)
-
-    hoh_game_awareness = _attribute_value(hoh, AttributeName.GAME_AWARENESS)
-    if hoh_game_awareness > 65.0:
-        ga_strength = min(1.0, (hoh_game_awareness - 65.0) / 35.0)
-        threat_multiplier *= HIGH_GA_THREAT_AMPLIFIER_MIN + (
-            (HIGH_GA_THREAT_AMPLIFIER_MAX - HIGH_GA_THREAT_AMPLIFIER_MIN) * ga_strength
-        )
-    elif hoh_game_awareness < 40.0:
-        threat_multiplier *= rng.uniform(1.0 - LOW_GA_THREAT_NOISE, 1.0 + LOW_GA_THREAT_NOISE)
 
     heat_multiplier = nomination_heat_multiplier(
         target.threat_heat,
@@ -361,7 +364,6 @@ def _build_nomination_ticket_pool(
     *,
     excluded_ids: set[int] | None = None,
     current_week: int | None = None,
-    rng: Random,
     frustration_multiplier: float = 1.0,
 ) -> dict[int, float]:
     """Return nomination ticket pool for all eligible candidates."""
@@ -384,7 +386,6 @@ def _build_nomination_ticket_pool(
             network,
             alliances,
             current_week=current_week,
-            rng=rng,
             frustration_multiplier=frustration_multiplier,
         )
         for target in candidate_targets
@@ -402,7 +403,7 @@ def calculate_nomination_probabilities(
     rng: Random | None = None,
     frustration_multiplier: float = 1.0,
 ) -> list[tuple[int, float]]:
-    """Build HoH nomination probability distribution for eligible targets."""
+    """Build a stable distribution. The optional rng remains for caller compatibility."""
     ticket_pool = _build_nomination_ticket_pool(
         hoh,
         houseguests,
@@ -410,7 +411,6 @@ def calculate_nomination_probabilities(
         alliances,
         excluded_ids=excluded_ids,
         current_week=current_week,
-        rng=rng or Random(),
         frustration_multiplier=frustration_multiplier,
     )
     floored = apply_floor(
@@ -493,7 +493,6 @@ def select_nominees(
         alliances,
         excluded_ids={first_nominee_id},
         current_week=current_week,
-        rng=rng,
     )
 
     hoh_game_awareness = _attribute_value(hoh, AttributeName.GAME_AWARENESS)
@@ -714,6 +713,7 @@ def select_replacement_nominee(
 __all__ = [
     "calculate_nomination_probabilities",
     "calculate_veto_decision_probability",
+    "recognized_strategic_threat",
     "select_nominees",
     "select_replacement_nominee",
 ]

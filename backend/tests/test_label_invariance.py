@@ -6,7 +6,7 @@ from pathlib import Path
 from backend.app.database import get_connection, transaction
 from backend.app.engine.aging import get_effective_attributes
 from backend.app.engine.season_manager import create_season, restore_snapshot
-from backend.app.engine.snapshots import last_event_id
+from backend.app.engine.snapshots import last_event_id, write_snapshot
 from backend.app.viewing.cursor import set_cursor
 from backend.app.viewing.projection import SeasonView
 from backend.tests.season_helpers import copy_save, create_legacy_season, dump_state, play, play_out, rows, value
@@ -75,6 +75,12 @@ def test_legacy_label_and_scores_survive_reload_draft_and_rewind(tmp_path: Path)
 def test_secondary_match_tracks_viewed_base_scores_and_rewinds(tmp_path: Path) -> None:
     db_path = tmp_path / "drift.db"
     create_season({"houseguest_count": 12, "seed": 1}, db_path=db_path)
+
+    # Give one guest tied starting matches so normal weekly drift can break
+    # the tie without relying on a particular nomination or eviction.
+    with transaction(db_path=db_path) as conn:
+        conn.execute("UPDATE attributes SET base_value = 50, current_value = 50 WHERE houseguest_id = 1")
+        write_snapshot(conn, 1, 0)
 
     def labels() -> dict[int, tuple[str, str]]:
         with closing(get_connection(db_path)) as conn:

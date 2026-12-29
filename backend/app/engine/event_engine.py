@@ -34,6 +34,7 @@ _TEMPLATE_CACHE: dict[str, list[dict[str, Any]]] | None = None
 _COOLDOWN_TRACKER: dict[tuple[int, str], int] = {}
 _TAG_COOLDOWN_TRACKER: dict[tuple[int, str], int] = {}
 _SEASON_TEMPLATE_USAGE: dict[tuple[int, str], int] = {}
+_LAST_TEMPLATE: dict[int, str] = {}
 _TIER_RANK = {"fallback": 1, "standard": 2, "specific": 3}
 _MANDATORY_CATEGORIES = {"competition", "nomination", "veto_ceremony", "eviction", "social", "diary_room"}
 _FRESHNESS_PENALTY_PER_USE = 6.0
@@ -1540,6 +1541,7 @@ def _is_tag_on_cooldown(
 
 def _mark_template_used(*, season_id: int, template_id: str, current_week: int, tags: Sequence[str]) -> None:
     """Record template usage for cooldown tracking."""
+    _LAST_TEMPLATE[season_id] = template_id
     _SEASON_TEMPLATE_USAGE[(season_id, template_id)] = _SEASON_TEMPLATE_USAGE.get((season_id, template_id), 0) + 1
     if current_week <= 0:
         return
@@ -1617,6 +1619,10 @@ def _select_template(
 
     max_score = max(_template_score(template, season_id=season_id) for template in candidate_pool)
     best = [template for template in candidate_pool if _template_score(template, season_id=season_id) == max_score]
+    # Equal-ranked filler lines can otherwise repeat when usage counts tie.
+    if len(best) > 1 and best[0].get("tier") == "fallback":
+        previous = _LAST_TEMPLATE.get(season_id)
+        best = [template for template in best if template.get("id") != previous] or best
     selected = rng.choice(best)
     _mark_template_used(
         season_id=season_id,
@@ -1671,6 +1677,7 @@ def _insert_narrative_log(
 
 def reset_season_template_state(season_id: int) -> None:
     """Clear per-season template usage and cooldown state for one season."""
+    _LAST_TEMPLATE.pop(season_id, None)
     keys_to_remove = [key for key in _SEASON_TEMPLATE_USAGE if key[0] == season_id]
     for key in keys_to_remove:
         del _SEASON_TEMPLATE_USAGE[key]
@@ -1844,6 +1851,7 @@ def clear_template_cooldowns() -> None:
     _COOLDOWN_TRACKER.clear()
     _TAG_COOLDOWN_TRACKER.clear()
     _SEASON_TEMPLATE_USAGE.clear()
+    _LAST_TEMPLATE.clear()
 
 
 __all__ = [
