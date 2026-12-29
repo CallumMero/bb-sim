@@ -9,6 +9,7 @@ from typing import Any
 
 from backend.app.engine.alliances import remove_evictee_from_alliances
 from backend.app.engine.modifiers import apply_modifier
+from backend.app.engine.nomination_emotions import nomination_emotions
 from backend.app.engine.nominations import select_nominees
 from backend.app.engine.probability import weighted_random_select
 from backend.app.engine.rules import rules_for_config
@@ -154,6 +155,7 @@ class DoubleEvictionTwist(BaseTwist):
             houseguests=season.houseguests,
             relationships=relationships,
             alliances=alliances,
+            emotions=nomination_emotions(connection, second_hoh, week.week_number),
             rng=rng,
         )
         nominee_a = next(houseguest for houseguest in season.houseguests if houseguest.id == nominee_1_id)

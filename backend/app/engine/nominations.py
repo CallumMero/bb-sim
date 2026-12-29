@@ -5,6 +5,7 @@ from __future__ import annotations
 from random import Random
 from typing import Sequence
 
+from backend.app.engine.nomination_emotions import NominationEmotions
 from backend.app.engine.ticket_calculations import (
     apply_floor,
     tickets_to_probability_distribution,
@@ -17,8 +18,6 @@ from backend.app.engine.ticket_contexts import (
     ALLIANCE_TRUST_SCALING_TARGET,
     DECEPTIVE_HOH_PROTECTION_SHIFT,
     HIGH_COMPOSURE_FRUSTRATION_THRESHOLD,
-    HIGH_COMPOSURE_GRUDGE_DAMPENER_MAX,
-    HIGH_COMPOSURE_GRUDGE_DAMPENER_MIN,
     LOBBYING_BACKFIRE_MULTIPLIER_MAX,
     LOBBYING_BACKFIRE_MULTIPLIER_MIN,
     LOBBYING_MAX_COORDINATED_SUCCESSES,
@@ -26,8 +25,6 @@ from backend.app.engine.ticket_contexts import (
     LOBBYING_OFFENSIVE_MIN_BONUS_PER_SUCCESS,
     LOBBYING_SELF_PROTECTION_MIN_MULTIPLIER,
     LOW_COMPOSURE_FRUSTRATION_THRESHOLD,
-    LOW_COMPOSURE_GRUDGE_AMPLIFIER_MAX,
-    LOW_COMPOSURE_GRUDGE_AMPLIFIER_MIN,
     LOW_LOYALTY_HOH_PROTECTION_SHIFT,
     MAX_MISSED_STRATEGIC_POINTS,
     NOMINATION_ABSOLUTE_MIN_TICKETS,
@@ -288,6 +285,7 @@ def _nomination_ticket_value(
     *,
     current_week: int | None,
     frustration_multiplier: float = 1.0,
+    emotions: NominationEmotions,
 ) -> float:
     """Return one target's nomination ticket count."""
     relationship = _get_relationship(network, hoh.id, target.id)
@@ -298,8 +296,6 @@ def _nomination_ticket_value(
     hoh_game_awareness = _attribute_value(hoh, AttributeName.GAME_AWARENESS)
     recognized = recognized_strategic_threat(strategic_raw, hoh_game_awareness)
     threat_multiplier = 1.0 + recognized / 80.0
-    if affinity_raw < 0.0:
-        threat_multiplier *= 1.0 + (abs(affinity_raw) / 125.0)
     if trust_raw < 0.0:
         threat_multiplier *= 1.0 + (abs(trust_raw) / 170.0)
 
@@ -314,26 +310,11 @@ def _nomination_ticket_value(
     visible_threat_multiplier = min(1.2, 1.0 + max(0.0, visible_average - 50.0) / 222.0)
     threat_multiplier *= visible_threat_multiplier
 
-    grudge_multiplier = 1.0
-    if affinity_raw < 0.0:
-        grudge_multiplier = 1.2 + min(0.8, abs(affinity_raw) / 125.0)
-
+    grudge_multiplier = emotions.grudge_multiplier(target.id, affinity_raw)
     heat_multiplier = nomination_heat_multiplier(
         target.threat_heat,
         hoh_game_awareness=hoh_game_awareness,
     )
-
-    hoh_composure = _attribute_value(hoh, AttributeName.COMPOSURE)
-    if hoh_composure < 40.0:
-        scale = min(1.0, (40.0 - hoh_composure) / 40.0)
-        grudge_multiplier *= LOW_COMPOSURE_GRUDGE_AMPLIFIER_MIN + (
-            (LOW_COMPOSURE_GRUDGE_AMPLIFIER_MAX - LOW_COMPOSURE_GRUDGE_AMPLIFIER_MIN) * scale
-        )
-    elif hoh_composure > 70.0:
-        scale = min(1.0, (hoh_composure - 70.0) / 30.0)
-        grudge_multiplier *= HIGH_COMPOSURE_GRUDGE_DAMPENER_MIN + (
-            (HIGH_COMPOSURE_GRUDGE_DAMPENER_MAX - HIGH_COMPOSURE_GRUDGE_DAMPENER_MIN) * (1.0 - scale)
-        )
 
     alliance_multiplier = _alliance_protection_multiplier(
         hoh,
@@ -365,6 +346,7 @@ def _build_nomination_ticket_pool(
     excluded_ids: set[int] | None = None,
     current_week: int | None = None,
     frustration_multiplier: float = 1.0,
+    emotions: NominationEmotions | None = None,
 ) -> dict[int, float]:
     """Return nomination ticket pool for all eligible candidates."""
     network = _as_network(relationships)
@@ -378,6 +360,8 @@ def _build_nomination_ticket_pool(
     if len(candidate_targets) < 1:
         raise ValueError("No eligible nomination targets remain.")
 
+    if emotions is None:
+        emotions = NominationEmotions(_attribute_value(hoh, AttributeName.COMPOSURE))
     return {
         target.id: _nomination_ticket_value(
             hoh,
@@ -385,6 +369,7 @@ def _build_nomination_ticket_pool(
             houseguests,
             network,
             alliances,
+            emotions=emotions,
             current_week=current_week,
             frustration_multiplier=frustration_multiplier,
         )
@@ -402,6 +387,7 @@ def calculate_nomination_probabilities(
     current_week: int | None = None,
     rng: Random | None = None,
     frustration_multiplier: float = 1.0,
+    emotions: NominationEmotions | None = None,
 ) -> list[tuple[int, float]]:
     """Build a stable distribution. The optional rng remains for caller compatibility."""
     ticket_pool = _build_nomination_ticket_pool(
@@ -410,6 +396,7 @@ def calculate_nomination_probabilities(
         relationships,
         alliances,
         excluded_ids=excluded_ids,
+        emotions=emotions,
         current_week=current_week,
         frustration_multiplier=frustration_multiplier,
     )
@@ -474,6 +461,7 @@ def select_nominees(
     *,
     rng: Random,
     current_week: int | None = None,
+    emotions: NominationEmotions | None = None,
 ) -> tuple[int, int]:
     """Select first and second nominees via ticket-based probability rolls."""
     first_distribution = calculate_nomination_probabilities(
@@ -481,6 +469,7 @@ def select_nominees(
         houseguests,
         relationships,
         alliances,
+        emotions=emotions,
         current_week=current_week,
         rng=rng,
     )
@@ -492,6 +481,7 @@ def select_nominees(
         relationships,
         alliances,
         excluded_ids={first_nominee_id},
+        emotions=emotions,
         current_week=current_week,
     )
 
@@ -681,6 +671,7 @@ def select_replacement_nominee(
     veto_winner_id: int | None = None,
     rng: Random,
     current_week: int | None = None,
+    emotions: NominationEmotions | None = None,
 ) -> int:
     """Select replacement nominee, excluding invalid replacement candidates."""
     excluded_ids = {hoh.id, saved_nominee.id}
@@ -691,7 +682,7 @@ def select_replacement_nominee(
     frustration_multiplier = 1.0
     if saved_nominee.id == original_nominees[0].id:
         frustration_multiplier = TARGET_ESCAPED_FRUSTRATION_BASE
-        hoh_composure = _attribute_value(hoh, AttributeName.COMPOSURE)
+        hoh_composure = emotions.composure if emotions else _attribute_value(hoh, AttributeName.COMPOSURE)
         if hoh_composure < LOW_COMPOSURE_FRUSTRATION_THRESHOLD:
             frustration_multiplier *= TARGET_ESCAPED_LOW_COMPOSURE_BONUS
         elif hoh_composure > HIGH_COMPOSURE_FRUSTRATION_THRESHOLD:
@@ -703,6 +694,7 @@ def select_replacement_nominee(
         relationships=relationships,
         alliances=alliances,
         excluded_ids=excluded_ids,
+        emotions=emotions,
         current_week=current_week,
         rng=rng,
         frustration_multiplier=frustration_multiplier,
