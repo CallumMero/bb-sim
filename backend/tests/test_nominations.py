@@ -7,6 +7,7 @@ import random
 from backend.app.engine.nominations import (
     calculate_nomination_probabilities,
     calculate_veto_decision_probability,
+    recognized_strategic_threat,
     select_nominees,
     select_replacement_nominee,
 )
@@ -186,3 +187,88 @@ def test_replacement_nominee_excludes_saved_nominee_and_veto_winner() -> None:
         rng=random.Random(42),
     )
     assert replacement_id not in {hoh.id, nominee_1.id, nominee_2.id, veto_winner.id}
+
+
+def test_recognition_is_bounded_by_available_evidence() -> None:
+    # At awareness 50 the missed amount ranges from 0 to 10 points.
+    assert recognized_strategic_threat(-5, 50) == 1.25
+    assert recognized_strategic_threat(-10, 50) == 5
+    assert recognized_strategic_threat(-80, 50) == 75
+    assert recognized_strategic_threat(0, 100) == 0
+    for evidence in range(101):
+        readings = [recognized_strategic_threat(-evidence, ga) for ga in range(1, 101)]
+        assert 0 <= readings[0] <= readings[-1] == evidence
+        assert readings == sorted(readings)
+
+
+def _recognition_case(
+    awareness: float, assessment: float, target_id: int = 2,
+) -> tuple[list[Houseguest], RelationshipNetwork]:
+    cast = [_build_houseguest(i, f"HG{i}") for i in (1, 2, 3)]
+    # Keep campaigning out of this comparison at every awareness level.
+    cast[0].attributes.get(AttributeName.GAME_AWARENESS).current_value = awareness
+    cast[0].attributes.get(AttributeName.PERCEPTIVENESS).current_value = 100
+    for candidate in cast[1:]:
+        candidate.attributes.get(AttributeName.PERSUASION).current_value = 1
+    network = _build_relationship_network(
+        cast, 1, target_id, target_strategic_assessment=assessment,
+        target_trust=0, target_affinity=0,
+    )
+    return cast, network
+
+
+def test_recognition_follows_the_threat_across_awareness_and_candidate_swaps() -> None:
+    for assessment in (-5, -20, -80):
+        previous = 0.5
+        for awareness in (1, 39, 40, 50, 64, 65, 66, 85, 100):
+            matched = []
+            for target_id in (2, 3):
+                cast, network = _recognition_case(awareness, assessment, target_id)
+                rng = random.Random(31)
+                odds = dict(calculate_nomination_probabilities(cast[0], cast, network, rng=rng))
+                assert set(odds) == {2, 3}
+                assert previous < odds[target_id] <= (80 - assessment) / (160 - assessment) + 1e-12
+                assert abs(sum(odds.values()) - 1) < 1e-12
+                matched.append(odds[target_id])
+                assert rng.getstate() == random.Random(31).getstate()
+            assert abs(matched[0] - matched[1]) < 1e-12
+            previous = matched[0]
+        assert abs(previous - (80 - assessment) / (160 - assessment)) < 1e-12
+
+
+def test_neutral_or_positive_assessment_never_invents_a_threat() -> None:
+    for awareness in (1, 39, 40, 65, 66, 100):
+        for assessment in (0, 80):
+            cast, network = _recognition_case(awareness, assessment)
+            rng = random.Random(31)
+            before = rng.getstate()
+            assert dict(calculate_nomination_probabilities(cast[0], cast, network, rng=rng)) == {2: 0.5, 3: 0.5}
+            assert rng.getstate() == before
+
+
+def test_aware_hoh_can_still_protect_a_threat_or_target_a_rival() -> None:
+    cast, network = _recognition_case(100, -80)
+    hoh = cast[0]
+    ally = Alliance(id=1, season_id=1, name="Core", formation_week=1, member_ids=[1, 2], strength=60, secrecy=80)
+    protected = dict(calculate_nomination_probabilities(hoh, cast, network, [ally], current_week=1))
+    assert 0.02 <= protected[2] < protected[3]
+    rival = network.get_relationship(1, 3)
+    assert rival is not None
+    rival.personal_affinity = -80
+    disliked = dict(calculate_nomination_probabilities(hoh, cast, network))
+    assert disliked[3] > disliked[2]
+
+
+def test_selection_uses_recognized_evidence_for_first_and_replacement_draws() -> None:
+    # The threat is drawn first with probability 0.530 at GA 1 and 0.556 at GA 100.
+    seed = 29  # 0.548119
+    for awareness, expected in ((1, 2), (100, 3)):
+        cast, network = _recognition_case(awareness, -20, target_id=3)
+        first, second = select_nominees(cast[0], cast, network, rng=random.Random(seed))
+        assert first == expected
+        assert {first, second} == {2, 3}
+        saved, other = _build_houseguest(4, "Saved"), _build_houseguest(5, "Other")
+        assert select_replacement_nominee(
+            cast[0], (other, saved), saved, [*cast, saved, other], network,
+            veto_winner_id=saved.id, rng=random.Random(seed),
+        ) == expected
