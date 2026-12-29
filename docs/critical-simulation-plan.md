@@ -4,6 +4,10 @@
 
 Use this plan with the [completion checklist](product-completion-checklist.md), [release scope](release-scope.md) and [ticket specification](specs/correlation-ticket-system-spec-v2.md). Source review covers gameplay at `c8f6081`. This document records no completed fixes or test runs.
 
+## Game Awareness update | 29 December 2026
+
+The agreed design separates recognition from action. See the [implementation and matched-season checks](baselines/2026-12-29-game-awareness.md). The original proposals below describe the earlier investigation. Composure, replacement preferences and pawn selection remain separate decisions.
+
 ## Decisions for Cal
 
 | Topic | Proposed behaviour | Where design input matters |

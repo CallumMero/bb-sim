@@ -272,3 +272,15 @@ def test_selection_uses_recognized_evidence_for_first_and_replacement_draws() ->
             cast[0], (other, saved), saved, [*cast, saved, other], network,
             veto_winner_id=saved.id, rng=random.Random(seed),
         ) == expected
+
+
+def test_multiple_threats_gain_evidence_without_guaranteeing_higher_shares() -> None:
+    for awareness, strong, weak in [(1, 70.1, 10.1), (100, 80, 20)]:
+        cast, network = _recognition_case(awareness, -80)
+        other = network.get_relationship(1, 3)
+        assert other is not None
+        other.strategic_assessment = -20
+        odds = dict(calculate_nomination_probabilities(cast[0], cast, network))
+        # Both threats gain 9.9 points. The weaker one gains proportionally more.
+        assert abs(odds[2] - (80 + strong) / (160 + strong + weak)) < 1e-12
+        assert odds[2] > odds[3]
