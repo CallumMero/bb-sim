@@ -19,6 +19,8 @@ from backend.app.engine.modifiers import apply_modifier, get_active_modifiers
 from backend.app.engine.nomination_emotions import nomination_emotions
 from backend.app.engine.nominations import (
     calculate_veto_decision_probability,
+    NominationPlan,
+    plan_for_pair,
     select_nominees,
     select_replacement_nominee,
 )
@@ -974,9 +976,9 @@ def run_week(
         if forced_hoh_id != week.hoh_id:
             week.hoh_id = forced_hoh_id
             hoh_houseguest = _get_houseguest_by_id(season.houseguests, forced_hoh_id)
-        nominee_1_id, nominee_2_id = forced_nominee_1_id, forced_nominee_2_id
+        plan = NominationPlan((forced_nominee_1_id, forced_nominee_2_id))
     else:
-        nominee_1_id, nominee_2_id = select_nominees(
+        pair = select_nominees(
             hoh=hoh_houseguest,
             houseguests=season.houseguests,
             relationships=relationships,
@@ -985,6 +987,8 @@ def run_week(
             emotions=nomination_emotions(connection, hoh_houseguest, week_number),
             current_week=week_number,
         )
+        plan = plan_for_pair(hoh_houseguest, pair, season.houseguests, relationships, alliances)
+    nominee_1_id, nominee_2_id = plan.nominees
     week.nominee_1_id = nominee_1_id
     week.nominee_2_id = nominee_2_id
     _persist_week_state(connection, week)
@@ -1107,6 +1111,8 @@ def run_week(
     nominee_1 = _get_houseguest_by_id(season.houseguests, week.nominee_1_id)
     nominee_2 = _get_houseguest_by_id(season.houseguests, week.nominee_2_id)
     veto_winner = _get_houseguest_by_id(season.houseguests, week.veto_winner_id)
+    if plan.nominees != (nominee_1.id, nominee_2.id):
+        plan = NominationPlan((nominee_1.id, nominee_2.id))
     veto_available = any(
         houseguest.status == HouseguestStatus.ACTIVE
         and houseguest.id not in {week.hoh_id, nominee_1.id, nominee_2.id, veto_winner.id}
@@ -1118,6 +1124,8 @@ def run_week(
     else:
         use_prob_1, use_prob_2, dont_use_prob = calculate_veto_decision_probability(
             veto_winner=veto_winner,
+            plan=plan,
+            houseguests=season.houseguests,
             nominees=(nominee_1, nominee_2),
             hoh=hoh_houseguest,
             relationships=relationships,
@@ -1141,6 +1149,7 @@ def run_week(
                 relationships=relationships,
                 alliances=alliances,
                 veto_winner_id=veto_winner.id,
+                plan=plan,
                 rng=rng,
                 emotions=nomination_emotions(connection, hoh_houseguest, week_number),
                 current_week=week_number,
