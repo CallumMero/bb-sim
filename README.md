@@ -9,6 +9,8 @@ A full-stack Big Brother season simulator with:
 
 ## Project Status
 
+**31 December 2026** — Both players' Composure now shapes whether a tense exchange becomes an argument. Adaptability controls temporary recovery, Empathy helps jurors forgive and Composure determines how much bitterness affects the vote. Pawn safety uses public heat and known alliances. See the [statistical model and 100 paired seasons](docs/baselines/2026-12-31-emotional-response.md) or open the [interactive charts](docs/baselines/emotional-response.html) locally.
+
 **31 December 2026** — The HoH now forms a private plan before the veto draw. If a target escapes, Adaptability shifts attention to recognised threats, Composure regulates retaliation and Risk Tolerance affects willingness to nominate a trusted player. See the [formulas and 100-season study](docs/baselines/2026-12-31-veto-response.md) and [interactive comparison](docs/baselines/veto-response.html) (open locally).
 
 The codebase covers the full simulation stack: cast creation through finale, a persistent cross-season universe, live observer and producer tooling, and a rule-based narrative system that has grown into a ten-category event library.

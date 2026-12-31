@@ -7,6 +7,8 @@ import json
 from random import Random
 import sqlite3
 
+from backend.app.engine.emotion_regulation import current_composure
+from backend.app.engine.modifiers import get_active_modifiers
 from backend.app.models.attributes import AttributeName, MAX_ATTRIBUTE_VALUE, MIN_ATTRIBUTE_VALUE
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
 
@@ -264,7 +266,12 @@ def apply_weekly_personality_drift(
         if houseguest.status == HouseguestStatus.EVICTED:
             continue
 
-        composure = houseguest.attributes.get(AttributeName.COMPOSURE).effective_value
+        # Eviction shocks and same-week recoveries may post after loading the guest.
+        composure = current_composure(houseguest, connection)
+        houseguest.attributes.get(AttributeName.COMPOSURE).current_value = composure
+        active_deltas: dict[AttributeName, float] = defaultdict(float)
+        for modifier in get_active_modifiers(houseguest.id, connection=connection):
+            active_deltas[modifier.stat_name] += modifier.magnitude
         adaptability = houseguest.attributes.get(AttributeName.ADAPTABILITY).effective_value
         volatility = ((100.0 - composure) / 100.0) * 0.55 + (adaptability / 100.0) * 0.45
         base_adjustments = _base_context_adjustments(
@@ -299,7 +306,9 @@ def apply_weekly_personality_drift(
             actual_delta = float(new_base - old_base)
             if abs(actual_delta) < DRIFT_MIN_EFFECTIVE_DELTA:
                 continue
-            new_current = _clamp_float(old_current + actual_delta, float(MIN_ATTRIBUTE_VALUE), float(MAX_ATTRIBUTE_VALUE))
+            # Reapply the entire delta when the previous value was clipped at a bound.
+            current = new_base + active_deltas[stat_name] if stat_name in active_deltas else old_current + actual_delta
+            new_current = _clamp_float(current, float(MIN_ATTRIBUTE_VALUE), float(MAX_ATTRIBUTE_VALUE))
 
             attribute.base_value = new_base
             attribute.current_value = new_current

@@ -21,6 +21,7 @@ from backend.app.engine.relationships import update_relationship
 from backend.app.engine.similarity import get_similarity_bonus
 from backend.app.engine.probability import weighted_random_select
 from backend.app.models.alliance import Alliance
+from backend.app.engine.emotion_regulation import current_composure, emotional_response
 from backend.app.models.attributes import AttributeName
 from backend.app.models.event import Event, EventType
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
@@ -267,6 +268,16 @@ def _create_event(
     )
 
 
+def argument_probability(
+    trust_a: float, trust_b: float, composure_a: float, composure_b: float, outcome: str = "neutral"
+) -> float:
+    """One escalation roll. Either guest can cool a tense exchange."""
+    spark = {"positive": 0.02, "neutral": 0.05, "negative": 0.20}[outcome]
+    distrust = min(1.0, max(0.0, (-30.0 - min(trust_a, trust_b)) / 70.0))
+    response = (emotional_response(composure_a) * emotional_response(composure_b)) ** 0.5
+    return min(0.95, (spark + 0.45 * distrust) * response)
+
+
 def check_argument_probability(
     hg_a: Houseguest,
     hg_b: Houseguest,
@@ -277,20 +288,17 @@ def check_argument_probability(
     season_id: int | None = None,
     week_id: int | None = None,
     day_number: int = 1,
+    outcome: str = "neutral",
 ) -> Event | None:
     """Run argument trigger check for a pair and apply fallout when triggered."""
     rel_a_to_b = relationships.get_relationship(hg_a.id, hg_b.id)
     rel_b_to_a = relationships.get_relationship(hg_b.id, hg_a.id)
     trust_a = rel_a_to_b.trust if rel_a_to_b is not None else 0.0
     trust_b = rel_b_to_a.trust if rel_b_to_a is not None else 0.0
-    composure_a = hg_a.attributes.get(AttributeName.COMPOSURE).effective_value
-    composure_b = hg_b.attributes.get(AttributeName.COMPOSURE).effective_value
-
-    trust_factor = max(0.0, min(1.0, ((-30.0 - min(trust_a, trust_b)) / 70.0)))
-    composure_inverse = max(0.0, min(1.0, ((45.0 - min(composure_a, composure_b)) / 45.0)))
-    argument_probability = min(0.95, 0.05 + (trust_factor * 0.45) + (composure_inverse * 0.35))
-
-    if rng.random() > argument_probability:
+    probability = argument_probability(
+        trust_a, trust_b, current_composure(hg_a, connection), current_composure(hg_b, connection), outcome
+    )
+    if rng.random() >= probability:
         return None
 
     affinity_delta = -rng.uniform(8.0, 15.0)
@@ -359,7 +367,7 @@ def check_argument_probability(
         event_type=EventType.ARGUMENT,
         description=f"{hg_a.name} and {hg_b.name} got into an argument.",
         involved_ids=[hg_a.id, hg_b.id],
-        data={"probability": argument_probability, "trust_delta": trust_delta, "affinity_delta": affinity_delta},
+        data={"probability": probability, "trust_delta": trust_delta, "affinity_delta": affinity_delta},
         connection=connection,
     )
 
@@ -528,6 +536,7 @@ def simulate_day(
             hg_a,
             hg_b,
             relationships,
+            outcome=interaction_result.outcome,
             rng=rng,
             connection=connection,
             season_id=season_id or hg_a.season_id,
@@ -552,6 +561,9 @@ def simulate_day(
 
     if connection is not None:
         tick_modifiers(modifiers, connection=connection)
+        # Competitions later in this week use the in-memory guests.
+        for guest in houseguests:
+            guest.attributes.get(AttributeName.COMPOSURE).current_value = current_composure(guest, connection)
 
     week_number_for_day: int | None = None
     if connection is not None and week_id is not None:

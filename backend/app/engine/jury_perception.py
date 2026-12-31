@@ -7,6 +7,7 @@ import sqlite3
 from typing import Sequence
 
 from backend.app.engine.ticket_calculations import apply_floor, tickets_to_probability_distribution
+from backend.app.engine.emotion_regulation import current_composure, emotional_response
 from backend.app.models.attributes import AttributeName
 from backend.app.models.houseguest import Houseguest, HouseguestStatus
 from backend.app.models.relationship import Relationship, RelationshipNetwork
@@ -120,6 +121,15 @@ def _upsert_jury_pair(
     )
 
 
+def initial_bitterness(affinity: float) -> float:
+    """Continuous starting resentment for normalised affinity in [0, 100]."""
+    if affinity < 35.0:
+        return 85.0 - affinity
+    if affinity < 50.0:
+        return 50.0 - (affinity - 35.0) * (27.5 / 15.0)
+    return 10.0 + (100.0 - affinity) * 0.25
+
+
 def initialize_jury_perception(
     jurors: Sequence[Houseguest],
     finalists: Sequence[Houseguest],
@@ -169,12 +179,7 @@ def initialize_jury_perception(
                 JURY_RESPECT_MAX,
             )
 
-            if affinity < 40.0:
-                bitterness_base = 50.0 + (((40.0 - affinity) / 40.0) * 20.0)
-            else:
-                bitterness_base = 10.0 + (((100.0 - affinity) / 60.0) * 15.0)
-            if relationship is not None and relationship.personal_affinity < -30.0:
-                bitterness_base += 15.0
+            bitterness_base = initial_bitterness(affinity)
             bitterness = _clamp(
                 bitterness_base - (juror_empathy * 0.08) - (trust * 0.05),
                 JURY_BITTERNESS_MIN,
@@ -201,21 +206,10 @@ def apply_personality_decay(
 ) -> tuple[float, float]:
     """Apply personality-driven decay/reversion for one juror perception pair."""
     empathy = juror.attributes.get(AttributeName.EMPATHY).effective_value
-    composure = juror.attributes.get(AttributeName.COMPOSURE).effective_value
     perceptiveness = juror.attributes.get(AttributeName.PERCEPTIVENESS).effective_value
 
-    if empathy > 65.0:
-        bitterness_decay_points = 5.0 + (((empathy - 65.0) / 35.0) * 3.0)
-    elif empathy < 35.0:
-        bitterness_decay_points = 1.0 + (((35.0 - empathy) / 35.0) * 2.0)
-    else:
-        bitterness_decay_points = 3.0 + (((empathy - 35.0) / 30.0) * 2.0)
-
-    if composure > 65.0:
-        bitterness_decay_points += 1.0
-    elif composure < 35.0:
-        bitterness_decay_points -= 1.0
-    bitterness_decay_points = max(0.0, bitterness_decay_points)
+    # Empathy controls forgiveness. Composure enters only at the ballot.
+    bitterness_decay_points = 1.0 + 0.06 * empathy + 0.04 * max(0.0, empathy - 50.0)
     decayed_bitterness = max(0.0, bitterness - bitterness_decay_points)
 
     respect_reversion_points = 2.0 + ((perceptiveness / 100.0) * 3.0)
@@ -425,6 +419,7 @@ def build_jury_vote_tickets(
 
     ticket_pool: dict[int, float] = {}
     factor_debug: dict[int, dict[str, float]] = {}
+    response = emotional_response(current_composure(juror, connection))
     for finalist in finalists:
         respect, bitterness = _load_juror_pair_values(
             connection,
@@ -453,8 +448,10 @@ def build_jury_vote_tickets(
         else:
             speech_multiplier = 1.0 + (speech_delta / 300.0)
 
+        penalty = (1.0 - bitterness / 140.0) ** response
         factors = {
             "gameplay_respect": respect,
+            "bitterness_multiplier": penalty,
             "resentment_inverse": 100.0 - bitterness,
             "emotional_bond": emotional_bond,
             "decayed_pa": decayed_pa,
@@ -463,7 +460,7 @@ def build_jury_vote_tickets(
         }
         tickets = 50.0
         tickets *= 1.0 + (respect / 60.0)
-        tickets *= max(0.05, 1.0 - (bitterness / 140.0))
+        tickets *= penalty
         tickets *= 1.0 + (decayed_pa / 200.0)
         tickets *= speech_multiplier
         ticket_pool[finalist.id] = max(1.0, tickets)
