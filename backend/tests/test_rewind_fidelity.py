@@ -59,7 +59,8 @@ def test_rewind_then_continue_equals_never_rewinding(tmp_path: Path, seed: int) 
 
 def test_restored_state_is_identical_to_the_moment_it_was_saved(tmp_path: Path) -> None:
     db_path = tmp_path / "season.db"
-    create_season({"houseguest_count": 14, "seed": 77}, db_path=db_path)
+    # This fixture includes both current and departed alliance members by week eight.
+    create_season({"houseguest_count": 14, "seed": 0}, db_path=db_path)
     play(db_path, 8)
     before = dump_state(db_path)
     for table in ("modifiers", "jury_respect", "jury_bitterness", "personality_drift_log"):

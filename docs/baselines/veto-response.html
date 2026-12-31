@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BB-Sim | Veto frustration</title>
+<style>body{margin:auto;max-width:820px;padding:4vw;background:#f2f6f6;color:#16354a;font:17px/1.55 system-ui;font-variant-numeric:tabular-nums}section{background:white;padding:4%;border-radius:16px;margin:20px 0}h1{line-height:1.1;margin:.4em 0}small{color:#476076}label{display:block;font-weight:bold}output{float:right}input{width:100%;accent-color:teal}svg{width:100%}text{font:15px system-ui;fill:#38546a}b{color:#00796f}strong{color:#ac4518}</style>
+<small>BB-SIM &nbsp; / &nbsp; RULE-07 &nbsp; / &nbsp; VETO RESPONSE</small><h1>Who goes up after the veto?</h1>
+Two legal replacements remain. A is a personal rival. B is a strategic threat. Each starts with 50 tickets. Game Awareness is 100. All other factors are neutral.
+<section><label>Veto outcome<select style="display:block;width:100%;font:inherit;margin:8px 0 18px;padding:8px" id="trigger"><option value="1">Sole target saves themselves</option><option value="0.5">Another player saves the target or one of two targets saves themselves</option><option value="0.25">Another player saves one of two targets</option><option value="0">HoH uses the veto or a pawn is saved</option></select></label><label>HoH Composure <output id="co"></output><input id="c" type="range" min="1" max="100" value="50"></label>
+<label>Adaptability <output id="fo"></output><input id="f" type="range" min="1" max="100" value="50"></label>
+<label>Risk Tolerance <output id="ro"></output><input id="r" type="range" min="1" max="100" value="50"></label>
+<label>Trust in B <output id="uo"></output><input id="u" type="range" min="0" max="100" value="40"></label>
+<label>Affinity towards A <output id="ao"></output><input id="a" type="range" min="-100" max="0" value="-80"></label>
+<label>Strategic assessment of B <output id="bo"></output><input id="b" type="range" min="-100" max="0" value="-80"></label></section>
+<section><small>PROBABILITY OF CHOOSING A AS REPLACEMENT</small><p aria-live="polite"><strong id="old"></strong> &nbsp; · &nbsp; <b id="trial"></b></p>
+<svg viewBox="0 0 660 306" role="img" aria-label="Baseline and adjusted chance of nominating the rival as Composure increases" id="plot"></svg>
+<div id="desc"></div></section>
+<small>Orange shows the baseline at each Composure score. Teal adds the response to the selected setback. Move Trust above zero to see why a cautious HoH might spare B. Neither player is an ally. No prior pressure, backdoor or lobbying applies. Floors do not bind. Runs offline.</small>
+<script>
+const el=id=>document.getElementById(id),pct=x=>(100*x).toFixed(2)+'%';
+function update(){
+const c=+el('c').value,d=-el('a').value,t=-el('b').value;
+for(const i of ['c','a','b','f','r','u'])el(i+'o').textContent=el(i).value;
+const impact=.4*Number(el('trigger').value),risk=+el('r').value/100,adapt=+el('f').value/100,trust=+el('u').value/100;
+const rival=(v,k)=>1+d/40*(1.8-.016*v)*(1+k*(1-v/100));
+const threat=k=>(1+t/80*(1+k*adapt))*(1-k*(1-risk)*trust);
+const share=(v,k)=>rival(v,k)/(rival(v,k)+threat(k)),base=v=>share(v,0),p=v=>share(v,impact);
+el('old').textContent='Baseline '+pct(base(c));el('trial').textContent='With veto response '+pct(p(c));
+let svg='',x=v=>58+568*(v-1)/99,y=q=>245-220*q;
+for(let n of [0,25,50,75,100])svg+='<path stroke="#dae3e6" d="M58 '+y(n/100)+'h568"/><text x="5" y="'+(y(n/100)+5)+'">'+n+'%</text>';
+for(let n of [1,25,50,75,100])svg+='<text text-anchor="middle" x="'+x(n)+'" y="269">'+n+'</text>';
+svg+='<text x="342" text-anchor="middle" y="299">HoH Composure</text><polyline fill="none" stroke="#ac4518" stroke-width="3" stroke-dasharray="7 5" points="'+Array.from({length:100},(_,i)=>x(i+1)+','+y(base(i+1))).join(' ')+'"/><polyline fill="none" stroke="#00796f" stroke-width="4" points="'+Array.from({length:100},(_,i)=>x(i+1)+','+y(p(i+1))).join(' ')+'"/><path stroke="#16354a" d="M'+x(c)+' 25V245"/><circle fill="#00796f" r="6" cx="'+x(c)+'" cy="'+y(p(c))+'"/>';
+el('plot').innerHTML=svg;el('desc').textContent='After the veto, '+(Math.abs(p(c)-.5)<1e-10?'both candidates are equally likely.':(p(c)>.5?'the personal rival':'the strategic threat')+' is more likely to be the replacement.');
+}document.querySelectorAll('input,select').forEach(i=>i.oninput=update);update()
+</script></html>

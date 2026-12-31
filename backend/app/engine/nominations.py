@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from random import Random
 from typing import Sequence
 
@@ -17,16 +18,15 @@ from backend.app.engine.ticket_contexts import (
     ALLIANCE_PROTECTION_MULTIPLIER_MIN,
     ALLIANCE_TRUST_SCALING_TARGET,
     DECEPTIVE_HOH_PROTECTION_SHIFT,
-    HIGH_COMPOSURE_FRUSTRATION_THRESHOLD,
     LOBBYING_BACKFIRE_MULTIPLIER_MAX,
     LOBBYING_BACKFIRE_MULTIPLIER_MIN,
     LOBBYING_MAX_COORDINATED_SUCCESSES,
     LOBBYING_OFFENSIVE_MAX_BONUS_PER_SUCCESS,
     LOBBYING_OFFENSIVE_MIN_BONUS_PER_SUCCESS,
     LOBBYING_SELF_PROTECTION_MIN_MULTIPLIER,
-    LOW_COMPOSURE_FRUSTRATION_THRESHOLD,
     LOW_LOYALTY_HOH_PROTECTION_SHIFT,
     MAX_MISSED_STRATEGIC_POINTS,
+    MAX_VETO_RESPONSE,
     NOMINATION_ABSOLUTE_MIN_TICKETS,
     NOMINATION_BASE_TICKETS,
     NOMINATION_FLOOR_PERCENTAGE,
@@ -38,12 +38,8 @@ from backend.app.engine.ticket_contexts import (
     SELF_VETO_PROBABILITY,
     SELF_VETO_PROBABILITY_MAX,
     SELF_VETO_PROBABILITY_MIN,
-    TARGET_ESCAPED_FRUSTRATION_BASE,
-    TARGET_ESCAPED_HIGH_COMPOSURE_DAMPENER,
-    TARGET_ESCAPED_LOW_COMPOSURE_BONUS,
     VETO_DONT_USE_BASE_TICKETS,
     VETO_REPLACEMENT_RISK_GA_THRESHOLD,
-    VETO_REPLACEMENT_RISK_PENALTY_MAX,
     VETO_REPLACEMENT_RISK_PENALTY_MIN,
     VETO_USE_BASE_TICKETS,
 )
@@ -284,7 +280,7 @@ def _nomination_ticket_value(
     alliances: Sequence[Alliance] | None,
     *,
     current_week: int | None,
-    frustration_multiplier: float = 1.0,
+    disruption: float = 0.0,
     emotions: NominationEmotions,
 ) -> float:
     """Return one target's nomination ticket count."""
@@ -295,7 +291,19 @@ def _nomination_ticket_value(
 
     hoh_game_awareness = _attribute_value(hoh, AttributeName.GAME_AWARENESS)
     recognized = recognized_strategic_threat(strategic_raw, hoh_game_awareness)
-    threat_multiplier = 1.0 + recognized / 80.0
+    strategic_bonus = recognized / 80.0
+    grudge_multiplier = emotions.grudge_multiplier(target.id, affinity_raw)
+    social_cost = 1.0
+    if disruption:
+        # Adaptability redirects attention to threats already recognised.
+        # Risk tolerance limits hesitation about burning a trusted relationship.
+        response = MAX_VETO_RESPONSE * disruption
+        strategic_bonus *= 1.0 + response * _attribute_value(hoh, AttributeName.ADAPTABILITY) / 100.0
+        grudge_multiplier += (grudge_multiplier - 1.0) * response * (1.0 - emotions.composure / 100.0)
+        caution = 1.0 - _attribute_value(hoh, AttributeName.RISK_TOLERANCE) / 100.0
+        social_cost -= response * caution * max(0.0, trust_raw / 100.0)
+
+    threat_multiplier = 1.0 + strategic_bonus
     if trust_raw < 0.0:
         threat_multiplier *= 1.0 + (abs(trust_raw) / 170.0)
 
@@ -310,7 +318,6 @@ def _nomination_ticket_value(
     visible_threat_multiplier = min(1.2, 1.0 + max(0.0, visible_average - 50.0) / 222.0)
     threat_multiplier *= visible_threat_multiplier
 
-    grudge_multiplier = emotions.grudge_multiplier(target.id, affinity_raw)
     heat_multiplier = nomination_heat_multiplier(
         target.threat_heat,
         hoh_game_awareness=hoh_game_awareness,
@@ -328,9 +335,9 @@ def _nomination_ticket_value(
 
     tickets = NOMINATION_BASE_TICKETS
     tickets *= threat_multiplier
-    tickets *= frustration_multiplier
     tickets *= heat_multiplier
     tickets *= grudge_multiplier
+    tickets *= social_cost
     tickets *= alliance_multiplier
     tickets *= self_lobby_multiplier
     tickets *= offensive_lobby_multiplier
@@ -345,7 +352,7 @@ def _build_nomination_ticket_pool(
     *,
     excluded_ids: set[int] | None = None,
     current_week: int | None = None,
-    frustration_multiplier: float = 1.0,
+    disruption: float = 0.0,
     emotions: NominationEmotions | None = None,
 ) -> dict[int, float]:
     """Return nomination ticket pool for all eligible candidates."""
@@ -371,7 +378,7 @@ def _build_nomination_ticket_pool(
             alliances,
             emotions=emotions,
             current_week=current_week,
-            frustration_multiplier=frustration_multiplier,
+            disruption=disruption,
         )
         for target in candidate_targets
     }
@@ -386,10 +393,14 @@ def calculate_nomination_probabilities(
     excluded_ids: set[int] | None = None,
     current_week: int | None = None,
     rng: Random | None = None,
-    frustration_multiplier: float = 1.0,
+    disruption: float = 0.0,
+    preferred_id: int | None = None,
+    exposed_partners: frozenset[int] = frozenset(),
     emotions: NominationEmotions | None = None,
 ) -> list[tuple[int, float]]:
     """Build a stable distribution. The optional rng remains for caller compatibility."""
+    if not 0.0 <= disruption <= 1.0:
+        raise ValueError("Veto disruption must be between zero and one.")
     ticket_pool = _build_nomination_ticket_pool(
         hoh,
         houseguests,
@@ -398,8 +409,14 @@ def calculate_nomination_probabilities(
         excluded_ids=excluded_ids,
         emotions=emotions,
         current_week=current_week,
-        frustration_multiplier=frustration_multiplier,
+        disruption=disruption,
     )
+    if preferred_id is not None and preferred_id in ticket_pool:
+        ticket_pool[preferred_id] *= 3.0
+    if exposed_partners and disruption:
+        composure = emotions.composure if emotions else _attribute_value(hoh, AttributeName.COMPOSURE)
+        for partner in exposed_partners.intersection(ticket_pool):
+            ticket_pool[partner] *= 1.0 + 0.5 * MAX_VETO_RESPONSE * disruption * (1 - composure / 100)
     floored = apply_floor(
         ticket_pool,
         floor_percentage=NOMINATION_FLOOR_PERCENTAGE,
@@ -451,6 +468,59 @@ def _build_pawn_safety_pool(
         )
         safety_pool[candidate_id] = max(1.0, safety_score)
     return safety_pool
+
+
+@dataclass(frozen=True)
+class NominationPlan:
+    """Private intent for one ceremony. No target means externally imposed picks."""
+
+    nominees: tuple[int, int]
+    targets: tuple[int, ...] = ()
+    backdoor: int | None = None
+    pawn: int | None = None
+
+    def disruption(self, hoh_id: int, winner: int | None, saved: int) -> float:
+        if winner in (None, hoh_id):
+            return 0.0
+        if self.backdoor is not None:
+            # If the intended replacement wins immunity the route is blocked.
+            return float(winner == self.backdoor)
+        if saved not in self.targets:
+            return 0.0
+        return (1.0 if winner == saved else 0.5) / len(self.targets)
+
+
+def plan_for_pair(
+    hoh: Houseguest, pair: tuple[int, int],
+    houseguests: Sequence[Houseguest], network: RelationshipNetwork, alliances: Sequence[Alliance] | None,
+) -> NominationPlan:
+    """Set the HoH's goal before the draw, using only their own reads and allies."""
+    active = [g.id for g in houseguests if g.status == HouseguestStatus.ACTIVE]
+    awareness = _attribute_value(hoh, AttributeName.GAME_AWARENESS)
+
+    def danger(guest_id: int) -> float:
+        rel = network.get_relationship(hoh.id, guest_id)
+        return recognized_strategic_threat(rel.strategic_assessment, awareness) if rel else 0.0
+
+    first, second = pair
+    threats = {g: danger(g) for g in active if g != hoh.id}
+    allies = {g for g in threats if _shares_active_alliance(hoh.id, g, alliances)}
+    # A contingent backdoor needs a chance to keep the target out of the draw.
+    outside = {g: score for g, score in threats.items() if g not in pair and g not in allies}
+    if len(active) > 6 and outside:
+        peak = max(outside.values())
+        leaders = [g for g, score in outside.items() if score == peak]
+        margin = 30.0 - 0.2 * _attribute_value(hoh, AttributeName.RISK_TOLERANCE)
+        if len(leaders) == 1 and peak >= max(threats[first], threats[second]) + margin:
+            return NominationPlan(pair, backdoor=leaders[0])
+    if (first in allies) != (second in allies):
+        target, pawn = (second, first) if first in allies else (first, second)
+        return NominationPlan(pair, (target,), pawn=pawn)
+    if min(threats[first], threats[second]) >= 20:
+        return NominationPlan(pair, pair)
+    if awareness > PAWN_GAME_AWARENESS_THRESHOLD and threats[second] < 20:
+        return NominationPlan(pair, (first,), pawn=second)
+    return NominationPlan(pair, (first,))
 
 
 def select_nominees(
@@ -582,9 +652,18 @@ def calculate_veto_decision_probability(
     hoh: Houseguest,
     relationships: RelationshipNetwork | Sequence[Relationship],
     alliances: Sequence[Alliance] | None = None,
+    *,
+    houseguests: Sequence[Houseguest] | None = None,
+    plan: NominationPlan | None = None,
 ) -> tuple[float, float, float]:
     """Return probabilities for (use_on_nominee_1, use_on_nominee_2, dont_use)."""
     nominee_1, nominee_2 = nominees
+    excluded = {hoh.id, veto_winner.id, nominee_1.id, nominee_2.id}
+    eligible = [
+        g for g in houseguests or () if g.id not in excluded and g.status == HouseguestStatus.ACTIVE
+    ]
+    if houseguests is not None and not eligible:
+        return (0.0, 0.0, 1.0)
     if veto_winner.id == nominee_1.id:
         self_probability = max(SELF_VETO_PROBABILITY_MIN, min(SELF_VETO_PROBABILITY_MAX, SELF_VETO_PROBABILITY))
         residual = (1.0 - self_probability) / 2.0
@@ -629,21 +708,32 @@ def calculate_veto_decision_probability(
     dont_use_multiplier *= max(0.5, 1.0 - (winner_risk_tolerance / 200.0))
     dont_use_score = max(1.0, VETO_DONT_USE_BASE_TICKETS * dont_use_multiplier)
 
-    # Replacement risk awareness: if saving one nominee likely dooms a close ally,
-    # dampen that "use" bucket for strategic winners.
-    if winner_game_awareness >= VETO_REPLACEMENT_RISK_GA_THRESHOLD:
-        affinity_to_1 = _normalize_relationship_scale(rel_1.personal_affinity) if rel_1 is not None else 50.0
-        affinity_to_2 = _normalize_relationship_scale(rel_2.personal_affinity) if rel_2 is not None else 50.0
-        cares_about_1 = affinity_to_1 >= 65.0 or _shares_active_alliance(veto_winner.id, nominee_1.id, alliances)
-        cares_about_2 = affinity_to_2 >= 65.0 or _shares_active_alliance(veto_winner.id, nominee_2.id, alliances)
-        risk_scale = min(1.0, (winner_game_awareness - VETO_REPLACEMENT_RISK_GA_THRESHOLD) / 40.0)
-        penalty_multiplier = VETO_REPLACEMENT_RISK_PENALTY_MAX - (
-            (VETO_REPLACEMENT_RISK_PENALTY_MAX - VETO_REPLACEMENT_RISK_PENALTY_MIN) * risk_scale
-        )
-        if cares_about_1 and not cares_about_2:
-            use_score_2 *= penalty_multiplier
-        elif cares_about_2 and not cares_about_1:
-            use_score_1 *= penalty_multiplier
+    # Only the HoH knows their plan. Other winners can estimate exposure
+    # using public heat and their own relationships with legal replacements.
+    if veto_winner.id == hoh.id and plan is not None:
+        if plan.backdoor is not None:
+            dont_use_score *= 0.5
+        else:
+            if nominee_1.id in plan.targets:
+                use_score_1 *= 0.5
+            if nominee_2.id in plan.targets:
+                use_score_2 *= 0.5
+    elif houseguests and winner_game_awareness >= VETO_REPLACEMENT_RISK_GA_THRESHOLD:
+        total_weight = at_risk = 0.0
+        for guest in eligible:
+            weight = 1.0 + guest.threat_heat / 100.0
+            total_weight += weight
+            rel = network.get_relationship(veto_winner.id, guest.id)
+            if (rel and rel.personal_affinity >= 30) or _shares_active_alliance(veto_winner.id, guest.id, alliances):
+                at_risk += weight
+        if total_weight:
+            skill = (winner_game_awareness - VETO_REPLACEMENT_RISK_GA_THRESHOLD) / (
+                100 - VETO_REPLACEMENT_RISK_GA_THRESHOLD
+            )
+            caution = 1.0 - winner_risk_tolerance / 100.0
+            penalty = 1.0 - (1.0 - VETO_REPLACEMENT_RISK_PENALTY_MIN) * skill * caution * at_risk / total_weight
+            use_score_1 *= penalty
+            use_score_2 *= penalty
 
     distribution = tickets_to_probability_distribution(
         apply_floor(
@@ -669,6 +759,7 @@ def select_replacement_nominee(
     alliances: Sequence[Alliance] | None = None,
     *,
     veto_winner_id: int | None = None,
+    plan: NominationPlan | None = None,
     rng: Random,
     current_week: int | None = None,
     emotions: NominationEmotions | None = None,
@@ -679,14 +770,20 @@ def select_replacement_nominee(
     if veto_winner_id is not None:
         excluded_ids.add(veto_winner_id)
 
-    frustration_multiplier = 1.0
-    if saved_nominee.id == original_nominees[0].id:
-        frustration_multiplier = TARGET_ESCAPED_FRUSTRATION_BASE
-        hoh_composure = emotions.composure if emotions else _attribute_value(hoh, AttributeName.COMPOSURE)
-        if hoh_composure < LOW_COMPOSURE_FRUSTRATION_THRESHOLD:
-            frustration_multiplier *= TARGET_ESCAPED_LOW_COMPOSURE_BONUS
-        elif hoh_composure > HIGH_COMPOSURE_FRUSTRATION_THRESHOLD:
-            frustration_multiplier = TARGET_ESCAPED_HIGH_COMPOSURE_DAMPENER
+    pair = (original_nominees[0].id, original_nominees[1].id)
+    if plan is None:
+        plan = NominationPlan(pair, (pair[0],))
+    if plan.nominees != pair:
+        plan = NominationPlan(pair)  # Superseded by an intervention.
+    disruption = plan.disruption(hoh.id, veto_winner_id, saved_nominee.id)
+    escaped = plan.backdoor if plan.backdoor is not None else saved_nominee.id
+    partners = frozenset(
+        member
+        for alliance in alliances or ()
+        if disruption and alliance.is_active and alliance.is_exposed and escaped in alliance.member_ids
+        for member in alliance.member_ids
+        if not _shares_active_alliance(hoh.id, member, alliances)
+    )
 
     distribution = calculate_nomination_probabilities(
         hoh=hoh,
@@ -697,7 +794,9 @@ def select_replacement_nominee(
         emotions=emotions,
         current_week=current_week,
         rng=rng,
-        frustration_multiplier=frustration_multiplier,
+        disruption=disruption,
+        preferred_id=plan.backdoor,
+        exposed_partners=partners,
     )
     return _weighted_pick(distribution, rng=rng)
 
@@ -706,6 +805,8 @@ __all__ = [
     "calculate_nomination_probabilities",
     "calculate_veto_decision_probability",
     "recognized_strategic_threat",
+    "NominationPlan",
+    "plan_for_pair",
     "select_nominees",
     "select_replacement_nominee",
 ]
