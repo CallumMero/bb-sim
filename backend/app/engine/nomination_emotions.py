@@ -6,11 +6,9 @@ from dataclasses import dataclass, field
 import json
 import sqlite3
 
-from backend.app.models.attributes import AttributeName
+from backend.app.engine.emotion_regulation import current_composure, emotional_response
 from backend.app.models.houseguest import Houseguest
 
-# At full composure a fifth of the ordinary emotional response remains.
-RESIDUAL_RESPONSE = 0.20
 DISLIKE_BONUS_AT_AVERAGE = 2.5
 BETRAYAL_PRESSURE = 0.50
 REPEATED_NOMINATION_PRESSURE = 0.35
@@ -27,7 +25,7 @@ class NominationEmotions:
         dislike = max(0.0, min(1.0, -affinity / 100.0))
         pressure = min(BETRAYAL_PRESSURE, max(0.0, self.pressure.get(target_id, 0.0)))
         control = min(100.0, max(1.0, self.composure)) * (1.0 - pressure)
-        response = 1.0 + (1.0 - RESIDUAL_RESPONSE) * (50.0 - control) / 50.0
+        response = emotional_response(control)
         return 1.0 + DISLIKE_BONUS_AT_AVERAGE * dislike * response
 
 
@@ -39,13 +37,7 @@ def nomination_emotions(
     Same-week pressure halves in each of the next two weeks, then expires.
     Use the strongest trigger per person. Duplicate records never stack.
     """
-    # Social modifiers are applied and ticked in SQLite during the week. The
-    # in-memory guest may still have the previous week's value.
-    row = connection.execute(
-        "SELECT current_value FROM attributes WHERE houseguest_id = ? AND stat_name = 'composure'",
-        (hoh.id,),
-    ).fetchone()
-    composure = float(row[0]) if row else hoh.attributes.get(AttributeName.COMPOSURE).effective_value
+    composure = current_composure(hoh, connection)
     pressure: dict[int, float] = {}
     nominated_by: dict[int, set[int]] = {}
 

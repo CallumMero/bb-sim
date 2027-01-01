@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BB-Sim | Emotional control</title>
+<style>
+body{max-width:920px;margin:auto;background:#f3f5f4;color:#17374a;font:16px/1.5 system-ui;padding:4vw;font-variant-numeric:tabular-nums}
+article,section{background:white;padding:1.3rem;border-radius:18px;margin:.8rem 0}
+h1,h2,p{margin:.3em 0}h2{font-size:1.2rem}small{color:#4e6674}output{float:right;font-weight:700}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem}
+input{width:100%;accent-color:#057468}b{font-size:1.6rem;color:#067368}
+svg{display:block;width:100%;max-height:240px}text{font:14px system-ui;fill:#365066}
+</style>
+<small>BB-SIM　 /　 PERSONALITY LAB</small>
+<h1>Feeling it and acting on it</h1>
+<p>Move Composure to see how the same bitterness can lead to a different vote. Adjust Adaptability to change the recovery curve.</p>
+<section>
+<label>Composure <output id="co"></output><input id="c" type="range" min="1" max="100" value="50"></label>
+<label>Other player's Composure <output id="po"></output><input id="p" type="range" min="1" max="100" value="50"></label>
+<label>Lower trust <output id="to"></output><input id="t" type="range" min="-100" max="100" value="-30"></label>
+<label>Adaptability <output id="ao"></output><input id="a" type="range" min="1" max="100" value="50"></label>
+<label>Empathy <output id="eo"></output><input id="e" type="range" min="1" max="100" value="50"></label>
+<label>Bitterness toward A <output id="bo"></output><input id="b" type="range" min="0" max="100" value="70"></label>
+</section>
+<article><h2>Will it turn into an argument?</h2><p>Chance of escalation at the same trust level after each type of exchange.</p>
+<svg role="img" aria-label="Escalation probabilities by interaction" id="fight" viewBox="0 0 620 135"></svg></article>
+<article><h2>Getting back to normal</h2><p>A five-day penalty starts at −15 Composure. Each point shows the remaining loss after one more simulated day.</p>
+<svg role="img" aria-label="Remaining penalty by day" id="recovery" viewBox="0 0 620 190"></svg></article>
+<article><h2>Who gets the jury vote?</h2><p>Chance of voting for A against an otherwise identical finalist with zero bitterness.</p>
+<b id="vote" aria-live="polite"></b>
+<p id="forgive"></p><small>Assumes equal respect, speech and relationships. The weekly example isolates forgiveness before group influence or new events.</small></article>
+<script>
+const el=id=>document.getElementById(id), value=id=>Number(el(id).value), pct=x=>(100*x).toFixed(2)+'%'
+function draw(){
+ for(const id of 'cptaeb')el(id+'o').textContent=value(id)
+ const response=c=>1.8-.016*c, C=response(value('c')), D=Math.max(0,(-30-value('t'))/70)
+ el('fight').innerHTML=['Positive','Neutral','Negative'].map((label,i)=>{
+  const q=Math.min(.95,([.02,.05,.2][i]+.45*D)*Math.sqrt(C*response(value('p'))))
+  return '<g transform="translate(0 '+(i*44+4)+')"><text y="21">'+label+'</text><rect x="90" width="430" height="30" fill="#ecf2f1"/><rect x="90" width="'+430*q+'" height="30" fill="#a34b21"/><text x="535" y="21">'+pct(q)+'</text></g>'
+ }).join('')
+ const points=Array.from({length:6},(_,i)=>[48+103*i,15*Math.pow(1-i/5,.6+.008*value('a'))])
+ el('recovery').innerHTML='<path d="M48 150H563" stroke="#adc4ce"/><polyline fill="none" stroke="#067368" stroke-width="3" points="'+points.map(([x,v])=>x+','+(150-7.5*v)).join(' ')+'"/>'+points.map(([x,v],i)=>'<g text-anchor="middle"><circle cx="'+x+'" cy="'+(150-7.5*v)+'" r="5" fill="#067368"/><text x="'+x+'" y="'+(136-7.5*v)+'">'+v.toFixed(2)+'</text><text x="'+x+'" y="180">Day '+i+'</text></g>').join('')
+ const e=value('e'), b=value('b'), k=Math.pow(1-b/140,C)
+ el('vote').textContent=pct(k/(1+k))+' for A'
+ el('forgive').textContent='Bitterness today is '+b+'. After one week it would fall to '+Math.max(0,b-1-.06*e-.04*Math.max(0,e-50)).toFixed(2)+'.'
+}
+document.querySelectorAll('input').forEach(i=>i.oninput=draw)
+draw()
+</script>
+</html>

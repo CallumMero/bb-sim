@@ -117,13 +117,7 @@ def calculate_adaptability_decay_modifier(houseguest: Houseguest | float) -> flo
         if isinstance(houseguest, Houseguest)
         else float(houseguest)
     )
-    if adaptability_value >= 90:
-        return 1.40
-    if adaptability_value >= 80:
-        return 1.30
-    if adaptability_value >= 71:
-        return 1.20
-    return 1.00
+    return 1.0 + 0.008 * (min(100.0, max(1.0, adaptability_value)) - 50.0)
 
 
 def _get_adaptability_value(connection: sqlite3.Connection, houseguest_id: int) -> float:
@@ -226,7 +220,10 @@ def tick_modifiers(
             affected_pairs.add((modifier.houseguest_id, modifier.stat_name))
             continue
 
-        new_magnitude = modifier.magnitude - (modifier.decay_per_day * decay_multiplier)
+        # At average adaptability this is linear. Fractional remaining time
+        # keeps both buffs and penalties on their original side of zero.
+        fraction = new_days_remaining / modifier.days_remaining
+        new_magnitude = modifier.magnitude * fraction**decay_multiplier
         connection.execute(
             """
             UPDATE modifiers

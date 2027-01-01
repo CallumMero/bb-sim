@@ -430,44 +430,20 @@ def _build_pawn_safety_pool(
     hoh: Houseguest,
     candidate_ticket_pool: dict[int, float],
     houseguests: Sequence[Houseguest],
-    network: RelationshipNetwork,
     alliances: Sequence[Alliance] | None,
 ) -> dict[int, float]:
-    """Build safety scores for pawn logic using house-level survivability signals."""
-    houseguest_lookup = {houseguest.id: houseguest for houseguest in houseguests}
-    active_voters = [
-        houseguest
-        for houseguest in houseguests
-        if houseguest.status == HouseguestStatus.ACTIVE and houseguest.id != hoh.id
-    ]
-    safety_pool: dict[int, float] = {}
-    for candidate_id in candidate_ticket_pool:
-        candidate = houseguest_lookup[candidate_id]
-        affinity_samples: list[float] = []
-        alliance_support_count = 0
-        support_total = 0
-        for voter in active_voters:
-            if voter.id == candidate_id:
-                continue
-            relationship = _get_relationship(network, voter.id, candidate_id)
-            affinity_samples.append(
-                _normalize_relationship_scale(relationship.personal_affinity)
-                if relationship is not None
-                else 50.0
-            )
-            support_total += 1
-            if _shares_active_alliance(voter.id, candidate_id, alliances):
-                alliance_support_count += 1
-        average_affinity = sum(affinity_samples) / len(affinity_samples) if affinity_samples else 50.0
-        alliance_support_ratio = (alliance_support_count / support_total) if support_total > 0 else 0.0
-        low_threat_score = max(0.0, 100.0 - float(candidate.threat_heat))
-        safety_score = (
-            (low_threat_score * 0.50)
-            + (average_affinity * 0.30)
-            + ((alliance_support_ratio * 100.0) * 0.20)
+    """Rate pawn safety using public heat and alliance support known to the HoH."""
+    visible = [a for a in alliances or () if a.is_active and (a.is_exposed or hoh.id in a.member_ids)]
+    heat = {g.id: g.threat_heat for g in houseguests if g.id in candidate_ticket_pool}
+    # Other legal second nominees are the prospective ordinary voters.
+    voters = max(1, len(candidate_ticket_pool) - 1)
+    safety = {}
+    for target in candidate_ticket_pool:
+        support = sum(
+            _shares_active_alliance(voter, target, visible) for voter in candidate_ticket_pool if voter != target
         )
-        safety_pool[candidate_id] = max(1.0, safety_score)
-    return safety_pool
+        safety[target] = 0.8 * (100.0 - heat[target]) + 20.0 * support / voters
+    return safety
 
 
 @dataclass(frozen=True)
@@ -557,45 +533,22 @@ def select_nominees(
 
     hoh_game_awareness = _attribute_value(hoh, AttributeName.GAME_AWARENESS)
     if hoh_game_awareness > PAWN_GAME_AWARENESS_THRESHOLD and len(second_ticket_pool) > 1:
-        network = _as_network(relationships)
-        safety_pool = _build_pawn_safety_pool(
-            hoh=hoh,
-            candidate_ticket_pool=second_ticket_pool,
-            houseguests=houseguests,
-            network=network,
-            alliances=alliances,
+        safety = _build_pawn_safety_pool(
+            hoh=hoh, candidate_ticket_pool=second_ticket_pool, houseguests=houseguests, alliances=alliances
         )
-        score_values = list(safety_pool.values())
-        spread = (
-            (max(score_values) - min(score_values)) / max(score_values)
-            if score_values and max(score_values) > 0.0
-            else 0.0
+        skill = (hoh_game_awareness - PAWN_GAME_AWARENESS_THRESHOLD) / (100 - PAWN_GAME_AWARENESS_THRESHOLD)
+        lowest = min(safety.values())
+        second_ticket_pool = {
+            guest: tickets * (1.0 + 2.0 * skill * (safety[guest] - lowest) / 100.0)
+            for guest, tickets in second_ticket_pool.items()
+        }
+    second_distribution = tickets_to_probability_distribution(
+        apply_floor(
+            second_ticket_pool,
+            floor_percentage=NOMINATION_FLOOR_PERCENTAGE,
+            absolute_min=NOMINATION_ABSOLUTE_MIN_TICKETS,
         )
-        if spread <= 0.10:
-            second_distribution = tickets_to_probability_distribution(
-                apply_floor(
-                    second_ticket_pool,
-                    floor_percentage=NOMINATION_FLOOR_PERCENTAGE,
-                    absolute_min=NOMINATION_ABSOLUTE_MIN_TICKETS,
-                )
-            )
-        else:
-            ga_skill = min(1.0, max(0.0, (hoh_game_awareness - PAWN_GAME_AWARENESS_THRESHOLD) / 35.0))
-            blended_pool = {
-                participant_id: (safety_pool[participant_id] * ga_skill)
-                + ((1.0 / max(second_ticket_pool[participant_id], 1.0)) * (1.0 - ga_skill))
-                for participant_id in second_ticket_pool
-            }
-            second_distribution = tickets_to_probability_distribution(blended_pool)
-    else:
-        second_distribution = tickets_to_probability_distribution(
-            apply_floor(
-                second_ticket_pool,
-                floor_percentage=NOMINATION_FLOOR_PERCENTAGE,
-                absolute_min=NOMINATION_ABSOLUTE_MIN_TICKETS,
-            )
-        )
-
+    )
     second_nominee_id = _weighted_pick(second_distribution, rng=rng)
     return first_nominee_id, second_nominee_id
 
